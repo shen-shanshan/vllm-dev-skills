@@ -1,31 +1,35 @@
 ---
 pr: 69223
 repo: vllm-project/vllm
-head_sha: a14b4a2cc183f177930bd11511b84b22639f684e
-verdict: needs-work
-reviewed_at: 2026-11-26T08:39:10Z
+head_sha: 12a2f66b004d4bf9b2dbca49f9a34b8c374442c1
+verdict: lgtm
+reviewed_at: 2026-11-30T04:16:16Z
 skill: vllm-vit-cg-pr-review
-main_sha: 632ba4f
+main_sha: 8aceb970
 ---
 
 # PR #69223: [MM][CG] Add encoder CUDA graph support for Phi-4-reasoning-vision
 
-> **Author**: @shuoyue21 | **State**: OPEN | **Date**: 2026-11-22
-> **Branch**: `feat/phi4siglip-vit-cudagraph` → `main` | **Labels**: documentation, multi-modality, nvidia
-> **Changes**: +771 -75 lines across 4 files | **ViT CG 相关性**: 完全相关 | **类型**: 模型集成
-> 本报告分两部分：§1–6 为 PR 详细总结，§7–8 为 ViT CUDA graph review 意见（对照 vllm main `632ba4f`）。
+> **Author**: @shuoyue21 | **State**: OPEN（非 draft，`verified` 标签，未加 `ready`，完整 CI 未运行） | **Date**: 2026-11-22（最近更新 2026-11-26）
+> **Branch**: `feat/phi4siglip-vit-cudagraph` → `main` | **Labels**: documentation, multi-modality, nvidia, verified
+> **Changes**: +772 -75 lines across 5 files | **ViT CG 相关性**: 完全相关 | **类型**: 模型集成
+> 本报告分两部分：§1–6 为 PR 详细总结，§7–8 为 ViT CUDA graph review 意见（对照 vllm main `8aceb970`）。本次为复审：上一版报告针对 head `a14b4a2c`，新 head `12a2f66b` 只多了 1 个提交（注册 example），PR 描述同步更新了按分辨率分档的性能数据。
 
 ---
 
 ## 1. 总结 (Summary)
 
-本 PR 为 `Phi4ForCausalLMV`（`microsoft/Phi-4-reasoning-vision-15B`，NaFlex SigLIP2 vision tower + LLaVA MLP projector）实现 `SupportsEncoderCudaGraph`，把 `vision_tower`（取倒数第二层）+ `multi_modal_projector` 按 1D token budget 捕获进 CUDA graph，位置编码插值与 attention 元数据在 graph 外由 CPU 侧 `spatial_shapes` 预计算。顺带把 eager 路径的 mask 打包改为基于 `spatial_shapes` 的前缀切片，消除了 3 次 host-device 同步。实现与 main 当前接口一致、buffer 处理正确、测试扎实；主要欠缺在于性能证据只覆盖 256×256 这一最佳情形，而该模型的典型输入（最多 3600 patch）恰好是作者自述"graph 比 eager 慢约 5%"的区间。
+本 PR 为 `Phi4ForCausalLMV`（`microsoft/Phi-4-reasoning-vision-15B`，NaFlex SigLIP2 vision tower 加 LLaVA MLP projector）实现 `SupportsEncoderCudaGraph`。按 1D token budget 把 `vision_tower`（取倒数第二层）和 `multi_modal_projector` 捕获进 CUDA graph；位置编码插值和 attention 元数据在 graph 外，由 CPU 侧 `spatial_shapes` 预先算好。eager 路径的打包方式也一并改了：不再用 mask，改为按 `spatial_shapes` 取每行前缀，去掉了 3 次 host-device 同步。新提交把 `phi4_siglip` 注册进了 offline example。PR 描述补充了 256 到 3600 patch 的 10 档 encoder 延迟数据：小图快 27–61%，1024–2304 patch 基本持平，约 3100–3600 patch 的大图因 bucket padding 比 eager 慢 4.5–6.7%，并说明用户可以调低 `encoder_cudagraph_max_token_budget` 来规避。E2E 的结论也改成了"处于噪声范围内"。上一轮的 ⚠️ 意见已全部处理，剩下的都是 📝 级备注。
 
 ## 2. 背景与动机 (Background & Motivation)
 
-属于 ViT full CUDA graph tracker [#38175](https://github.com/vllm-project/vllm/issues/38175) 的模型集成任务（作者在 tracker 评论区自报）。SigLIP2 NaFlex tower 在 main 上已有一个 CG 集成先例：LFM2-VL（`lfm2_vl.py`，同样复用 `lfm2_siglip2.Siglip2Model`）。本 PR 的做法与之相近，但选择把"打包位置编码"抽成 `Siglip2VisionEmbeddings.get_packed_pos_embeds()` 并给 `Siglip2Model.forward` 增加 `pos_embeds` / `sequence_lengths` 关键字参数，使 graph 路径直接复用完整的 `Siglip2Model.forward`（含 `select_layers=[-2]`）。
+本 PR 是 ViT full CUDA graph tracker [#38175](https://github.com/vllm-project/vllm/issues/38175) 的模型集成项。main 上已有一个 SigLIP2 NaFlex tower 的 CG 先例：LFM2-VL（`lfm2_vl.py`，同样复用 `lfm2_siglip2.Siglip2Model`）。本 PR 没有照搬 LFM2-VL 手工拆开 embeddings/encoder 的写法，而是把打包后的位置编码计算抽成 `Siglip2VisionEmbeddings.get_packed_pos_embeds()`，并给 `Siglip2Model.forward` 加上 `pos_embeds` / `sequence_lengths` 两个关键字参数。这样 graph 路径可以直接复用完整的 `Siglip2Model.forward`（包括 `select_layers=[-2]`）。
 
-作者给出的结果：`vllm bench mm-processor`（RTX 4090，256×256 图）单图 encoder 均值 14.05→5.03 ms（2.79×）、双图 1.89×；`vllm bench serve` E2E TTFT 基本持平（P99 最多 −5.7%）；MMStar 120 样本精度 61.67% 不变且 120/120 输出完全一致。
+作者给出的结果（RTX 4090 / BF16 / TP=1 / FLASH_ATTN / 默认 budget，28 档 `[256..5120]`，0.79 GiB）：
+- `vllm bench mm-processor` random-mm，每个分辨率 20 次 warmup 加 100 次计时：256×256 均值 13.99→5.40 ms（−61.4%），448×448 −26.8%，512–768 基本持平（P99 最多 −21.6%），896×896 到 1280×960 慢 4.5–6.7%。
+- `vllm bench serve`：TTFT 在噪声范围内，700 个请求、1400 张图全部命中 graph。
+- MMStar 120 个样本：准确率 61.67% 不变，120/120 输出完全一致。
+- 描述中特别注明：HF `refs/pr/8` 的 remote code（`modeling_phi4_visionr.py:347`）在 `transformers >= 5.4` 下把 CHW 张量的维度取错，导致所有分辨率都塌缩成 256 patch。多分辨率 benchmark 用的是本地修补过的副本。
 
 ## 3. 代码修改分析 (Code Change Analysis)
 
@@ -33,174 +37,173 @@ main_sha: 632ba4f
 
 | 模块 | 改动 |
 |------|------|
-| `vllm/model_executor/models/phi4siglip.py` (+461 −42) | 实现协议全部方法；新增 `_pack_pixel_values`（前缀切片打包）、`_prepare_vision_attn_metadata`（按 backend 生成 `cu_seqlens`/`max_seqlen`/`sequence_lengths`）、`_encode_images`（eager 共用）；`Phi4SiglipImagePixelInputs` 允许 `list[Tensor]`（异构 `d`） |
-| `vllm/model_executor/models/lfm2_siglip2.py` (+96 −33) | 新增 `Siglip2VisionEmbeddings.get_packed_pos_embeds()`；`forward` 支持预计算 `pos_embeds`；`sequence_lengths` 一路透传到 `MMEncoderAttention`（FlashInfer）并加入 `support_torch_compile` 的 `dynamic_arg_dims` |
-| `tests/models/multimodal/generation/test_vit_cudagraph.py` (+213) | `phi4siglip` e2e case（dummy 权重 + 2 层 vision）；一个 176 行的 GPU 单测：tiny config，SDPA eager 作参考，对每个可用 backend 做 capture+replay，并以 NaN 填充 padding 验证隔离，最后验证回退 |
+| `vllm/model_executor/models/phi4siglip.py` (+461 −42) | 实现全部协议方法。新增 `_pack_pixel_values`（前缀切片打包）、`_prepare_vision_attn_metadata`（按 backend 生成 `cu_seqlens` / `max_seqlen` / `sequence_lengths`）和 `_encode_images`（eager 共用）；`Phi4SiglipImagePixelInputs` 允许 `list[Tensor]`（`d` 维可以不同） |
+| `vllm/model_executor/models/lfm2_siglip2.py` (+96 −33) | 新增 `get_packed_pos_embeds()`；embeddings/transformer/model 的 `forward` 支持预先算好的 `pos_embeds`；`sequence_lengths` 一路透传到 `MMEncoderAttention`，并加进 `support_torch_compile` 的 `dynamic_arg_dims` |
+| `tests/models/multimodal/generation/test_vit_cudagraph.py` (+213) | 新增 `phi4siglip` e2e case（dummy 权重、2 层 vision、budget `[3600, 7200]`）；新增 176 行 GPU 单测：tiny config，以 SDPA eager 为参考，对每个可用 backend 做 capture+replay，用 NaN 填充 padding 来验证隔离，最后验证回退 |
 | `docs/design/cuda_graphs_multimodal.md` (+1) | 支持表新增 `Phi4ForCausalLMV`（Image ✅︎ / Video ❌︎ / Multi-Path ❌︎），位置符合字母序 |
+| `examples/generate/multimodal/vision_language_offline.py` (+1，**新提交**) | 把 `"phi4_siglip"` 加入 `MODELS_SUPPORT_VIT_CUDA_GRAPH`。该列表在 main 上本来就不是字母序，追加在末尾可以接受 |
 
 ### 3.2 架构 / 流程图
 
 ```mermaid
 flowchart TD
-    A[mm_kwargs: pixel_values padded/list<br/>spatial_shapes CPU] --> B{EncoderCudaGraphManager<br/>batch tokens ≤ 某个 budget?}
+    A[mm_kwargs: pixel_values 补齐张量或 list<br/>spatial_shapes 在 CPU] --> B{EncoderCudaGraphManager<br/>batch token 数 ≤ 最大 budget<br/>且 item 数 ≤ max_batch_size?}
     B -- 否 --> E[encoder_eager_forward<br/>_encode_images]
-    B -- 是 --> C[prepare_encoder_cudagraph_replay_buffers<br/>CPU: lengths = h*w]
-    C --> C1[_pack_pixel_values<br/>前缀切片拼接]
-    C --> C2[get_packed_pos_embeds<br/>逐图 bilinear 插值（graph 外）]
-    C --> C3[_prepare_vision_attn_metadata<br/>cu_seqlens / sequence_lengths<br/>max_seqlen 弹出→保留捕获上界]
-    C1 & C2 & C3 --> D[manager slice-copy + padding<br/>cu_seqlens 重复末值 / 其余补零]
+    B -- 是 --> C[prepare_encoder_cudagraph_replay_buffers<br/>CPU 上算 lengths = h*w]
+    C --> PK[_pack_pixel_values<br/>按前缀切片后拼接]
+    C --> PE[get_packed_pos_embeds<br/>逐图双线性插值，在 graph 外]
+    C --> AM[_prepare_vision_attn_metadata<br/>cu_seqlens / sequence_lengths<br/>丢弃 max_seqlen，保留捕获时的上界]
+    PK & PE & AM --> D[manager 拷入共享前缀 buffer<br/>cu_seqlens 重复末值 / 其余补零]
     D --> G[[CUDA graph replay:<br/>patch_embed + pos_embeds → SigLIP2 encoder 取倒数第二层 → MLP projector]]
-    G --> H[scatter_output_slices clone]
-    E --> H2[torch.split 按 h*w]
+    G --> H[scatter_output_slices，clone]
+    E --> SP[torch.split 按 h*w 切分]
 ```
 
 ```mermaid
 graph LR
-    P[phi4siglip.Phi4ForCausalLMV] -->|eager & graph 共用| S[lfm2_siglip2.Siglip2Model.forward<br/>pos_embeds / sequence_lengths 新参数]
-    L[lfm2_vl.Lfm2VL graph 路径] -->|手工调用 resize + encoder| S2[Siglip2VisionEmbeddings / Siglip2Encoder]
-    C3[Cosmos3-Edge] --> S
+    P[phi4siglip.Phi4ForCausalLMV<br/>eager 与 graph 共用] --> S[lfm2_siglip2.Siglip2Model.forward<br/>新增 pos_embeds / sequence_lengths]
+    CE[Cosmos3-Edge eager/compile] --> S
+    L[lfm2_vl graph 路径<br/>自己的 _get_lfm2vl_pos_embeds] -->|手工调用| S2[Siglip2VisionEmbeddings / Siglip2Encoder]
     S --> S2
 ```
 
 ### 3.3 关键实现细节
 
-- **协议实现与 main 对齐**：签名含 `path` / `axis_keys`，`EncoderCudaGraphCaptureInputs(values=...)`，未使用已删除的 `input_key_by_modality` / 旧三件套；`get_input_modality` 沿用默认。
-- **buffer 设计**：`buffer_keys = [pixel_values_packed, pos_embeds, cu_seqlens, max_seqlen] (+ sequence_lengths for FLASHINFER)`；capture 用单序列 `[token_budget]` 并把 `cu_seqlens` pad 到 `max_batch_size`；replay 时 `max_seqlen` 被 pop 掉，保留捕获时的上界（0-dim scalar 不参与共享前缀 buffer，正确）；FLASHINFER 的 `cu_seqlens` 用 `MMEncoderAttention.get_cu_seqlens_padding_logics` 填充。
-- **budget range**：min = `min_num_patches`（默认 256，可被 `mm_processor_kwargs` 覆盖），max = `min(max_num_batched_tokens, max_model_len)`；`EncoderItemSpec.output_tokens == input_size == h*w`（projector 不做 merge）。
-- **安全回退**：TORCH_SDPA（wrapper 内 `.tolist()`）、动态 FP8 vision attention、vision/projector 任一参数在 CPU（非 UVA offload）时返回 `modalities=[]`。
-- **eager 路径改写（对所有用户生效）**：不再读 `pixel_attention_mask`，按 `spatial_shapes` 的 `h*w` 取每行前缀；TORCH_SDPA 下 `cu_seqlens` 保留在 CPU。
+- **协议实现与 main 对齐**：签名带 `path` / `axis_keys`，使用 `EncoderCudaGraphCaptureInputs(values=...)`，没有用已删除的接口。base `cb85c4e9ef` 到 main `8aceb970` 之间，`interfaces.py` / `encoder_cudagraph.py` / `encoder_cudagraph_defs.py` 只多了 #69116 的 audio `eager_fallback_fast_path`（可选开启，与本模型无关）。
+- **buffer 设计**：`buffer_keys = [pixel_values_packed, pos_embeds, cu_seqlens, max_seqlen]`，FLASHINFER 下再加 `sequence_lengths`。capture 时用一条 `[token_budget]` 长序列，`cu_seqlens` 补齐到 `max_batch_size`。replay 时去掉 `max_seqlen`（0-dim scalar，不参与共享前缀 buffer），保留捕获时的上界。FLASHINFER 的 `cu_seqlens` 用 `MMEncoderAttention.get_cu_seqlens_padding_logics` 填充。对 main 上非 FlashInfer backend（包括 #69116 之后同样接受 `sequence_lengths` 的 TRITON_ATTN），`maybe_compute_seq_lens` 返回 `None`，capture 和 replay 的 key 集合一致。
+- **dtype 一致**：capture 的 `pos_embeds` 用 `position_embedding.weight.dtype`，replay 的 `resize_positional_embeddings_packed` 输出同一 dtype；pixel buffer 用 `patch_embedding.params_dtype`。
+- **budget range**：min 为 `min_num_patches`（默认 256，可以被 `mm_processor_kwargs` 覆盖），max 为 `min(max_num_batched_tokens, max_model_len)`，没有在模型里写死上限。`EncoderItemSpec.output_tokens == input_size == h*w`（projector 不做 merge）。在 main 的网格上，3136 patch 落到 3456 档，3600 落到 3840 档，与作者表格中的 padding 比例一致。
+- **安全回退**：TORCH_SDPA（wrapper 内部调用 `.tolist()`）、动态 FP8 vision attention、或 vision/projector 任一参数在 CPU 上（非 UVA offload）时，返回 `modalities=[]`。
+- **eager 路径改写（所有用户都会走到）**：不再读 `pixel_attention_mask`，按 `spatial_shapes` 的 `h*w` 取每行前缀；TORCH_SDPA 下 `cu_seqlens` 留在 CPU。
 
 ## 4. 涉及的技术原理 (Technical Principles)
 
-**NaFlex SigLIP2**：图像按原始宽高比切成可变数量的 16×16 patch（`min_num_patches`~`max_num_patches`，Phi-4-reasoning-vision 默认 256~3600），每张图的 `(h, w)` 不同，位置编码需从固定网格（`position_embedding_size²`）双线性插值到 `(h, w)`。这是数据依赖的形状，因此必须在 graph 外（host 侧知道 `h, w`）完成，再作为固定大小 buffer 送入 graph。
+**NaFlex SigLIP2**：图像保持原始宽高比，切成数量可变的 16×16 patch（Phi-4-reasoning-vision 默认 256 到 3600 个），每张图的 `(h, w)` 都不同。位置编码要从固定网格（`position_embedding_size²`）双线性插值到 `(h, w)`。这个形状取决于输入数据，所以必须在 graph 外、host 已经知道 `h, w` 的时候完成，再作为固定大小的 buffer 传进 graph。
 
-**Budget-based encoder CUDA graph**：manager 以 token budget 预捕获若干 graph（main 默认网格：1024 以内 1/4 倍频程、2560 以内步长 128、再 1/8 倍频程，上限 `encoder_cudagraph_max_token_budget=5120`），每个 batch 只 replay 一次"能装下整个 batch 的最小 budget"。graph 只省 host launch 时间：小图 launch-bound 时收益大；大图 GPU-bound 时 padding 的额外计算会让 graph 反而更慢。
+**基于 budget 的 encoder CUDA graph**：manager 按 token budget 预先捕获若干张 graph（main 网格：1024 以内按 1/4 倍频程，2560 以内步长 128，再往上 1/8 倍频程并向上取整到 128，上限 `encoder_cudagraph_max_token_budget=5120`）。每个 batch 只 replay 一次能装下整个 batch 的最小 budget。graph 只节省 host launch 时间：小图受 launch 限制，收益大；大图受 GPU 算力限制，padding 带来的额外计算会让 graph 反而更慢。作者的分档数据清楚地展示了这三个区间（launch-bound / 交叉区 / compute-bound）。
 
-**变长 attention 的 padding**：packed 序列用 `cu_seqlens` 描述边界；padding 段通过重复 `cu_seqlens` 末值变成空序列，因而不参与任何真实序列的 attention；补零的 pixel/pos 行产生的输出被 `scatter_output_slices` 丢弃。
+**变长 attention 的 padding**：打包后的序列用 `cu_seqlens` 标出边界。padding 段通过重复 `cu_seqlens` 的末值变成长度为 0 的序列，不参与任何真实序列的 attention；补零的 pixel/pos 行产生的输出会被 `scatter_output_slices` 丢掉。单测用 NaN 填充 padding 区域，直接验证了这一点。
 
-**共享前缀 buffer（main #65084）**：budgets 从大到小捕获，同一 path 的输入/输出 buffer 由最大 budget 分配、较小 budget 用其前缀视图；因此 replay 必须提供每个共享 buffer，0-dim scalar（如 `max_seqlen`）则各自独立。
+**共享前缀 buffer（#65084）**：budget 从大到小依次捕获，同一 path 的输入/输出 buffer 按最大 budget 分配，较小的 budget 使用它的前缀视图。因此 replay 必须提供每个共享 buffer，0-dim scalar（如 `max_seqlen`）则各自独立。本 PR 的 key 处理符合这一约束。
 
 ## 5. 评论区讨论亮点 (Discussion Highlights)
 
-- 作者补充说明了 `lfm2_siglip2.py` 的向后兼容：对另两个调用方 `Lfm2VLForConditionalGeneration`（eager + CG capture/replay 对齐，`rtol=atol=0.016`）和 `Cosmos3EdgeVisionEncoder`（`compile_mm_encoder=True`、动态帧数）做了 tiny config 的 GPU 验证。
-- claude[bot] / copilot 因 fork 权限与配额未实际 review；目前没有 maintainer 评论，也没有 `ready` 标签，CI 未运行（`checks` 为空）。
+- @shen-shanshan 在 11-26 留了一条 COMMENTED review（内容与上一版报告 §10 相同），要求补充真实分辨率下的 encoder 延迟、说明变慢区间（而不是在模型里写死 budget 上限）、收敛 E2E 结论、注册 example。
+- 作者 11-26 回复并处理了全部四点：新提交 `12a2f66b` 注册了 example，并跑了 `--enable-vit-cuda-graph` 冒烟测试；PR 描述补了 10 档分辨率的数据表，写明慢 4.5–6.7% 的区间和规避办法（调低 `encoder_cudagraph_max_token_budget`）；E2E 改为"处于噪声范围内"。
+- 作者此前补充过 `lfm2_siglip2.py` 的向后兼容验证：对 `Lfm2VLForConditionalGeneration`（eager 加 CG capture/replay，`rtol=atol=0.016`）和 `Cosmos3EdgeVisionEncoder`（`compile_mm_encoder=True`，动态帧数）都用 tiny config 在 GPU 上验证过。
+- claude[bot] / copilot 因为 fork 权限和配额问题没有实际 review。CI 只跑了 pre-commit / DCO / readthedocs（全部通过），还没有 `ready` 标签，模型测试没有跑。
 
 ## 6. 风险与潜在问题 (Risk Analysis)
 
 | 风险 | 严重程度 | 说明 |
 |------|---------|------|
-| 典型分辨率下默认配置变慢 | Medium | 见 §7「性能证据只覆盖最佳情形」 |
-| 共享 SigLIP2 代码改动影响 LFM2-VL / Cosmos3-Edge | Low | 签名保持位置参数兼容，作者已做 tiny 验证；CI 未跑 |
+| 大图（约 3100–3600 patch）在默认配置下比 eager 慢 4.5–6.7% | Low | 已在 PR 描述中如实说明并给出规避办法；功能默认关闭 |
+| benchmark 依赖本地修补过的 HF remote code | Low | 见 §7「性能数字依赖本地修补的 remote code」 |
+| 共享 SigLIP2 代码改动影响 LFM2-VL / Cosmos3-Edge | Low | 位置参数保持兼容，作者已做 tiny 验证；模型 CI 尚未运行 |
 | eager 打包假设"有效 patch 是每行前缀" | Low | 对 HF Siglip2 processor 成立，见 §7 备注 |
-| TP>1 未验证 | Low | FLASHINFER `cu_seqlens` 依赖 `_vision_tp_size` 缩放，只测了 TP=1 |
-| CI 覆盖 | Low | 已加 e2e + 单测，但尚未在 CI 上运行 |
+| TP>1 / FLASHINFER 未验证，CI 未覆盖默认 budget 网格 | Low | 见 §7「测试覆盖」 |
+| 落后 main 451 个提交 | Low | 与 main 三方合并没有冲突，框架接口未变；合入前需要跑一次 CI |
 
 ---
 
 ## 7. Review 意见 (Findings)
 
-对照 vllm main `632ba4f`（PR base `cb85c4e9ef` 之后 main 上 encoder CG 框架只多了 audio 的 `eager_fallback_fast_path`，与本 PR 无冲突）。
+对照 vllm main `8aceb970`。PR base `cb85c4e9ef` 落后 main 451 个提交，但 encoder CG 框架在这段时间只多了可选开启的 audio fast path（#69116）。`docs` / `examples` / `test_vit_cudagraph.py` 与 #64311（DeepSeek-OCR2）有重叠改动，用 `git merge-tree` 检查过，没有冲突。
+
+**相对上一版（head `a14b4a2c`）已处理的意见**：
+- 「性能证据只覆盖 256×256」→ 已补 256 到 3600 patch 共 10 档数据，写明变慢区间和 `encoder_cudagraph_max_token_budget` 规避办法，没有在模型里写死上限。✅
+- 「E2E TTFT 表述偏强」→ 已改为"处于噪声范围内"。✅
+- 「example 未注册」→ 新提交 `12a2f66b` 已加入 `MODELS_SUPPORT_VIT_CUDA_GRAPH`。✅
+- 仍未处理（代码未改）：`get_max_frames_per_video` 冗余、静默回退只打 info 日志、与 LFM2-VL 的孪生实现、前缀假设的 docstring、TP>1 覆盖。这些原本就是 📝 级，下面保留。
 
 **集成清单**
 
 | 项 | 状态 |
 |----|------|
 | 协议实现（对齐 main 接口） | ✅ |
-| 文档支持表（字母序、✅︎/❌︎） | ✅ |
-| example `MODELS_SUPPORT_VIT_CUDA_GRAPH` | ❌ 未注册 `phi4_siglip` |
+| capture / replay key 集合与 dtype 一致、共享前缀 buffer 约束 | ✅ |
+| 文档支持表（字母序、✅︎/❌︎、列数） | ✅ |
+| example `MODELS_SUPPORT_VIT_CUDA_GRAPH` | ✅（新提交） |
 | `test_vit_cudagraph.py` e2e（小/dummy 模型） | ✅ dummy 权重 + 2 层 vision |
 | graph vs eager 单测 | ✅ 多 backend + NaN padding 隔离 + 回退 |
-| encoder benchmark（真正送图） | ⚠️ 只测 256×256 |
+| encoder benchmark（真正送图，按分辨率分档） | ✅ 10 档，含变慢区间 |
 | 精度 | ✅ MMStar 120 样本 + 120/120 输出一致 |
 
 | 意见类型 | 数量 |
 |---------|------|
-| 【性能】 | 2 |
-| 【注释/文档】 | 1 |
+| 【性能】 | 1 |
 | 【接口同步】 | 1 |
 | 【兼容性】 | 1 |
 | 【可维护性】 | 1 |
 | 【测试】 | 1 |
 | 【正确性】 | 1 |
 
-### ⚠️ 建议修复
-
-**⚠️【性能】性能证据只覆盖 256×256 最佳情形，典型输入可能在默认配置下变慢** `[已验证]`
-- **问题**：encoder benchmark 全部使用 256×256 图（256 token = `min_budget`，恰好整除 budget、且最 launch-bound）。Phi-4-reasoning-vision 的 processor 会把一般照片缩放到接近 `max_num_patches=3600`；作者在 Details 中自述 "3600 patches padded into the 3840 bucket … ~5% encoder latency over sync-free eager"。`get_encoder_cudagraph_budget_range`（`phi4siglip.py:608-637`）的 max 取 `min(max_num_batched_tokens, max_model_len)`，main 默认网格在 5120 以内会捕获 3840 这一档，所以**默认配置下的典型单图请求会 replay 一个比 eager 更慢的 graph**。
-- **影响**：用户按文档打开 `cudagraph_mm_encoder` 后，真实流量（非 256×256）可能无收益甚至轻微倒退；PR 的 2.79× 标题数字不代表典型负载。
-- **行动**：建议作者补一张按分辨率分档的 encoder 延迟表（如 512×512、~1024×768≈3600 patch、2 张大图），graph on/off 对照；若大图确实更慢，在 PR 描述和设计文档里写明变慢的区间，并建议用户用全局的 `encoder_cudagraph_max_token_budget` 调低上限；不建议在 `get_encoder_cudagraph_budget_range` 里硬编码更小的模型上限（manager 取二者的最小值，模型写死的上限会静默压住用户调高的全局旋钮，#63074 的 review 中对 512 上限提出了同样的问题）。
-
-**⚠️【性能】E2E TTFT 改善处于噪声范围，"Lower E2E TTFT" 的表述偏强** `[已验证]`
-- **问题**：Claims 写 "Lower E2E TTFT"，但表中 conc=1 均值 −1.29%、2 RPS 均值 −0.15%（中位数 +0.38%）、4 RPS 均值 +1.42%；唯一较大的 P99 −5.7% 在三轮中并不一致（Round 3 graph on 的 P99 951.58 ms 反而高于 off 的 941.74 ms）。
-- **影响**：读者会误以为 E2E 有稳定收益。
-- **行动**：建议作者把 E2E 结论改为"E2E TTFT 基本持平（encoder 在该负载下不是瓶颈）"，或增加轮数/置信区间后再声明改善。
-
-**⚠️【注释/文档】example 未注册 `phi4_siglip`** `[已验证]`
-- **问题**：`examples/generate/multimodal/vision_language_offline.py` 已有 `run_phi4siglip`（key `phi4_siglip`），但 `MODELS_SUPPORT_VIT_CUDA_GRAPH` 未加入该 key（本 PR 未改此文件）。
-- **影响**：`--enable-vit-cuda-graph` 对该模型静默无效，也无法用 maintainer 常用的 eager vs graph 输出对比命令复验。
-- **行动**：建议作者把 `"phi4_siglip"` 加入 `MODELS_SUPPORT_VIT_CUDA_GRAPH`，并附 `python examples/generate/multimodal/vision_language_offline.py -m phi4_siglip --modality image [--enable-vit-cuda-graph]` 的输出对比。
-
 ### 📝 建议/备注
 
+**📝【性能】性能数字依赖本地修补的 HF remote code，需要说明精度测试用的是哪份 processor** `[已验证]`
+- **问题**：PR 描述写明，HF `refs/pr/8` 的 `modeling_phi4_visionr.py:347` 在 `transformers >= 5.4` 下把每张图都塌缩成 `min_num_patches=256`，多分辨率 benchmark 用的是本地修补过的副本。vLLM 的 processor 走的就是这份 remote code（`trust_remote_code=True`，registry 里固定 `revision="refs/pr/8"`）。描述没有说明 MMStar 精度测试和 E2E serving 用的是修补版还是原版 processor。
+- **影响**：用 stock checkpoint 无法复现分档表。如果 MMStar 用的是原版 processor，那么"120/120 一致"只覆盖了 256-token 这一档 graph，大 budget（例如 3840）的端到端一致性只有单测（tiny config，最大 160 token）在支撑。当前 stock 用户实际上所有图都是 256 patch，正好落在 graph 收益最大的区间。
+- **行动**：建议作者在描述中注明 MMStar / serving 用的是哪份 processor；如果用的是原版，最好用修补版补一次 MMStar（或者至少几张大图的 eager vs graph 输出对比）。同时附上提交给 HF 仓库的修复链接（如果有），方便 reviewer 复现。
+
 **📝【接口同步】`get_max_frames_per_video()` 返回 0 是冗余实现** `[已验证]`
-- **问题**：`phi4siglip.py:605-606`。manager 只读 `EncoderCudaGraphConfig.max_frames_per_video`（默认 1），image-only 模型无需实现该方法；maintainer 在 #41759 / #43591 / #46005 都要求删除同类实现。
-- **影响**：无运行时影响，但给后来者错误的"必需方法"印象。
+- **问题**：`phi4siglip.py:605-606`。main 上的 manager 不调用这个方法，只读 `EncoderCudaGraphConfig.max_frames_per_video`（默认 1）；只有声明视频模态的模型会在自己的 config 里调用它（glm4_1v / lfm3_vl / minicpmv / qwen2_5_vl）。本模型只支持图片，而且显式继承了协议，删掉也不影响 `supports_encoder_cudagraph` 的判断。maintainer 在 #41759 / #43591 / deepseek_vl2 等 PR 中都要求删除同类实现（参考 #41234）。
+- **影响**：没有运行时影响，但会让后来者误以为这是必需方法。sibling LFM2-VL 也有同样的写法，容易被继续照抄。
 - **行动**：建议作者删除该方法。
 
-**📝【兼容性】不安全配置下静默回退，用户只看到 info 级日志** `[已验证]`
-- **问题**：`phi4siglip.py:582-599` 在 TORCH_SDPA / 动态 FP8 / CPU offload 时返回 `modalities=[]`，manager 只打一条 `logger.info("Encoder CUDA graph capture skipped: no supported modalities.")`，不说明原因。
-- **影响**：用户显式开启 `cudagraph_mm_encoder` 却不知道为什么没生效。
-- **行动**：建议作者在返回空 modalities 时 `logger.warning_once` 具体原因（哪一个条件不满足）。
+**📝【兼容性】不安全配置下静默回退，用户只能看到 info 级日志** `[已验证]`
+- **问题**：`phi4siglip.py:582-599` 在 TORCH_SDPA / 动态 FP8 / CPU offload 时返回 `modalities=[]`。main 上 `EncoderCudaGraphManager.capture()`（`encoder_cudagraph.py:331-333`）只打印一条 `logger.info("Encoder CUDA graph capture skipped: no supported modalities.")`，不说明原因。
+- **影响**：用户显式开了 `cudagraph_mm_encoder`，却不知道为什么没生效（比如平台默认的 ViT backend 是 TORCH_SDPA）。
+- **行动**：建议作者在返回空 modalities 时用 `logger.warning_once` 打出具体原因（不满足的是哪一个条件）。
 
 **📝【可维护性】与 LFM2-VL 的 SigLIP2 graph 路径形成孪生实现** `[已验证]`
-- **问题**：本 PR 新增的 `Siglip2VisionEmbeddings.get_packed_pos_embeds()`（`lfm2_siglip2.py:50`）与 main 上 `lfm2_vl.py` 的 `_get_lfm2vl_pos_embeds()` 做的是同一件事，后者还手工拆开 embeddings/encoder 调用。
-- **影响**：两套实现日后可能漂移（这正是 maintainer 在 #40830 提到的"消除冗余"问题）。
-- **行动**：不阻塞本 PR；建议作者在 follow-up 中让 LFM2-VL 复用 `get_packed_pos_embeds` / `pos_embeds` 参数。
+- **问题**：本 PR 新增的 `Siglip2VisionEmbeddings.get_packed_pos_embeds()`（`lfm2_siglip2.py:50-77`）和 main 上 `lfm2_vl.py:1004` 的 `_get_lfm2vl_pos_embeds()` 做的是同一件事，后者还手工拆开了 embeddings/encoder 的调用。
+- **影响**：两套实现以后可能会漂移（maintainer 在 #40830 提过的"消除冗余"问题）。
+- **行动**：不阻塞本 PR。建议作者在 follow-up 中让 LFM2-VL 改用 `get_packed_pos_embeds` / `pos_embeds` 参数。
 
-**📝【测试】模型专属单测放在 e2e 文件中；只验证了 TP=1** `[推测]`
-- **问题**：176 行的 `test_phi4siglip_encoder_cudagraph` 放在 `test_vit_cudagraph.py` 并标 `core_model`（文件内已有 LFM3 的同类先例，可以接受）；所有验证均为 TP=1，而 FLASHINFER 的 `cu_seqlens` 缩放依赖 `_vision_tp_size`。
-- **影响**：TP>1 + FLASHINFER 组合缺少覆盖。
-- **行动**：建议 review 时追问是否测过 TP=2 + FLASHINFER；单测位置可保持现状。
+**📝【测试】CI 未覆盖默认 budget 网格；只验证了 TP=1** `[推测]`
+- **问题**：e2e case 固定 `encoder_cudagraph_token_budgets=[3600, 7200]`（`test_vit_cudagraph.py:579`），单测固定 `[64, 160]`，作者报告的默认网格（28 档，min=256）在 CI 中没有覆盖。所有验证都是 TP=1，而 FLASHINFER 的 `cu_seqlens` 缩放依赖 `_vision_tp_size`。
+- **影响**：默认配置的捕获路径和 TP>1 + FLASHINFER 组合缺少覆盖（作者的 benchmark 已经手工跑过默认网格，风险不大）。
+- **行动**：建议 review 时追问是否测过 TP=2 + FLASHINFER；e2e case 可以考虑去掉显式 budget，直接走模型的自动推断范围。
 
 **📝【正确性】eager 打包改为依赖"有效 patch 是每行前缀"** `[推测]`
-- **问题**：`_pack_pixel_values`（`phi4siglip.py:371`）不再读 `pixel_attention_mask`，改用 `h*w` 前缀切片。对 HF Siglip2 processor（尾部 padding）成立，作者也给出了 `max_abs_diff=0` 的对比。
-- **影响**：若未来 processor 改变 padding 布局，会静默取错 patch；该改动对未开启 CG 的用户同样生效。
-- **行动**：建议作者在 `_pack_pixel_values` 的 docstring 中写明这一前提（或在 debug 模式下断言 mask 前缀等于 `h*w`）。
+- **问题**：`_pack_pixel_values`（`phi4siglip.py:371-409`）不再读 `pixel_attention_mask`，改为按 `h*w` 取前缀切片。这对 HF Siglip2 processor（在尾部 padding）成立，作者也给出了 `max_abs_diff=0` 的对比。
+- **影响**：如果以后 processor 改了 padding 布局，这里会静默取错 patch；而且这个改动对没开 CG 的用户同样生效。
+- **行动**：建议作者在 `_pack_pixel_values` 的 docstring 中写明这个前提（或者在 debug 模式下断言 mask 的有效前缀等于 `h*w`）。
 
-**亮点（无需修改）**：capture/replay buffer 键集合一致，`max_seqlen` 处理与共享前缀 buffer 规则吻合；`spatial_shapes` 用 `keep_on_cpu=True`，`VLLM_GPU_SYNC_CHECK=error` 下测试通过；单测用 NaN 填充 padding 验证隔离、并覆盖 list/stacked 两种输入与回退；`list[Tensor]` 异构 `d` 的 schema 修正顺带修复了跨请求 batch 的潜在问题。
+**亮点（无需修改）**：capture/replay 的 buffer key 集合一致，`max_seqlen` 的处理符合共享前缀 buffer 规则；`spatial_shapes` 使用 `keep_on_cpu=True`，在 `VLLM_GPU_SYNC_CHECK=error` 下测试通过；单测用 NaN 填充 padding 验证隔离，并覆盖 list / stacked 两种输入和回退；分档 benchmark 如实报告了 graph 变慢的区间，并给出用全局旋钮规避的办法，没有在模型里写死上限。
 
 ## 8. 结论 (Verdict)
 
-⚠️ NEEDS WORK — 实现正确且与 main 接口一致，没有阻塞性正确性问题；需要补充典型分辨率下的 encoder 性能数据（必要时下调该模型的默认 budget 上限）、收敛 E2E 表述，并注册 example 后即可合入。
+✅ LGTM：实现正确，与 main 接口一致；上一轮的三条 ⚠️（真实分辨率的性能数据、E2E 结论、example 注册）都已处理，剩下的都是 📝 级清理和澄清（删除冗余的 `get_max_frames_per_video`、回退时打 warning、说明精度测试用的是哪份 processor），可以在本 PR 顺手改，也可以放到 follow-up。合入前需要加 `ready` 跑一次完整 CI。
 
 ## 9. 英文 Review 评论 (Copy-Paste English Comments)
 
-**C1** `vllm/model_executor/models/phi4siglip.py:608-637` — ⚠️ comment
+**C1** `vllm/model_executor/models/phi4siglip.py:605-606` — 📝 comment
 
 ```text
-The encoder benchmark only uses 256x256 images (256 tokens, exactly the min budget), which is the best case for graphs. This model's processor resizes typical photos to close to max_num_patches=3600, and the description itself says 3600 patches padded into the 3840 bucket are ~5% slower than eager. With this budget range and the default grid (up to 5120), that bucket is captured by default, so typical single-image traffic may get slower. Could you add encoder latency numbers for a few realistic sizes (e.g. 512x512, ~1024x768, two large images) with graph on/off? If large images regress, I suppose it's better to document the slower range and point users to `encoder_cudagraph_max_token_budget`, rather than hardcoding a smaller max budget here: the manager takes the minimum of the two, so a model-level cap would silently override a user-raised global limit.
+This method is not needed: the manager only reads EncoderCudaGraphConfig.max_frames_per_video (default 1), and get_max_frames_per_video() is only called by models that build a video config themselves. Since this model is image-only and explicitly inherits SupportsEncoderCudaGraph, removing it does not affect supports_encoder_cudagraph(). FYI, the same cleanup was requested in #41759 and #43591 (see #41234). Can we just remove it?
 ```
 
-**C2** `docs/design/cuda_graphs_multimodal.md:28` — ⚠️ comment（`vision_language_offline.py` 不在 diff 中，锚定到文档表新增行）
+**C2** `vllm/model_executor/models/phi4siglip.py:582-599` — 📝 comment
 
 ```text
-Please also add "phi4_siglip" to MODELS_SUPPORT_VIT_CUDA_GRAPH in examples/generate/multimodal/vision_language_offline.py; otherwise --enable-vit-cuda-graph is silently ignored for this model. It would also be nice to post the outputs of `python examples/generate/multimodal/vision_language_offline.py -m phi4_siglip --modality image` with and without --enable-vit-cuda-graph.
+When graph_safe is False we return modalities=[], and the manager only logs "Encoder CUDA graph capture skipped: no supported modalities." at info level. Since the user explicitly enabled cudagraph_mm_encoder, could we log a warning_once with the actual reason here (TORCH_SDPA backend, dynamic FP8 attention, or CPU-offloaded weights)? That would make it much easier to understand why the graph is not used, e.g. on platforms whose default ViT backend is TORCH_SDPA.
 ```
 
-**C3** `vllm/model_executor/models/phi4siglip.py:605-606` — ⚠️ comment
+**C3** `tests/models/multimodal/generation/test_vit_cudagraph.py:584` — 📝 comment（锚定在新增的 `refs/pr/8` 配置行；问题本身在 PR 描述中）
 
 ```text
-This method is not needed: the manager reads EncoderCudaGraphConfig.max_frames_per_video (default 1), and this model is image-only. FYI, the same cleanup was requested in #41759 and #43591. Can we just remove it?
+Thanks for the per-resolution table, it clearly shows where graphs help and where padding makes them slower. QQ: the description says the multi-resolution benchmark used a locally patched copy of refs/pr/8's modeling_phi4_visionr.py, because with transformers >= 5.4 every image collapses to 256 patches. Was the MMStar parity run done with the patched or the stock processor? If it was the stock one, all items only hit the 256-token graph, so could you rerun it (or compare eager vs graph outputs for a few large images) with the patched processor? A link to the HF-side fix would also help others reproduce the numbers.
 ```
 
-**C4** `vllm/model_executor/models/phi4siglip.py:582-599` — ⚠️ comment
+**C4** `vllm/model_executor/models/lfm2_siglip2.py:50-77` — 📝 comment
 
 ```text
-When graph_safe is False we return modalities=[], and the manager only logs "Encoder CUDA graph capture skipped: no supported modalities." at info level. Since the user explicitly enabled cudagraph_mm_encoder, could we log a warning_once with the actual reason (TORCH_SDPA backend, dynamic FP8 attention, or CPU-offloaded weights)?
+Nice refactor. get_packed_pos_embeds() does the same thing as _get_lfm2vl_pos_embeds() in lfm2_vl.py, whose graph path also calls the embeddings and encoder by hand. Not blocking this PR, but maybe it's better to let LFM2-VL reuse get_packed_pos_embeds() and the new pos_embeds argument in a follow-up, so the two SigLIP2 graph paths don't drift apart.
 ```
 
 ## 10. 英文总结评论 (Overall Review Summary)
 
 ```text
-Thanks for the clean integration. The protocol implementation matches the current main interfaces, the capture/replay buffers are handled correctly (max_seqlen keeps the captured bound, cu_seqlens padding reuses the shared helper), and the NaN-padding unit test plus the MMStar parity run are convincing. Before merging, please add encoder latency numbers for realistic image sizes, since ~3600-patch inputs may be slower than eager with the default budgets, and document any slower range instead of hardcoding a model-level budget cap; tone down the E2E TTFT claim, which is within noise; and register phi4_siglip in the offline example. Changes needed before merge, but close.
+Thanks for the updates. The integration matches current main: capture and replay buffers are consistent, max_seqlen keeps the captured bound, and the NaN-padding unit test plus MMStar parity are convincing. The new per-resolution encoder table honestly documents the slower range for large images with a user-side workaround, the E2E claim is now accurate, and the example is registered. Remaining nits: drop get_max_frames_per_video, log a warning when capture is disabled, and clarify which processor the MMStar run used. LGTM once CI passes.
 ```

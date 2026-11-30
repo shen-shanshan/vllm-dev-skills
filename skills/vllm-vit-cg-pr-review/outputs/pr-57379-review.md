@@ -1,31 +1,36 @@
 ---
 pr: 57379
 repo: vllm-project/vllm
-head_sha: 91b702900d2c95f850c75a822595ab6a252bfbd5
+head_sha: d84a79a571fcfa213501c0eead51dab3dc9d21f6
 verdict: needs-work
-reviewed_at: 2026-11-26T08:36:06Z
+reviewed_at: 2026-11-30T04:17:52Z
 skill: vllm-vit-cg-pr-review
-main_sha: 632ba4f
+main_sha: 8aceb970
 ---
 
 # PR #57379: [Model][Perf] Add LLaVA-OneVision encoder CUDA graph support
 
-> **Author**: @trueoneplusone | **State**: OPEN | **Date**: 2026-09-17（最近一次 rebase 2026-11-17）
-> **Branch**: `llava-onevision-encoder-cudagraph` → `main` | **Labels**: documentation, multi-modality, nvidia
-> **Changes**: +720 -4 lines across 4 files | **ViT CG 相关性**: 完全相关 | **类型**: 模型集成
-> 本报告分两部分：§1–6 为 PR 详细总结，§7–8 为 ViT CUDA graph review 意见（对照 vllm main `632ba4f`）。
+> **Author**: @trueoneplusone | **State**: OPEN（非 draft，`verified` 标签，未触发上游完整 CI） | **Date**: 2026-09-17（最近更新 2026-11-29，新增提交 `d84a79a5`）
+> **Branch**: `llava-onevision-encoder-cudagraph` → `main` | **Labels**: documentation, multi-modality, nvidia, verified
+> **Changes**: +597 -4 lines across 4 files | **ViT CG 相关性**: 完全相关 | **类型**: 模型集成
+> 本报告分两部分：§1–6 为 PR 详细总结，§7–8 为 ViT CUDA graph review 意见（对照 vllm main `8aceb970`）。
 
 ---
 
 ## 1. 总结 (Summary)
 
-本 PR 为 `LlavaOnevisionForConditionalGeneration` 实现 `SupportsEncoderCudaGraph`，图片和视频都支持。图里放的是 SigLIP vision tower（含设备侧归一化 `input_norm`）加上 multimodal projector；anyres 的 unpad / 合并 / newline 拼接和视频的 bilinear pooling 留在图外，由 `postprocess_encoder_output` 在 eager 侧完成。为了让每次 replay 的 tile 数与输入严格一致，PR 额外引入一个 "padding tiles" capture axis，并在模型里复刻了 manager 的 budget 生成逻辑来推导这个轴。实现思路正确，CPU 单测充分，但当前 head 没有 GPU 验证。capture axis 的设计在 main 上已有更简单的现成方案（path 的 `min_token_budget`）：默认配置下它会多 capture 约 39 个永远用不到的 graph。
+本 PR 为 `LlavaOnevisionForConditionalGeneration` 实现 `SupportsEncoderCudaGraph`，图片和视频都支持。图里放的是 SigLIP vision tower（含设备侧归一化 `input_norm`）加 multimodal projector；anyres 的 unpad / 下采样 / newline 拼接和视频的 bilinear pooling 留在图外，由 `postprocess_encoder_output` 直接复用 eager 的代码完成。新提交 `d84a79a5` 按上一轮 review 删掉了 padding capture axis 和模型里复刻的 manager budget 逻辑，改为声明 `EncoderCudaGraphPathConfig(min_token_budget=729)`：默认配置下 manager 只 capture 7 个 graph（729…5103，对应 1–7 个 tile），每个 batch 精确命中、没有 padding tile。作者还补了 RTX 5090 上的 GPU 验证：encoder 输出与 eager 的最大误差为 0，6 道题的 token 序列 6/6 一致。实现正确，没有发现数值或别名问题。剩余问题是：实测收益很窄，且计时绕过了 manager 的 host 开销；新单测仍不进 CI；热路径常量缓存、文档表字母序、example 注册这几条上一轮意见还没处理。
 
 ## 2. 背景与动机 (Background & Motivation)
 
-本 PR 属于 tracker [#38175](https://github.com/vllm-project/vllm/issues/38175) 的模型集成任务，作者在 tracker 评论中认领了 LLaVA-OneVision。计划是 capture vision tower + projector，any-resolution 合并保持 eager，同时覆盖图片和视频路径。LLaVA-OneVision 的视觉输入以固定 384×384 tile 为单位：图片为 1 个 base tile 加 anyres 网格 tile（`anyres_max_9`），视频的每一帧也是一个 tile。每个 tile 经 SigLIP（patch 14 → 27×27 = 729 token）编码，因此 encoder 侧 token 数总是 729 的整数倍。这与 Qwen 系的 varlen patch 序列不同，也是本 PR 不能直接套用 Qwen3-VL 模板的原因。
+本 PR 属于 tracker [#38175](https://github.com/vllm-project/vllm/issues/38175) 的模型集成任务，作者在 tracker 中认领了 LLaVA-OneVision。LLaVA-OneVision 的视觉输入以固定 384×384 tile 为单位：图片是 1 个 base tile 加 anyres 网格 tile（`anyres_max_9`，checkpoint 的 pinpoints 为 384–2304 的 1×1 到 6×6 网格），视频的每一帧是一个 tile。每个 tile 经 SigLIP（patch 14 → 27×27 = 729 token）编码，所以 encoder 侧 token 数恒为 729 的整数倍。这正是 main 为 DeepSeek-OCR / Step3-VL 引入 path `min_token_budget`（#65084 / #65227）时针对的场景，也是新提交改用的方案。
 
-PR 描述给出的收益来自 9 月 RTX 5090 上的历史测量：1/2/4/8 tile 的 encoder 延迟加速 5.92×/3.77×/1.99×/1.59×，首 token 代理延迟从 134.03 ms 降到 78.48 ms，eager 与 graph 输出 `max_abs=0.0`。11 月的两次维护 rebase 只做了 CPU 验证（18 passed），作者明确写明 "CUDA graph replay and image/video E2E on this revision await accelerator validation"。
+11-26 @shen-shanshan 以 review 评论的形式提出了三点要求：用 `min_token_budget` 替换 capture axis；在当前 head 上做 GPU 复验（可复现的 encoder benchmark、eager 与 graph 对比、精度检查）；在文档里写明视频和大图在默认上限下基本走 eager。11-29 作者推送 `d84a79a5` 并重写 PR 描述，逐项回应：
+
+- encoder-only 入口实测 capture 7 个 graph，没有 capture axis；1/2/4/7 帧各命中一次 graph，8 帧回退 eager；所有对比的最大绝对误差为 0。
+- encoder 计时（BF16，TORCH_SDPA，uint8 合成帧，30 次交替采样取中位数）：1/2/4/7 tile 的加速比分别为 2.26× / 1.24× / 1.07× / 1.04×，8 tile 回退 eager（1.00×）。
+- 精度 smoke：两张公开图、6 道冻结的短答题，eager 与 graph 都答对 5/6，生成的 token 序列 6/6 一致。
+- 文档新增 "LLaVA-OneVision capture limits" 小节，并附上完整验证脚本和题目 JSON。
 
 ## 3. 代码修改分析 (Code Change Analysis)
 
@@ -33,180 +38,187 @@ PR 描述给出的收益来自 9 月 RTX 5090 上的历史测量：1/2/4/8 tile 
 
 | 文件 | 改动 |
 |------|------|
-| `vllm/model_executor/models/llava_onevision.py` (+394 -4) | 实现协议全部方法；新增 token 计数（`_get_image_output_tokens` / `_get_video_output_tokens`）、tile 计数、capture-axis 推导（`_encoder_cudagraph_token_budgets` / `_encoder_padding_axis_values` / `_encoder_padding_axis`）；`__init__` 中保存 `self.vllm_config` |
-| `tests/models/multimodal/test_llava_onevision_cudagraph.py`（新增 306 行） | 18 个 CPU 单测，用 `object.__new__` + `SimpleNamespace` 构造假模型，验证 item spec、capture/replay buffer dtype、postprocess 与 eager merge 等价、budget 与 manager 一致 |
-| `tests/models/multimodal/generation/test_vit_cudagraph.py` (+19) | 新增 `llava_onevision` case：`llava-onevision-qwen2-0.5b-ov-hf`，图片 + 4 帧视频，显式 budget `[8192]`，`core_model` |
-| `docs/design/cuda_graphs_multimodal.md` (+1) | 支持表新增一行：Image ✅︎ / Video ✅︎ / Multi-Path ❌︎ |
+| `vllm/model_executor/models/llava_onevision.py` (+324 -4) | 实现协议全部方法；新增 token 计数（`_get_image_output_tokens` / `_get_video_output_tokens`）、tile 计数（`_get_image_tile_counts`）、`_encoder_tokens_per_tile`；config 声明 `paths={"default": EncoderCudaGraphPathConfig(min_token_budget=729)}`；capture 时直接按 `token_budget // 729` 个 tile 分配 dummy；`__init__` 中保存 `self.vllm_config` |
+| `tests/models/multimodal/test_llava_onevision_cudagraph.py`（新增 249 行） | 15 个 CPU 单测（`object.__new__` + `SimpleNamespace` 构造假模型）：item spec、capture/replay dtype、postprocess 与 eager merge 等价、token 计数、fixed-tile budget 与 capture 形状一致 |
+| `tests/models/multimodal/generation/test_vit_cudagraph.py` (+19) | 新增 `llava_onevision` case：`llava-onevision-qwen2-0.5b-ov-hf`，图片加 4 帧视频，显式 budget `[8192]`，`core_model` |
+| `docs/design/cuda_graphs_multimodal.md` (+5) | 支持表新增一行（Image ✅︎ / Video ✅︎ / Multi-Path ❌︎）；新增 "LLaVA-OneVision capture limits" 小节 |
+
+相比上一轮 head `91b70290`，新提交删除了 `_encoder_cudagraph_token_budgets` / `_encoder_padding_axis_values` / `_encoder_padding_axis`、`capture_axes`、`ENCODER_CUDAGRAPH_AXIS_KEYS_KWARG` 的写入，以及对 `EncoderCudaGraphManager._generate_budgets` 的调用（模型文件 -96 行，单测 -115 行）。
 
 ### 3.2 架构 / 流程图
 
 ```mermaid
 flowchart TD
-    A[mm_kwargs: pixel_values 或 pixel_values_videos] --> B[get_encoder_cudagraph_item_specs<br/>input_size=tile 数<br/>path tokens = tile 数 × 729<br/>output_tokens = 最终 LLM token 数]
-    B --> C{manager: 总 tile token<br/>≤ 最大 budget 且 item 数 ≤ max_batch_size?}
+    A[mm_kwargs: pixel_values+image_sizes 或 pixel_values_videos] --> B[get_encoder_cudagraph_item_specs<br/>input_size = tile 数<br/>path tokens = tile 数 × 729<br/>output_tokens = unpad / pooling 后的 LLM token 数]
+    B --> C{manager: item 数 ≤ max_batch_size<br/>且 总 tile token ≤ 最大 path budget?}
     C -- 否 --> E[encoder_eager_forward<br/>同一 SigLIP + projector]
-    C -- 是 --> D[select_encoder_cudagraph_items<br/>裁掉多余 tile，计算 padding 轴 key]
-    D --> F[(budget, padding) 对应的 graph<br/>恰好 bucket_tiles - padding 个 tile]
-    F --> G[replay: copy pixel_values → SigLIP+input_norm → projector]
+    C -- 是 --> D[select_encoder_cudagraph_items<br/>按 output_tokens 降序<br/>裁掉 batch padding tile]
+    D --> F[budget = tile 数 × 729 的 graph<br/>prepare_encoder_cudagraph_replay_buffers<br/>torch.cat 全部 tile]
+    F --> G[replay: copy pixel_values → input_norm → SigLIP → projector]
     E --> H[postprocess_encoder_output]
     G --> H
     H --> I{modality}
-    I -- image --> J[_merge_image_patch_embeddings<br/>spatial_unpad + newline（eager）]
-    I -- video --> K[apply_pooling bilinear + image_newline（eager）]
+    I -- image --> J[_merge_image_patch_embeddings<br/>spatial_unpad + 下采样 + newline（eager）]
+    I -- video --> K[apply_pooling bilinear 27→14 + image_newline（eager）]
+    J --> L[长度校验后 clone 写入 dest]
+    K --> L
 ```
 
 ```mermaid
 graph LR
-    subgraph 模型内复刻的 manager 逻辑
-        M1[_encoder_cudagraph_token_budgets<br/>调用 EncoderCudaGraphManager._generate_budgets] --> M2[_encoder_padding_axis_values<br/>capture_axes=(0..max_padding)]
-        M1 --> M3[_encoder_padding_axis<br/>每个 batch 重新生成 budget 列表]
+    subgraph 启动时（默认配置）
+      R[get_encoder_cudagraph_budget_range<br/>729, min max_num_batched_tokens, max_model_len] --> G1[_generate_budgets 729..cap 5120]
+      G1 --> P[path min_token_budget=729<br/>_item_multiple_budgets 729, 5120]
+      P --> B7[7 个 budget: 729 × 1..7<br/>largest-first capture，共享前缀 buffer]
     end
-    M2 --> CFG[get_encoder_cudagraph_config]
-    M3 --> SEL[select_encoder_cudagraph_items]
 ```
 
 ### 3.3 关键实现细节
 
-- **graph 区域**：`encoder_cudagraph_forward` = `_image_pixels_to_features`（`input_norm` + SigLIP，`feature_select_strategy`）+ `multi_modal_projector`，输出 `flatten(0, 1)` 成 `[tiles × 729, hidden]`。图片和视频共用同一 graph 集合；视频的 pooling 改为在 postprocess 中执行（eager 侧顺序本来就是 projector → pooling，二者等价）。
-- **token 双口径**：`path_output_tokens["default"] = tile 数 × 729`（原始 ViT token，用于选 budget），`output_tokens` 是 unpad/pooling 后的 LLM token 数（用于 scatter 与校验）。postprocess 中若长度不符会 `raise ValueError`。
-- **capture axis**：每个 budget 按 `bucket_tiles = ceil(budget/729)` capture，轴值 `p` 表示少放 p 个 tile，replay 时 `p = bucket_tiles - 实际 tile 数`。这样 replay 的 tile 数与 capture 完全一致、没有 padding tile。代价是模型必须预知 manager 会生成哪些 budget，于是复刻了 manager 的 auto-inference 分支并调用私有静态方法 `_generate_budgets`。
-- **tile 裁剪**：`select_encoder_cudagraph_items` 用 `pixel_items[i][:tile_counts[i]]` 去掉 batch padding tile。eager 路径会先编码全部 tile 再在 merge 中 `[:num_patches]` 截断，两者输出等价，graph 路径还省掉了这部分计算。
-- **设备侧归一化**：capture 时按 `self.input_norm.input_dtype or dtype` 分配 dummy（`uint8` 或模型 dtype），与 replay 的 `pixel_values` dtype 一致，满足共享前缀 buffer 的 dtype 约束。
-- **其他**：声明 `supports_encoder_cudagraph = True`；实现 `get_max_frames_per_video()`（未被调用）；`get_encoder_cudagraph_budget_range` 返回 `(729, min(max_num_batched_tokens, max_model_len))`。
+- **graph 区域**：`encoder_cudagraph_forward` = `_image_pixels_to_features`（`input_norm` + SigLIP，`feature_select_strategy`）+ `multi_modal_projector`，输出 `flatten(0, 1)` 成 `[tiles × 729, hidden]`。图片和视频共用同一组 graph；eager 视频路径本来就是 projector → pooling 的顺序，把 pooling 移到 postprocess 后两者等价。`encoder_eager_forward` 直接复用同一函数。
+- **budget**：`get_encoder_cudagraph_budget_range` 返回 `(729, min(max_num_batched_tokens, max_model_len))`。manager 先用 `_generate_budgets` 得到受 `encoder_cudagraph_max_token_budget`（默认 5120）约束的最大值，再按 path 的 `min_token_budget` 走 `_item_multiple_budgets`，得到 `[729, 1458, …, 5103]`。capture 时 `num_tiles = token_budget // 729`，replay 的 tile 数与 capture 完全相同。超过 16 个 tile 才会出现按 1/8 倍频程补零 tile 的情况；SigLIP 按 tile 独立做 attention，补零 tile 不会混进有效输出，postprocess 也只取前 `total_tiles × 729` 行。
+- **token 双口径**：`path_output_tokens["default"] = tile 数 × 729` 用于选 budget；`output_tokens` 是 unpad / pooling 后的 LLM token 数，用于 scatter 和长度校验（不符时 `raise ValueError`）。图片 token 数由 `_get_image_output_tokens` 计算，逻辑复制自 `LlavaOnevisionProcessingInfo._get_num_unpadded_features`；视频为 `frames × 14² + 1`。main 的 #68583 已改为按 `pixel_values_videos.shape[0]` 决定视频占位符数量，与本 PR 的视频计数口径一致。
+- **tile 裁剪与排序**：manager 按 `output_tokens` 降序调用 `select_encoder_cudagraph_items`；模型用 `pixel_items[i][:tile_counts[i]]` 去掉 batch padding tile，`image_sizes[indices]` 同步重排。postprocess 用 selected 后的 `batch_mm_kwargs` 计算 tile 偏移，用原始索引写入 `dest`，两者顺序一致。
+- **dtype**：capture dummy 的 dtype 为 `self.input_norm.input_dtype or dtype`（设备侧归一化时为 `uint8`），与 replay 的 `pixel_values` 一致，满足共享前缀 buffer 的 dtype 约束。
+- **其他**：重复声明 `supports_encoder_cudagraph = True`；实现了 `get_max_frames_per_video()`，但 config 直接传 `_MAX_FRAMES_PER_VIDEO`；`self.vllm_config` 在删除 budget 复刻逻辑后已无人使用。
 
 ## 4. 涉及的技术原理 (Technical Principles)
 
-**Budget 式 encoder CUDA graph**：manager 按 token budget 预先 capture 多个 graph，运行时每个 path 每个 batch 只 replay 一次"能装下整个 batch 的最小 budget"。超出最大 budget（默认 `encoder_cudagraph_max_token_budget=5120`）或超过 `max_batch_size` 的 batch 整体走 eager。main 上同一 (path, capture-axis) 组内的 budget 按从大到小 capture，并共享前缀 buffer，所以 buffer 显存约为 1× 最大 budget，但每个 graph 仍各自占用 graph pool 并增加启动 capture 时间。
+**Budget 式 encoder CUDA graph**：manager 按 token budget 预先 capture 多个 graph，运行时每个 path 每个 batch 只 replay 一次"能装下整个 batch 的最小 budget"；超出最大 budget 或 item 数超过 `max_batch_size` 的 batch 整体走 eager。同一 path 的 budget 按从大到小 capture 并共享前缀 buffer，buffer 显存约为 1× 最大 budget，每个 graph 仍各自占用 graph pool 和启动 capture 时间。
 
-**固定尺寸 item 的 path 预算**：`EncoderCudaGraphPathConfig(min_token_budget=N)` 声明"该 path 的 item 都是 N token 的整数倍"，manager 就改用 `_item_multiple_budgets(N, max_budget)`：1–16 个 item 逐个计数，之后按 1/8 倍频程，budget 都是 N 的倍数，16 个以内的 batch 能精确放下（#65084 / #65227 为 DeepSeek-OCR、Step3-VL 引入）。LLaVA-OneVision 的 tile 恰好是 729 token 的固定单位。
+**固定尺寸 item 的 path 预算**：`EncoderCudaGraphPathConfig(min_token_budget=N)` 声明"该 path 的 item 都是 N token 的整数倍"，manager 改用 `_item_multiple_budgets(N, max_budget)`：1–16 个 item 逐个计数，之后按 1/8 倍频程，16 个以内的 batch 都能精确放下。LLaVA-OneVision 每个 tile 恰好 729 token，用这个机制后不再需要 capture axis，模型也不必知道 manager 的 budget 生成规则。
 
-**Capture axes**：`EncoderCudaGraphConfig.capture_axes` 在 token budget 之外再加离散维度，graph 数 = budget 数 × ∏ 轴长。模型须在 `select_encoder_cudagraph_items` 的返回值中写入 `ENCODER_CUDAGRAPH_AXIS_KEYS_KWARG`。这个机制面向"同样 token 数但形状不同"的输入（如 MiniCPM-V 的次级轴），超过 64 个 graph 时 manager 会 warn。
+**LLaVA-OneVision anyres**：图片先按 `image_grid_pinpoints` 选出最佳网格，切成 base tile 加网格 tile 分别编码，再 unpad 回原始宽高比；超过 9 个 tile 面积时 bilinear 下采样，每行末尾追加 `image_newline`。所以任意图片至少 2 个 tile（base + 1×1 网格）。按 checkpoint 的 1×1–6×6 pinpoints 计算：640×480 / 512×512 是 5 个 tile，1024×768 是 7 个，1280×720 是 9 个，1920×1080 是 16 个。视频每帧单独编码，再做 2× bilinear pooling（27→14），末尾加一个 newline。这些步骤的输出形状依赖原图尺寸，PR 把它们留在图外是合理选择。
 
-**LLaVA-OneVision anyres**：图片先按 `image_grid_pinpoints` 选出最佳网格，切成 base tile 加网格 tile 分别编码，再 unpad 回原始宽高比，必要时 bilinear 下采样（`anyres_max_9`），每行末尾追加 `image_newline`。视频每帧单独编码后做 2× bilinear pooling（27→14），末尾加一个 newline。这些步骤的输出形状与原图尺寸相关，因此 PR 把它们留在图外是合理选择。
+**Graph 何时更快**：replay 只省 host 侧 kernel launch 时间。SigLIP-400M 每个 tile 的 GPU 计算量不小，tile 一多就转为 GPU-bound，graph 收益迅速收敛。作者的数据也是这个形状：1 tile 2.26×，2 tile 1.24×，4–7 tile 只有 1.04–1.07×。
 
 ## 5. 评论区讨论亮点 (Discussion Highlights)
 
-- 目前没有任何 maintainer review；claude[bot] 因 fork PR 未执行 review，CodeRabbit 等自动检查为绿。
-- 作者自评（09-18）修了两个边界：`image_sizes=None` 的多 tile 图片 token 计数与 eager 对齐；只指定 `encoder_cudagraph_max_vision_items_per_batch` 时 capture-axis 的 budget 推导与 manager 对齐。第二个修复本身说明，"在模型里复刻 manager budget 逻辑"已经出过一次不同步（11-17 的说明里还提到旧 grid `[2000, 4000, 8000, 10000]` 导致单测失败）。
-- mergify 在 11-14 报冲突，作者已于 11-17 rebase 到 `f3f0a014`；之后 main 上 #66067（默认 budget range / mixin）、#68831（`eager_fallback_fast_path`）改过框架，当前 head 未与之冲突，但距 main 已有 755 个提交。
-- PR 描述包含 AI 辅助声明（ChatGPT / Codex 参与实现、测试与维护）。
+- 11-26 @shen-shanshan 提交了第一条 maintainer review（COMMENTED），内容即上一轮报告的总结：改用 `min_token_budget`、GPU 复验、文档写明默认覆盖范围。作者 11-29 的提交和描述逐项回应了这三点，目前还没有后续 review。
+- 作者 09-18 自评修过两个边界（`image_sizes=None` 的 token 计数，以及 capture axis 推导与 manager 不同步）。第二个问题随 capture axis 一起删除，第一个保留了回归单测。
+- claude[bot] 因 fork PR 未运行；CodeRabbit 跳过；DCO / docs / Devin Review 为绿。mergify 11-14 报过冲突，当前 head 仍基于 `f3f0a014`（落后 main 924 个提交），但对 4 个文件做三方合并没有文本冲突。
+- PR 描述有 AI 辅助声明（ChatGPT / Codex 参与实现、测试、benchmark 自动化与描述撰写）。描述现在解释了设计取舍（为什么用 `min_token_budget`、默认上限能覆盖多少 tile），也给出了可复现脚本，AI 代码风险不高。
 
 ## 6. 风险与潜在问题 (Risk Analysis)
 
 | 风险 | 严重程度 | 说明 |
 |------|---------|------|
-| 冗余 graph（capture 时间 / graph pool） | Medium | 默认配置 capture 46 个 graph，只有 7 个可达，见 §7 第 1 条 |
-| 模型依赖 manager 私有实现 | Medium | 模型调用 `_generate_budgets` 并复刻分支，manager 一改就悄悄失配，见 §7 第 1 条 |
-| 当前 head 无 GPU 验证 | Medium | 性能、parity 数字都是 9 月旧代码上的结果，见 §7 第 2 条 |
-| 视频 / 大图默认几乎全走 eager | Medium | 默认上限 5120 token ≈ 7 个 tile，见 §7 第 4 条 |
-| 新单测不在 CI 中运行 | Medium | 缺 `core_model` 标记，见 §7 第 3 条 |
-| 数值正确性 | Low | graph/eager 共用 `_image_pixels_to_features` 与 projector，postprocess 复用 eager merge，等价性有保障 |
-| 输出别名 | Low | postprocess 在 `clone=True` 时对 merged 结果 `clone()`；merge 自身也产生新张量 |
+| 数值正确性 | Low | graph 与 eager 共用 `_image_pixels_to_features` 与 projector，postprocess 复用 eager merge / pooling；作者实测最大误差 0、token 6/6 一致 |
+| 输出别名 | Low | `clone=True` 时对 merged 结果 `clone()`，merge 本身也产生新张量 |
+| 性能收益窄且证据不完整 | Medium | 见「实测收益集中在 1–2 tile，计时绕过 manager 开销」 |
+| 热路径重复计算 | Medium | 见「每个 batch 多次重建常量」 |
+| 测试覆盖 | Medium | 见「新单测不进 CI，默认 budget 网格没有 GPU 覆盖」 |
+| 兼容性：attention backend | Low | SigLIP 是按 tile 的 batched attention，不依赖 `cu_seqlens`；作者只测了 TORCH_SDPA |
+| 兼容性：TP / DP | Low | LLaVA-OneVision 没有自己的 `run_dp_sharded_*` 路径，不存在二次分片 |
+| 维护性 | Low | 见「token 计数复制了 processing info 的逻辑」「冗余成员」 |
 
 ---
 
 ## 7. Review 意见 (Findings)
 
-对照 vllm main `632ba4f`。我逐一读过 PR head 中的 capture / replay / eager / postprocess 实现，以及 main 上 `EncoderCudaGraphManager` 的 `_capture_budget_graph`、`_execute_local`、`_select_items`、`_item_multiple_budgets`。数值等价性没有发现问题：graph 与 eager 走同一个 `_image_pixels_to_features` 和 projector，postprocess 直接复用 eager 的 `_merge_image_patch_embeddings` / `apply_pooling`。主要问题集中在 capture-axis 设计、验证证据和覆盖范围。
+对照 vllm main `8aceb970`（PR 基于 `f3f0a014`，落后 924 个提交，三方合并无文本冲突）。我读过 PR head 中 capture / replay / eager / postprocess 的实现，以及 main 上 `EncoderCudaGraphManager` 的 `__init__`（budget 与 path 预算）、`_capture_budget_graph`、`_run_budget_graph`、`_execute_local`。没有发现数值、越界或别名问题。
+
+**与上一轮（head `91b70290`）对比**：
+- 已解决：capture axis 加复刻 manager budget 逻辑，已改为 `min_token_budget=729`，默认 7 个 graph 全部可达；当前 head 已有 GPU 验证（encoder parity 误差 0、hit/miss、token parity、附完整脚本）；默认覆盖范围（≤7 tile / 帧）已写进文档；单测里"用实现验证实现"的 auto-budget 用例已删除。
+- 未解决：新单测仍没有 `core_model` 标记；`_encoder_tokens_per_tile()` 仍在热路径重复计算；文档表仍不是字母序；example 仍未注册。另外我修正上一轮的一个说法：`get_max_frames_per_video()` 仍在 main 的协议里，不算已删除的接口，见下文。
 
 **集成清单**
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 协议实现 | ⚠️ | 方法齐全且签名与 main 一致；capture-axis 方案可用 path `min_token_budget` 替代，另有冗余成员 |
-| 文档支持表 | ⚠️ | 已加行，但未按字母序；Video ✅︎ 未说明默认配置下只覆盖 ≤7 帧 |
+| 协议实现（与 main 签名一致） | ✅ | 改用 path `min_token_budget`，无 capture axis；仍有少量冗余成员 |
+| eager / graph 共用实现 | ✅ | 同一 tower + projector，postprocess 复用 eager merge |
+| 文档支持表 | ⚠️ | 已加行和限制说明，但未按字母序 |
 | example 注册 | ❌ | `MODELS_SUPPORT_VIT_CUDA_GRAPH` 未加入 `llava-onevision` |
-| `test_vit_cudagraph.py` | ✅ | 0.5B 小模型，图片 + 视频，`core_model` |
-| 单测 | ⚠️ | 18 个 CPU 单测，但不会在 CI 中运行 |
-| benchmark | ⚠️ | 历史数字，未给脚本，不可复现 `[unverified]` |
-| 精度 | ❌ | 无 MMMU 等精度结果，也没有 example 的 eager vs graph 输出对比 |
+| `test_vit_cudagraph.py` | ⚠️ | 已加 0.5B case，但只测显式 `[8192]`，且只检查输出非空 |
+| 单测 | ⚠️ | 15 个 CPU 单测，不会在 CI 中运行 |
+| benchmark | ⚠️ | 有脚本，可复现；但只计 encoder kernel 时间，没有端到端数据 |
+| 精度 | ⚠️ | encoder parity 误差 0、6/6 token 一致；e2e 只覆盖 2-tile 图片 |
 
 | 意见类型 | 数量 |
 |---------|------|
-| 【设计】 | 1 |
+| 【性能】 | 2 |
 | 【测试】 | 2 |
-| 【兼容性】 | 1 |
-| 【接口同步】 | 1 |
 | 【注释/文档】 | 1 |
-| 【性能】 | 1 |
+| 【可维护性】 | 2 |
 
 ### ⚠️ 建议修复
 
-**⚠️【设计】capture axis + 复刻 manager budget 逻辑可以用 `EncoderCudaGraphPathConfig(min_token_budget=729)` 替代；现方案默认会 capture 约 39 个永远不会被 replay 的 graph** `[已验证]`
-- **问题**：`llava_onevision.py:582-633` 的 `_encoder_cudagraph_token_budgets` 调用 manager 私有静态方法 `EncoderCudaGraphManager._generate_budgets`（:604），并复刻 manager `__init__` 中"用户 budget / 用户 max items / 全自动"三个分支，以此推导 `capture_axes`（:643）。我用 main 的 `_generate_budgets` 模拟了默认配置（tile = 729 token，`max_model_len ≥ 8192`，上限 5120）：manager 生成 23 个 budget，padding 轴长 2，共 capture **46 个 graph**。但 replay 只可能命中 tile 数 1–7 对应的 **7 个** (budget, padding) 组合。其余 graph 都不会被选中：例如 budget 768–1408 的 axis=0 graph 都装 2 个 tile（1458 token > budget），而 2 个 tile 永远会选 budget 1536。LLaVA-OneVision 的 encoder token 恒为 729 的整数倍，正是 main 为 DeepSeek-OCR / Step3-VL 引入 `min_token_budget` 的场景：设置 `paths={"default": EncoderCudaGraphPathConfig(min_token_budget=tokens_per_tile)}` 后，manager 自己生成 `[729, 1458, …, 7×729]`，每个 batch 精确命中、不需要 padding tile，也不需要 capture axis。
-- **影响**：46 次 SigLIP-400M + projector capture 拖慢启动，graph pool 也更大，而这些 graph 对性能没有贡献。更大的风险在维护面：模型依赖 manager 私有方法和分支结构，manager 的 budget 规则一变（#65084、#66067 都改过），模型推导出的轴就悄悄失配。作者在本 PR 生命周期内已经遇到两次（旧 grid 单测失败、`max_vision_items` 分支不一致）。另外 `select_encoder_cudagraph_items` → `_encoder_padding_axis`（:713/:728）每个 batch 都会重新生成一遍 budget 列表。
-- **行动**：建议作者删除 `_encoder_cudagraph_token_budgets` / `_encoder_padding_axis_values` / `_encoder_padding_axis` 和 `capture_axes`，改为在 config 中声明 path 的 `min_token_budget`；capture 时直接用 `token_budget // tokens_per_tile` 个 tile。完成后可以顺带删掉保存的 `self.vllm_config` 和各处 `hasattr(self, "vllm_config")` 守卫。
+**⚠️【性能】实测收益集中在 1–2 tile，且计时绕过了 manager 的 host 开销；端到端收益未被证明** `[已验证]`
+- **问题**：PR 描述里的计时脚本直接调用 `manager._run_budget_graph(kwargs, budget)` 与 `model.encoder_eager_forward(kwargs)`。graph 一侧不包含 `_execute_local` 中的第一次 item-spec 计算、`select_encoder_cudagraph_items` 和 `postprocess_encoder_output`，与真实请求走的 `manager.execute` 路径不同。结果显示加速只集中在小输入：1 tile 2.26×、2 tile 1.24×、4 tile 1.07×、7 tile 1.04×。而任意图片至少有 2 个 tile（base + 1×1 网格），所以 2.26× 只对单帧视频成立。按 checkpoint 的 pinpoints 计算，640×480 是 5 个 tile（kernel 级约 1.07×），1280×720 是 9 个 tile，在默认上限下直接走 eager。标题带 `[Perf]`，但端到端（TTFT / `mm-processor`）数据还没有。
+- **影响**：graph 路径每个 batch 多出几次 Python 侧 token / tile 计数（见下一条），4–7 tile 时 4–7% 的 kernel 收益可能被抵消，用户开启后在常见分辨率上拿不到可见收益。
+- **行动**：建议作者用默认配置跑 `vllm bench mm-processor --dataset-name random-mm`，graph on/off 对比，至少覆盖 `(384, 384, 1)`（2 tile）、`(640, 480, 1)`（5 tile）、`(1280, 720, 1)`（9 tile，预期走 eager）和一个短视频 bucket，报告 encoder 延迟与 TTFT。如果中等尺寸图片没有收益，在文档中如实写明"主要受益于小图和短视频"。
 
-**⚠️【测试】当前 head 没有任何 GPU 验证，PR 中的加速比与 `max_abs=0.0` parity 无法追溯** `[已验证]`
-- **问题**：PR 描述明确说明，9 月之后的两次维护（包括 11-17 对 budget / capture-axis 逻辑和 capture dtype 的改动）只做了 CPU 单测，"CUDA graph replay and image/video E2E on this revision await accelerator validation"。5.92×/3.77×/1.99×/1.59× 的 encoder 延迟和 134.03→78.48 ms 的首 token 代理都来自 9 月旧代码上一个未公开的脚本（"7 interleaved rounds, median"），PR 里没有命令；`max_abs=0.0` 的对比也不在仓库的任何测试中，`test_vit_cudagraph.py` 只检查输出非空。此外 eager 下 1 tile 32.01 ms、2 tile 34.64 ms 几乎持平，说明测的是严重 host-bound 的场景，代表性存疑；首 token 代理关闭了 decoder CUDA graph 和 prefix cache，与默认 serving 配置不同。表中 8 tile（5832 token）一行在默认上限 5120 下根本不会走 graph。
-- **影响**：当前代码在 GPU 上是否能 capture/replay、是否仍与 eager 一致，目前没有证据；性能卖点无法被 reviewer 复现。
-- **行动**：作者应当在当前 head 上重新给出：① `vllm bench mm-processor --dataset-name random-mm`（例如 `(384,384,1)`、`(768,768,1)`、一个 ≥8 tile 的大图 bucket，graph on/off）的 encoder 延迟；② `examples/generate/multimodal/vision_language_offline.py -m llava-onevision --modality image/video` 加与不加 `--enable-vit-cuda-graph` 的输出对比；③ 一个多模态精度结果（如 MMMU / MMStar）。同时把历史表格标注为"旧代码、非默认配置"，或者删除。
+**⚠️【测试】新单测仍不会在 CI 中运行，默认 budget 网格也没有 GPU 覆盖** `[已验证]`
+- **问题**：`tests/models/multimodal/test_llava_onevision_cudagraph.py` 没有任何 `core_model` 标记。覆盖 `tests/models/multimodal` 根目录的 CI step（`.buildkite/test_areas/models_multimodal.yaml` 的 "Multimodal Models (Standard) 4"）只运行 `pytest models/multimodal -m core_model`，这个文件会被整体过滤掉（上一轮已指出，未改）。`test_vit_cudagraph.py:297-315` 的 e2e case 固定 `encoder_cudagraph_token_budgets=[8192]`，而通用的 `test_vit_cudagraph_image/video` 只断言输出非空，graph 没被命中时也会通过。作者 GPU 脚本里的 `encoder_checks`（断言默认 budget 为 `729 × 1..7`、`capture_axes == ()`、1/2/4/7 帧命中、8 帧回退，并对比 `manager.execute` 与 `embed_multimodal`）恰好是这个模型最需要的回归测试，但它只在 PR 描述里。
+- **影响**：PR 描述中的 "15 passed" 和 GPU 断言都不会出现在 upstream CI；以后 manager 的 path 预算规则或 SigLIP 改动导致 LLaVA-OneVision 走 eager 或输出偏差时，CI 发现不了。
+- **行动**：建议作者把 `encoder_checks` 改写成 `test_vit_cudagraph.py` 里的一个 `core_model` 用例（参照同文件的 `test_deepseek_ocr2_encoder_cudagraph_paths`：E-only 模式、`collective_rpc`、断言 `path_token_budgets` 与 hit/miss、`assert_close`），其中至少包含一个多 tile anyres 图片 batch；同时给 CPU 单测中有价值的用例（postprocess 与 eager merge 等价、token 计数）加上 `pytest.mark.core_model`，或者并入已在 CI 中运行的文件。
 
-**⚠️【测试】新增的 18 个单测在 CI 中不会被执行，且部分断言是对实现的同义反复** `[已验证]`
-- **问题**：`tests/models/multimodal/test_llava_onevision_cudagraph.py` 没有任何 `core_model` 标记，而覆盖 `tests/models/multimodal` 根目录的 CI step（`.buildkite/test_areas/models_multimodal.yaml` 的 "Multimodal Models (Standard) 4"）只运行 `pytest models/multimodal -m core_model`，这个文件会被整体过滤掉。另外，`test_llava_onevision_auto_budgets_match_encoder_manager` 断言模型的 budget 等于 `EncoderCudaGraphManager._generate_budgets(...)`，相当于用实现去验证实现。这些测试都用 `object.__new__` + `SimpleNamespace` 构造假模型，覆盖不到真实 SigLIP 和 capture。
-- **影响**：PR 描述中的 "18 passed" 在 upstream CI 中不会出现；回归只能依赖 `test_vit_cudagraph.py` 的冒烟测试。
-- **行动**：建议作者给有价值的用例（postprocess 与 eager merge 等价、token 计数与 eager 一致、capture/replay dtype）加上 `pytest.mark.core_model`，或者并入已在 CI 中运行的文件。改用 `min_token_budget` 之后，budget 和 capture-axis 相关的用例可以删除。
+**⚠️【性能】每个 batch 多次重建常量（上一轮意见未处理）** `[已验证]`
+- **问题**：`_encoder_tokens_per_tile()`（`llava_onevision.py:535`）每次都调用 `get_vision_encoder_info(self.config)` 构造 encoder info，再重新算 tile token 数。它在 `get_encoder_cudagraph_item_specs`（:614）、`prepare_encoder_cudagraph_capture_inputs`（:698）、`postprocess_encoder_output`（:763）中被调用。main 的 manager 每个 batch 会调用两次 `get_encoder_cudagraph_item_specs`（`_execute_local` 和 `_run_budget_graph` 各一次），每次都会重新计算 tokens-per-tile，并对每张图做 `image_size.tolist()` 和 `get_anyres_image_grid_shape`；`select_encoder_cudagraph_items` 还会再算一遍 tile 数。
+- **影响**：本模型的收益本来就集中在 launch-bound 的小输入上，这类 host 开销会直接吃掉其中一部分（见上一条）。
+- **行动**：建议作者在 `__init__` 中缓存 tokens-per-tile（或用 `functools.cached_property`），并考虑在 `get_encoder_cudagraph_item_specs` 中一次算出 tile 数与输出 token 数，避免在 select 中重复计算。
 
-**⚠️【兼容性】"CG for Video ✅︎" 在默认配置下几乎不生效：超过 7 帧的视频、超过 7 个 tile 的图片都会整体走 eager** `[已验证]`
-- **问题**：每帧或每个 tile 为 729 token，main 的默认 `encoder_cudagraph_max_token_budget=5120` 最多容纳 7 个 tile。vLLM 默认视频加载 32 帧（`vllm/multimodal/media/video.py:109`，`num_frames=32`），即 23328 token，因此默认视频请求不会命中任何 graph。anyres 图片（base tile + 最多 3×3 网格）超过 7 个 tile 时同样走 eager。PR 的 E2E 用显式 budget `[8192]` 加 4 帧视频，所以没有暴露这一点（`test_vit_cudagraph.py:311`）。
-- **影响**：用户看到支持表的 Video ✅︎ 并开启 `cudagraph_mm_encoder`，却拿不到预期收益，而且日志里只会看到 miss 统计。
-- **行动**：建议作者在文档或 PR 描述中写明默认覆盖范围（≤7 帧 / ≤7 tile），并给出推荐配置（如 `encoder_cudagraph_max_token_budget` 或显式 budget），附上对应帧数下 graph on/off 的数据；如果实测大 batch 没有收益，可以如实标注只推荐小图和短视频。
+### 📝 建议 / 备注
 
-**⚠️【接口同步】冗余成员：`supports_encoder_cudagraph = True` 与 `get_max_frames_per_video()`** `[已验证]`
-- **问题**：`llava_onevision.py:476` 重复声明协议自带的 `supports_encoder_cudagraph: ClassVar = True`（#41759 review 中被要求删除过）。`:732` 的 `get_max_frames_per_video()` 在 main 的 manager 中没有调用者，PR 自己的 config 也直接传 `_MAX_FRAMES_PER_VIDEO`，属于死代码；main 上的约定是只通过 `EncoderCudaGraphConfig.max_frames_per_video` 给出。另外，本模型的 buffer 只有 `pixel_values`，没有与帧数相关的 buffer，`max_frames_per_video` 实际不影响 capture。
-- **影响**：增加维护面，也会误导后来者以为这些成员是必需的。
-- **行动**：建议作者删除这两处，`max_frames_per_video` 保留在 config 中即可，或说明为何需要非默认值。
+**📝【注释/文档】支持表未按字母序，example 未注册（上一轮意见未处理）** `[已验证]`
+- **问题**：`docs/design/cuda_graphs_multimodal.md:22` 把 `LlavaOnevisionForConditionalGeneration` 插在 `InternVLChatModel` 与 `KimiVLForConditionalGeneration` 之间；按 Architecture 字母序应放在 `Llama4ForConditionalGeneration` 之后、`Mistral3ForConditionalGeneration` 之前。`examples/generate/multimodal/vision_language_offline.py` 已有 `run_llava_onevision`（key `llava-onevision`），但 `MODELS_SUPPORT_VIT_CUDA_GRAPH` 里没有它，`--enable-vit-cuda-graph` 对这个模型静默无效。
+- **影响**：文档不一致；用户和 reviewer 无法用 example 做 eager 与 graph 的对比，tracker 集成流程缺了 example 这一步。
+- **行动**：建议作者调整表格位置，并把 `"llava-onevision"` 加入 example 列表。
 
-**⚠️【性能】热路径上反复计算常量** `[已验证]`
-- **问题**：`_encoder_tokens_per_tile()`（:536）每次都调用 `get_vision_encoder_info(self.config)` 构造 encoder info 并重新计算。它在 `get_encoder_cudagraph_item_specs`、`select_encoder_cudagraph_items`、`prepare_encoder_cudagraph_capture_inputs`、`postprocess_encoder_output` 中被调用，每个 encoder batch 要执行多次；`_encoder_padding_axis` 还会每个 batch 重新生成整张 budget 表。
-- **影响**：tile 数少时恰好是 launch-bound、图收益最大的场景，这类 host 开销会直接抵消一部分收益。
-- **行动**：建议作者在 `__init__` 中缓存 tokens-per-tile（或用 `cached_property`）；改用 `min_token_budget` 后 budget 表的重复生成会自然消失。
+**📝【测试】端到端精度对比只覆盖了 2-tile 图片** `[已验证]`
+- **问题**：6 道题用的两张图都被缩放到长边 384（384×259 / 384×256），按 pinpoints 计算都是 1×1 网格，即 2 个 tile，不会走 unpad 后的多 tile 拼接和 `anyres_max_9` 下采样分支。encoder 级 parity 只用了随机 uint8 视频帧。graph 区域按 tile 独立计算、merge 是共享的 eager 代码，因此风险低，但声称支持的多 tile 图片路径没有端到端证据。
+- **影响**：多 tile 图片 batch（排序、tile 裁剪、`image_sizes` 重排）只被 CPU 单测覆盖。
+- **行动**：建议作者在上面的 CI 用例里加入一个 3–7 tile 的图片（如 640×480 加 1024×768 组成的两图 batch），或者贴一次 `vision_language_offline.py -m llava-onevision --modality image` 加与不加 `--enable-vit-cuda-graph` 的输出对比；如有余力，可补一个 MMMU 之类的多模态精度结果。
 
-### 📝 建议/备注
+**📝【可维护性】token 计数复制了 processing info 的逻辑** `[已验证]`
+- **问题**：`_get_image_output_tokens`（`llava_onevision.py:496-523`）逐行复制了 `LlavaOnevisionProcessingInfo._get_num_unpadded_features`（同文件 :146），`_get_video_output_tokens` 复制了 `_get_num_frame_tokens` / `get_num_video_tokens`。postprocess 会在长度不符时 `raise ValueError`，所以两份逻辑一旦漂移就会在运行时报错。PR 基线已落后 main 924 个提交，其间 #68583 改过本文件的视频占位符计数（改为按 `pixel_values_videos.shape[0]`，与本 PR 口径一致），三方合并没有冲突。
+- **影响**：以后 processor 侧的 token 计数修正需要同步改两处。
+- **行动**：建议作者把 unpad 计数抽成模块级 helper，由 processing info 和模型共用；同时 rebase 到最新 main 并重跑一次 GPU 验证。
 
-**📝【注释/文档】支持表未按字母序，example 未注册** `[已验证]`
-- **问题**：`docs/design/cuda_graphs_multimodal.md:22` 把 `LlavaOnevisionForConditionalGeneration` 插在 `InternVLChatModel` 与 `KimiVLForConditionalGeneration` 之间，按 Architecture 字母序应在 `Llama4ForConditionalGeneration` 之后、`Mistral3ForConditionalGeneration` 之前。`examples/generate/multimodal/vision_language_offline.py` 的 `MODELS_SUPPORT_VIT_CUDA_GRAPH` 没有加入 `llava-onevision`，因此 `--enable-vit-cuda-graph` 对这个模型不生效，无法用 example 做 eager vs graph 对比。
-- **影响**：影响文档一致性；也缺少 tracker 集成工作流中的 example 一步。
-- **行动**：建议作者调整表格位置，并在 example 列表中加入 `llava-onevision`。
+**📝【可维护性】冗余成员** `[已验证]`
+- **问题**：`llava_onevision.py:475` 重复声明了协议自带的 `supports_encoder_cudagraph = True`。`get_max_frames_per_video()`（:668）仍是 main 协议中的方法，但 config（:591）直接传 `_MAX_FRAMES_PER_VIDEO`，该方法没有调用者；main 上的 GLM-4.1V / MiniCPM-V 等是在 config 中调用 `self.get_max_frames_per_video()`。`self.vllm_config`（:814）原本用于复刻 budget 逻辑，删掉后已无人使用。
+- **影响**：增加阅读负担，也会让后来者误以为这些成员是必需的。
+- **行动**：建议作者删除 `supports_encoder_cudagraph = True` 和 `self.vllm_config`；`max_frames_per_video` 二选一：在 config 中调用 `self.get_max_frames_per_video()`，或者删除这个方法。
 
 ## 8. 结论 (Verdict)
 
-⚠️ **NEEDS WORK**：graph 与 eager 共用同一套 encoder / projector 和 merge 逻辑，没有发现数值或别名问题。但 capture-axis 方案默认会多 capture 约 39 个无用 graph，并依赖 manager 私有实现，应改为 main 现成的 `min_token_budget` 方案；当前 head 也缺少 GPU 验证、可复现的 benchmark 和精度证据，视频支持在默认配置下基本不生效。
+⚠️ **NEEDS WORK**：上一轮最主要的设计问题已经解决，`min_token_budget` 方案简洁且与 main 的固定尺寸 item 约定一致，GPU 上的 parity 证据也很扎实，没有发现正确性问题。合入前还需要：补端到端性能数据，证明收益不只是 kernel 级的 1–2 tile 场景；把 GPU 断言和单测纳入 CI；缓存热路径常量；修正文档表顺序并注册 example。
 
 ## 9. 英文 Review 评论 (Copy-Paste English Comments)
 
-**C1** `vllm/model_executor/models/llava_onevision.py:582-646` — ⚠️ comment
+**C1** `vllm/model_executor/models/llava_onevision.py:581-597` — ⚠️ comment
 
 ```text
-I suppose we don't need the padding capture axis (and the copy of the manager's budget logic) at all. Every LLaVA-OneVision tile is exactly 729 encoder tokens, which is the case `EncoderCudaGraphPathConfig.min_token_budget` was added for (#65084/#65227): with `paths={"default": EncoderCudaGraphPathConfig(min_token_budget=tokens_per_tile)}` the manager generates budgets that are exact tile multiples, so every batch replays a graph with exactly its tile count. With the current design and default settings the manager captures 46 graphs but only 7 (budget, padding) pairs are reachable, and the model depends on the private `EncoderCudaGraphManager._generate_budgets`, which already drifted twice in this PR. Could you switch to `min_token_budget` and drop `_encoder_cudagraph_token_budgets` / `_encoder_padding_axis*` / `capture_axes`?
+Thanks for switching to `min_token_budget`, this is much simpler, and all 7 default graphs are now reachable. About the perf claim: the timing script calls `manager._run_budget_graph()` directly, so it skips part of the host work of the real `manager.execute()` path (the first item-spec pass, `select_encoder_cudagraph_items` and `postprocess_encoder_output`). Also, every image has at least 2 tiles, so the 2.26x row only applies to single-frame videos, and 4-7 tiles give just 1.04-1.07x. Could you share `vllm bench mm-processor --dataset-name random-mm` results with the default config (graph on/off), e.g. 384x384, 640x480, 1280x720 and a short video? If mid-size images show no gain, please say in the doc that this mainly helps small images and short videos.
 ```
 
 **C2** `tests/models/multimodal/generation/test_vit_cudagraph.py:297-315` — ⚠️ comment
 
 ```text
-The PR description says the current head has only CPU validation, and the speedup table and the `max_abs=0.0` parity come from the September code with a script that isn't in the PR. Could you re-validate this revision on GPU? Please share `vllm bench mm-processor --dataset-name random-mm` results (graph on/off, e.g. 384x384, 768x768 and a large image bucket), compare `vision_language_offline.py -m llava-onevision` outputs with and without `--enable-vit-cuda-graph`, and add a multimodal accuracy result such as MMMU. Note that the 8-tile row (5832 tokens) runs eagerly with the default `encoder_cudagraph_max_token_budget=5120`.
+The `encoder_checks` function in your validation script (default budgets == 729 * 1..7, no capture axes, hits for 1/2/4/7 frames, eager fallback at 8, and `assert_close` against `embed_multimodal`) is exactly the regression test this model needs. Could you add it here as a `core_model` test, similar to `test_deepseek_ocr2_encoder_cudagraph_paths`, and include a multi-tile image batch? The current config only uses an explicit [8192] budget, and the shared image/video tests only check that the output is non-empty, so they also pass when no graph is hit.
 ```
 
-**C3** `docs/design/cuda_graphs_multimodal.md:22` — ⚠️ comment
+**C3** `tests/models/multimodal/test_llava_onevision_cudagraph.py:1-20` — ⚠️ comment（锚定在新文件开头）
 
 ```text
-With the default `encoder_cudagraph_max_token_budget=5120` at most 7 tiles fit in a graph, so videos with more than 7 frames (the default video loader samples 32) and images with more than 7 tiles always run eagerly. The E2E test only passes because it sets an explicit [8192] budget and uses 4 frames. Could you document the effective coverage and a recommended config for video in the doc or PR description? Also, please keep the table in alphabetical order (after `Llama4ForConditionalGeneration`), and add `llava-onevision` to `MODELS_SUPPORT_VIT_CUDA_GRAPH` in the offline example.
+These unit tests still won't run in CI: the step that covers the root of `tests/models/multimodal` runs `pytest models/multimodal -m core_model`, and none of these tests has the `core_model` marker. Could you mark the valuable ones (postprocess vs eager merge, token counts) or move them into a file that CI already runs?
 ```
 
-**C4** `tests/models/multimodal/test_llava_onevision_cudagraph.py:1-20` — ⚠️ comment（锚定在新文件开头）
+**C4** `vllm/model_executor/models/llava_onevision.py:535-546` — ⚠️ comment
 
 ```text
-These unit tests won't run in CI: the step that covers the root of `tests/models/multimodal` runs `pytest models/multimodal -m core_model`, and none of these tests has the `core_model` marker. Could you mark the valuable ones (postprocess vs eager merge, token counts, capture/replay dtype) or move them into a file that CI already runs? The auto-budget test just compares the model against `EncoderCudaGraphManager._generate_budgets`, so it can go away once the capture axis is replaced by `min_token_budget`.
+This value is fixed, but `get_vision_encoder_info()` is rebuilt on every call, and it runs in item specs (which the manager calls twice per batch), capture and postprocess. Since the gain here is mostly in the launch-bound small-input case, we can cache it in `__init__` (or use a `cached_property`). While at it, `supports_encoder_cudagraph = True` (line 475) is already provided by the protocol, and `self.vllm_config` (line 814) is no longer used after the budget logic was removed.
 ```
 
-**C5** `vllm/model_executor/models/llava_onevision.py:476` — ⚠️ comment
+**C5** `docs/design/cuda_graphs_multimodal.md:22` — 📝 comment
 
 ```text
-`supports_encoder_cudagraph = True` is already provided by the `SupportsEncoderCudaGraph` protocol, and `get_max_frames_per_video()` (line 732) is never called — the manager only reads `EncoderCudaGraphConfig.max_frames_per_video`. Could we remove both? Also, `_encoder_tokens_per_tile()` rebuilds the encoder info on every batch (item specs, select, postprocess); it is a constant, so we can cache it in `__init__`.
+Please keep the table in alphabetical order (after `Llama4ForConditionalGeneration`). Also, please add `llava-onevision` to `MODELS_SUPPORT_VIT_CUDA_GRAPH` in `examples/generate/multimodal/vision_language_offline.py` so `--enable-vit-cuda-graph` works for it.
 ```
 
 ## 10. 英文总结评论 (Overall Review Summary)
 
 ```text
-Thanks for the LLaVA-OneVision integration. Capturing SigLIP plus the projector while reusing the eager anyres merge and video pooling in postprocessing keeps graph and eager numerically aligned. Main asks: replace the padding capture axis and the copied manager budget logic with `min_token_budget`, since tiles are fixed 729-token units and most captured graphs are unreachable; re-validate this head on GPU with reproducible encoder benchmarks, an eager-vs-graph comparison and an accuracy check; and document that video and large images mostly run eagerly under the default token cap. Needs changes before merge.
+Thanks for the update. Switching to min_token_budget removes the capture axis and copied budget logic, and the GPU parity checks (zero max error, matching tokens) look solid. Remaining asks: share end-to-end mm-processor numbers through the real manager path, since gains are mostly at 1-2 tiles; turn the encoder_checks script into a core_model CI test and mark the unit tests so CI runs them; cache the tokens-per-tile constant on the hot path. Please also fix the doc table order and register the example. Needs these changes before merge.
 ```
