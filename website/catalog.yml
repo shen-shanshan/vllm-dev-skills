@@ -36,7 +36,7 @@ feature:
     docs:
       - file: fast_start.md
         title: Fast Start
-        summary: 常驻的权重守护进程（Weight Cache Daemon），缩短引擎重启和扩缩容的启动时间。
+        summary: 常驻的权重守护进程以 zero-copy 方式把预处理好的权重共享给重启的引擎，并支持守护进程间的权重镜像与 warmup 缓存同步，缩短重启与扩容的启动时间。
       - file: jit_kernel_warmup.md
         title: JIT Kernel Warmup 与 JIT Monitor
         summary: 提前预热 Triton 等运行时 JIT 编译的 Kernel，避免线上请求出现延迟尖刺。
