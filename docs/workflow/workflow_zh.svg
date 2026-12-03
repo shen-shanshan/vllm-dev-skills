@@ -98,6 +98,9 @@
   <rect x="220" y="600" width="260" height="50" class="n-skill" rx="6"/>
   <text x="350" y="616" class="c">vllm-technical-blog-writer</text>
   <text x="350" y="634" class="c">按个人风格写技术博客</text>
+  <rect x="500" y="600" width="260" height="50" class="n-skill" rx="6"/>
+  <text x="630" y="616" class="c">vllm-perf-optimize-report-writer</text>
+  <text x="630" y="634" class="c">复盘优化写成教程</text>
   <path d="M150,570 V600" class="e-red"/>
   <path d="M100,625 H40 V145 H100" class="e-blue"/>
   <text x="60" y="385" class="c" transform="rotate(-90 60 385)" style="fill:#0066cc">下一个任务</text>

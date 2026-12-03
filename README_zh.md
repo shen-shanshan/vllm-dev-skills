@@ -39,6 +39,7 @@
 | [vllm-vit-cg-pr-review](./skills/vllm-vit-cg-pr-review/SKILL.md) | 代码检视 | 对照 vLLM 最新 main 分支，检视 [#38175](https://github.com/vllm-project/vllm/issues/38175) 跟踪的 ViT（encoder）CUDA graph PR（模型接入、框架改动和修复），检视习惯学习自该特性的维护者（@shen-shanshan、@Isotr0py）。报告格式与 `vllm-rocm-pr-review` 相同（详细总结、按严重程度排序并附接入检查清单的检视意见、结论、可直接复制的英文评论、100 词以内的英文总结）；支持批量检视 tracker 中所有 open 的 PR。 | ⭐️⭐️⭐️⭐️ |
 | [vllm-multimodal-open-issue-analyzer](./skills/vllm-multimodal-open-issue-analyzer/SKILL.md) | Issue 分析 | 获取并整理 vLLM 中与多模态相关的 open issue。 | ⭐️ |
 | [vllm-technical-blog-writer](./skills/vllm-technical-blog-writer/SKILL.md) | 技术写作 | 按作者既有风格撰写或补全中文 vLLM 技术博客（标题统一为 `XXX｜XXX` 两段式；大纲中的标题和要点会被润色，除非另有说明，章节也可能调整），并按作者手绘 draw.io 风格绘制简洁的架构图、流程图和时序图；每篇文章都会同时生成可直接发知乎的 `zhihu.md` 和发微信公众号的 `weixin.md`。 | ⭐️⭐️ |
+| [vllm-perf-optimize-report-writer](./skills/vllm-perf-optimize-report-writer/SKILL.md) | 技术写作 | 把本次会话中用 agent 完成的一处或一系列 vLLM 性能优化写成通俗易懂、图文并茂的中文教程：逐个讲清 Motivation、实现方式和相对基线的实测收益，并补充所需的 vLLM 特性、模型结构和硬件原理等基础知识。 | ⭐️⭐️⭐️ |
 
 ## 🧭 AI-native 工作流
 
@@ -90,6 +91,7 @@
 **7. 撰写博客**
 
 - `vllm-technical-blog-writer`：每完成一个高质量的特性或优化后，写一篇技术博客进行分享，积累个人在业界的影响力。这个 skill 会学习你过往的写作风格和配图配色，生成有个人特色的文章。可以只给一个主题，也可以给一份带 `[Agent TODO]` 标记的 Markdown 草稿让它补全。新文章保存在 [`outputs/`](./skills/vllm-technical-blog-writer/outputs/) 下，并同时生成一份可直接粘贴到知乎的 `zhihu.md`（去掉标题行、各级标题升一级、图片改用 PNG），以及一份发微信公众号用的 `weixin.md`（图片换成占位符、正文链接改为纯文本网址列表）。
+- `vllm-perf-optimize-report-writer`：和 agent 一起做完一处或一系列性能优化后，把它们写成一份给自己看的中文教程，真正搞懂每个优化背后的原理。教程基于会话历史以及磁盘上的代码 diff、benchmark 日志和 trace，逐个讲清 Motivation（解决什么问题）、怎么实现、相对基线的实测收益，并补充必要的 vLLM 特性、模型结构和硬件原理等基础知识，配有 Mermaid 图、表格和性能柱状图。默认保存到 [`outputs/`](./skills/vllm-perf-optimize-report-writer/outputs/)（带图片等附件时单独建目录），也可以指定目录。示例：*“关于本次会话中 A/B/C/D 四处针对 DSv4.1-Flash DSpark 的性能优化，请你为我总结一份中文 markdown 教程，放到 vllm-work-files/docs 下一个单独的目录中。”*
 
 ### 🧑‍⚖️ 作为 vLLM Maintainer
 
