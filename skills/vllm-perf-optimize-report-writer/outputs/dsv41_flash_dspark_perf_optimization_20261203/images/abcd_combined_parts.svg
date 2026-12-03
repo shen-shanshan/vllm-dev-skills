@@ -1,0 +1,57 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='774' height='390' viewBox='0 0 774 390' font-family='Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif'>
+<rect width='774' height='390' fill='white'/>
+<text x='387.0' y='24' font-size='16' font-weight='bold' text-anchor='middle'>A/B/C/D 合入后各部分每步耗时（DEP8 AgentX c512，torch profiler，对齐到最大 rank 26 个请求）</text>
+<rect x='70' y='38' width='12' height='12' fill='#9aa0a6'/>
+<text x='86' y='49' font-size='12'>R1 基线</text>
+<rect x='157' y='38' width='12' height='12' fill='#4e79a7'/>
+<text x='173' y='49' font-size='12'>R2 合入 A/B/C/D</text>
+<line x1='70' y1='330.0' x2='754' y2='330.0' stroke='#e0e0e0'/>
+<text x='64' y='334.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='265.0' x2='754' y2='265.0' stroke='#e0e0e0'/>
+<text x='64' y='269.0' font-size='11' text-anchor='end' fill='#555'>250</text>
+<line x1='70' y1='200.0' x2='754' y2='200.0' stroke='#e0e0e0'/>
+<text x='64' y='204.0' font-size='11' text-anchor='end' fill='#555'>500</text>
+<line x1='70' y1='135.0' x2='754' y2='135.0' stroke='#e0e0e0'/>
+<text x='64' y='139.0' font-size='11' text-anchor='end' fill='#555'>750</text>
+<line x1='70' y1='70.0' x2='754' y2='70.0' stroke='#e0e0e0'/>
+<text x='64' y='74.0' font-size='11' text-anchor='end' fill='#555'>1,000</text>
+<text x='16' y='200.0' font-size='12' text-anchor='middle' transform='rotate(-90 16 200.0)'>us</text>
+<rect x='90.0' y='172.102' width='34' height='157.898' fill='#9aa0a6'/>
+<text x='107.0' y='168.102' font-size='10' text-anchor='middle'>607.3</text>
+<rect x='130.0' y='249.97199999999998' width='34' height='80.028' fill='#4e79a7'/>
+<text x='147.0' y='245.97199999999998' font-size='10' text-anchor='middle'>307.8</text>
+<text x='147.0' y='233.97199999999998' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-49.3%</text>
+<text x='127.0' y='348' font-size='12' text-anchor='middle'>A：draft MoE</text>
+<rect x='204.0' y='289.284' width='34' height='40.716' fill='#9aa0a6'/>
+<text x='221.0' y='285.284' font-size='10' text-anchor='middle'>156.6</text>
+<rect x='244.0' y='308.316' width='34' height='21.684' fill='#4e79a7'/>
+<text x='261.0' y='304.316' font-size='10' text-anchor='middle'>83.4</text>
+<text x='261.0' y='292.316' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-46.7%</text>
+<text x='241.0' y='348' font-size='12' text-anchor='middle'>B：draft 元数据</text>
+<rect x='318.0' y='268.12' width='34' height='61.88' fill='#9aa0a6'/>
+<text x='335.0' y='264.12' font-size='10' text-anchor='middle'>238</text>
+<rect x='358.0' y='294.848' width='34' height='35.152' fill='#4e79a7'/>
+<text x='375.0' y='290.848' font-size='10' text-anchor='middle'>135.2</text>
+<text x='375.0' y='278.848' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-43.2%</text>
+<text x='355.0' y='348' font-size='12' text-anchor='middle'>B：target 元数据</text>
+<rect x='432.0' y='288.218' width='34' height='41.782' fill='#9aa0a6'/>
+<text x='449.0' y='284.218' font-size='10' text-anchor='middle'>160.7</text>
+<rect x='472.0' y='305.066' width='34' height='24.934' fill='#4e79a7'/>
+<text x='489.0' y='301.066' font-size='10' text-anchor='middle'>95.9</text>
+<text x='489.0' y='289.066' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-40.3%</text>
+<text x='469.0' y='348' font-size='12' text-anchor='middle'>C：上下文 KV</text>
+<rect x='546.0' y='316.896' width='34' height='13.104' fill='#9aa0a6'/>
+<text x='563.0' y='312.896' font-size='10' text-anchor='middle'>50.4</text>
+<rect x='586.0' y='325.424' width='34' height='4.576' fill='#4e79a7'/>
+<text x='603.0' y='321.424' font-size='10' text-anchor='middle'>17.6</text>
+<text x='603.0' y='309.424' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-65.1%</text>
+<text x='583.0' y='348' font-size='12' text-anchor='middle'>D：draft 末尾</text>
+<rect x='660.0' y='138.588' width='34' height='191.412' fill='#9aa0a6'/>
+<text x='677.0' y='134.588' font-size='10' text-anchor='middle'>736.2</text>
+<rect x='700.0' y='141.474' width='34' height='188.526' fill='#4e79a7'/>
+<text x='717.0' y='137.474' font-size='10' text-anchor='middle'>725.1</text>
+<text x='717.0' y='125.47399999999999' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-1.5%</text>
+<text x='697.0' y='348' font-size='12' text-anchor='middle'>draft 其余</text>
+<line x1='70' y1='330' x2='754' y2='330' stroke='#333'/>
+<text x='754' y='378' font-size='11' text-anchor='end' fill='#777'>越低越好</text>
+</svg>

@@ -1,0 +1,53 @@
+== r1: 166 decode steps (mismatch 2), max-rank reqs mean 28.7 [24-34], per-rank mean 21.1
+== r2: 164 decode steps (mismatch 4), max-rank reqs mean 24.8 [19-30], per-rank mean 19.3
+
+mean (us/step):
+  bucket                       r1         r2
+  pre[eager]                239.8      134.4
+  target[graph]           14569.4    13995.8
+  post[eager]               348.0      345.1
+  draft_prep[eager]         157.1       44.7
+  draft.ctx_kv              163.4       94.7
+  draft.moe                 612.0      305.8
+  draft.meta                  0.0       38.4
+  draft.tail                 54.7       15.7
+  draft.other               704.3      669.9
+  draft[eager]               48.0       48.3
+  dspark                   1739.6     1217.5
+  work                    16896.7    15692.8
+  busy0                   21542.4    18520.4
+  period                  22868.1    19578.9
+
+fit (us/step at max-rank reqs 26.0):
+  bucket                       r1         r2
+  pre[eager]                239.2      135.8
+  target[graph]           14158.1    14199.1
+  post[eager]               348.8      347.8
+  draft_prep[eager]         157.0       45.1
+  draft.ctx_kv              159.1       95.1
+  draft.moe                 607.4      307.8
+  draft.meta                  0.0       38.6
+  draft.tail                 47.9       16.3
+  draft.other               686.6      679.1
+  draft[eager]               50.7       46.6
+  dspark                   1708.7     1228.6
+  work                    16454.8    15911.3
+  busy0                   21213.2    18687.5
+  period                  22768.0    19595.4
+
+shared-slope fit (us/step at max-rank reqs 26.0; slope us per request):
+  bucket                       r1         r2    slope
+  pre[eager]                238.0      135.2      0.7
+  target[graph]           14130.7    14184.7    162.2
+  post[eager]               345.6      346.1      0.9
+  draft_prep[eager]         156.6       44.9      0.2
+  draft.ctx_kv              160.7       95.9      1.0
+  draft.moe                 607.3      307.8      1.8
+  draft.meta                 -0.1       38.5      0.0
+  draft.tail                 50.4       17.6      1.6
+  draft.other               684.9      678.2      7.2
+  draft[eager]               51.3       46.9     -1.2
+  dspark                   1711.0     1229.8     10.6
+  work                    16425.3    15895.8    174.3
+  busy0                   21186.7    18673.6    131.5
+  period                  22795.8    19610.0     26.7

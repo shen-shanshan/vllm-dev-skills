@@ -9,6 +9,7 @@
 > | B | vLLM 分支 `rocm-dsv41-swa-decode-meta` @ `cbfdc934fb` | upstream main `07224f2fcd` |
 > | C | vLLM 分支 `rocm-dsv41-dspark-context-kv` @ `65e5aaf1b4` | upstream main `0e8c5f622f` |
 > | D | vLLM 分支 `rocm-dsv41-dspark-mhc-post` @ `9388e3a895` | upstream main `62c5e884da` |
+> | A+B+C+D 合入（第 7 章） | vLLM `dsv41f-hold-dspark-abcd` @ `9565d59f98` + amd-kernels `local-ba58826-draft-top3` @ `f19fc85` | 同分支去掉 B/C/D：`dsv41f-hold-dspark-base` @ `8d54edb4f2` + amd-kernels `ba58826` |
 >
 > **相关 PR**：A = [Inferact/amd-kernels#32](https://github.com/Inferact/amd-kernels/pull/32)；B = [vllm#71560](https://github.com/vllm-project/vllm/pull/71560)；C = [vllm#71581](https://github.com/vllm-project/vllm/pull/71581)（合并并替代 #68865 的 DSv4.1 部分和 #60076）；D = [vllm#71525](https://github.com/vllm-project/vllm/pull/71525)
 > **原始记录**：`vllm-work-files/tasks/dsv41_flash_dspark_decode/README.md`
@@ -55,7 +56,9 @@ flowchart LR
 | **C** 上下文 KV | 3 层各算一遍 `wq_a\|wkv`（再丢掉 q 那部分）；插入 KV 还要造一个清零的 dummy query | 3 层 wkv 合成一个 GEMM；改用只插入 KV 的 op | 插入（130 行）**39.8 → 8.4 us**；上下文 KV 段 **176.1 → 104.3 us**（profiler） |
 | **D** draft 末尾 post-mix | 最后一层的 post-mix 用纯 torch 的 fp32 einsum（6 个 kernel） | 改用最后一层自带的 `MHCPostOp`（ROCm 上是 AITER 单 kernel） | post-mix（160 行）**41.4 → 4.4 us（9.5x）**；draft 末尾 63.7 → 20.9 us（profiler） |
 
-**端到端说明**：四项都做了 DEP8 服务 A/B，gsm8k 和接受长度都不变。但单项每步只省几十到几百 us，而 decode 步约 20 ms，`vllm bench serve` 吞吐的差异都落在 ±2.5% 的噪声里。四项合并后的 AgentX c512 3600 s **本次会话未测量**，是下一步要做的。
+**端到端说明**：四项都做了 DEP8 服务 A/B，gsm8k 和接受长度都不变。但单项每步只省几十到几百 us，而 decode 步约 20 ms，`vllm bench serve` 吞吐的差异都落在 ±2.5% 的噪声里。
+
+**四项合入后的 decode profile**（第 7 章；DEP8 AgentX c512，同一分支去掉四项作基线，对齐到同一 batch）：**DSpark 每步 1711.0 → 1229.8 us（−28.1%），整个 decode 步的 GPU 工作量 16425.3 → 15895.8 us（−3.2%）**，target 主体不变。四项合入后的 AgentX c512 3600 s 吞吐 / p90 交互性**还没有测**。
 
 ### 0.3 差距从哪来：vLLM 与 ATOM 每步 draft 耗时对比
 
@@ -318,6 +321,8 @@ _FUSED_EP = Routes(
 
 **解读**：c512 下 draft 每 rank 110–165 行，正好落在 2.3x 附近。按 T=160 算，3 层每步省 $3 \times (227.4-96.5) \approx 393$ us（估算），比 trace 估的 241 us 还多：trace 里基线 MegaMoE 每层 194 us，是 skew-free 口径。和 ATOM 比，fused EP 每层约 96 us，也快于 ATOM 的约 114 us。
 
+**合入测试中的实测**（第 7 章，A/B/C/D 一起合入，按 kernel 分桶）：draft MoE（router + dispatch + experts + combine，3 层）每步 **607.3 → 307.8 us（−299.5 us）**，是四项里最大的一块。trace 里原来 MegaMoE 的 prepare / stage1 / stage2 / combine 被一个 `moe_fused_ep8x17_top3_*` kernel 取代，日志显示 draft 的 3 层 `amd_kernels fused_ep8 on 3 layers`。折成每层是约 202 → 103 us（含 router，skew-free 口径）；上面的单层 benchmark 是 227.4 → 96.5 us（T=160，不含 router，8 个 rank 取最大值），两种口径不同，所以实测 −300 us 小于按 benchmark 估算的 −393 us。
+
 > **一句话记住**：draft 的 MoE 形状和 target 不一样，kernel 库没有对应的 fused 版本，于是悄悄回退到慢路径。补上这个形状，每层快 2 倍多。
 
 ---
@@ -458,6 +463,8 @@ draft 的「原地更新 = 重新 build」测试也覆盖 ROCm builder。
 
 **解读**：profiler 口径的 −148 us 偏高。按 graph replay 估：每个 group 省约 10–11 us，target 4 个加 draft 3 个共 7 个 group，约 −75 us（估算）；另外每步少下发约 50 次 eager launch，省下的是 CPU 开销。gsm8k（0.9166/0.9272 vs 0.9212/0.9219）和接受长度（3.440 vs 3.433）不变；bench 吞吐在噪声内略高。
 
+**合入测试中的实测**（第 7 章，按 kernel 分桶）：draft 前 eager 准备 **156.6 → 44.9 us**，挪进 draft graph 的 SWA 元数据 kernel **+38.5 us**，target 前 eager 准备 **238.0 → 135.2 us**；B 合计 **−176 us/步**（draft 侧 −73，target 侧 −103）。和单项 A/B 的 −148 us 是同一量级；两者都是 profiler 口径，绝对值偏高。
+
 > **一句话记住**：把工作录进 graph 只能省 CPU 下发，省不了 GPU 时间；要省 GPU 时间，得把 8 个小 kernel 真正合成 2 个。
 
 ---
@@ -577,6 +584,8 @@ def _insert_context_kv(attn, kv, positions, slot_mapping) -> None:
 
 来源：`eplb_runs/ctxkv_ab/{base,pr}/traces`。gsm8k 0.9318/0.9242（main 0.9348/0.9219），接受长度都是 3.442。
 
+**合入测试中的实测**（第 7 章）：上下文 KV 段（draft graph 里第一个 mHC 之前的 kernel）**160.7 → 95.9 us（−64.8 us）**，和单项 A/B 的 −71.8 us 一致。
+
 > **一句话记住**：上下文 token 没有 query，就不要算 q、也不要造 q；3 层同样的输入，就一次 GEMM 算完。
 
 ---
@@ -649,24 +658,56 @@ flowchart LR
 
 63.7 → 20.9 us，kernel 数 9 → 4；8 个 rank 的范围：main 62.2–64.4 us，PR 19.9–21.4 us。来源：`eplb_runs/mhc_post_ab2/{base,pr}/traces`（`scripts/draft_tail_from_traces.py`）。gsm8k 三次均值两边都是 0.9259，接受长度 3.445 vs 3.449。
 
+**合入测试中的实测**（第 7 章）：draft 末尾 **50.4 → 17.6 us（−32.8 us）**，和单项 A/B 的 −42.8 us 同一量级（合入测试里 batch 更小）。
+
 > **一句话记住**：同一个计算，target 用了融合 kernel，draft 却还在用 torch 参考实现。统一到同一个 op，就是 10 倍。
 
 ---
 
 ## 7. 综合效果
 
-各项都是单独做的 A/B，下表把它们放在一起。
+### 7.1 合入测试怎么测
 
-| 优化 | 单项最干净的口径（graph replay / 单层 benchmark） | 服务中 profile 分段的变化 | 每步收益（估算，c512 附近） |
-|---|---|---|---|
-| A | 单层 T=160：227.4 → 96.5 us | 未单独抓 profile（kernel 在 amd-kernels，vLLM 无改动） | 约 −390 us（3 层 × 130.9）（估算） |
-| B | 每 group：约 16 → 约 5.5 us | 三段合计 2452.8 → 2305.2 us | 约 −75 us GPU 时间 + 约 50 次 eager launch 的 CPU 开销（估算） |
-| C | 插入（130–200 行）：39.8–53.4 → 8.4–8.5 us | 上下文 KV 段 176.1 → 104.3 us | 约 −50~70 us（估算） |
-| D | post-mix（160 行）：41.4 → 4.4 us | draft 末尾 63.7 → 20.9 us | 约 −37 us（估算） |
+前几章的数都来自单项 A/B。为了看四项叠在一起到底省了多少，把它们合进同一个分支，和**同一分支去掉这四项**的基线在同一台机器、同一负载下各抓一次 decode profile：
 
-四项估算合计每步约 0.5–0.6 ms，大致把第 0.3 节里 vLLM 和 ATOM 的 519 us draft 差距补齐（A 甚至反超 ATOM）。在约 17–20 ms 的 decode 步上，这是 3% 左右，c512 主要由 decode 步决定，所以吞吐和 p90 交互性的提升预计也在这个量级。
+| 组 | vLLM | amd-kernels |
+|---|---|---|
+| R1 基线 | `dsv41f-hold-dspark-base` @ `8d54edb4f2` | `ba58826`（Docker pin，无 top-3 包） |
+| R2 合入 A/B/C/D | `dsv41f-hold-dspark-abcd` @ `9565d59f98`（B、C、D 三个 commit） | `local-ba58826-draft-top3` @ `f19fc85`（`ba58826` + PR #32） |
 
-> **注意**：四项合并后的 AgentX c512 3600 s **本次会话未测量**。上表最后一列是估算，不能当成实测结果；真实收益要等合并测试。
+- **负载**：#5195 c512 recipe + 跨 DP prefill hold，vllm-router，不开 EPLB，`expert_plan_S49`；拒绝采样用 synthetic，接受长度固定 3.51，让两组请求推进的节奏一样；AgentX c512 agentx-fast 1200 s。
+- **采样**：profiling 阶段第 600 / 690 / 780 s 各抓一个 60 步的 torch profiler 窗口（CPU+CUDA），每组 3 个窗口、约 165 个 decode-only 步。
+- **口径**：和第 2 章一样，graph 内 kernel 跨 rank 取 min（skew-free），eager kernel 取 8 个 rank 的中位数；再按 kernel 名把 draft 一步切成 A/B/C/D 各自的段（脚本 `scripts/abcd_trace_compare.py`）。
+- **对齐 batch**：两组窗口里的 batch 不一样（最大 rank 平均 28.7 vs 24.8 个请求），而每段耗时都随请求数增长。所以对每一段用「两组共享一个斜率、各自一个截距」的线性拟合，在同一个请求数（26）上读数。三个窗口分开对比，结论一致（DSpark −497 / −481 / −502 us）。
+
+### 7.2 结果
+
+![A/B/C/D 合入后各部分每步耗时](images/abcd_combined_parts.svg)
+
+| 每步（us，对齐到最大 rank 26 个请求） | R1 基线 | R2 合入 A/B/C/D | 变化 |
+|---|---:|---:|---:|
+| A：draft MoE（router + dispatch + experts + combine） | 607.3 | 307.8 | **−299.5** |
+| B：draft 前 eager 元数据准备 | 156.6 | 44.9 | −111.7 |
+| B：挪进 draft graph 的 SWA 元数据 kernel | 0 | 38.5 | +38.5 |
+| B：target 前 eager 元数据准备 | 238.0 | 135.2 | −102.8 |
+| C：上下文 KV 段 | 160.7 | 95.9 | −64.8 |
+| D：draft 末尾 | 50.4 | 17.6 | −32.8 |
+| draft 其余（各层 attention / 共享专家 / lm_head / Markov 采样等） | 736.2 | 725.1 | −11.1 |
+| **DSpark 合计** | **1711.0** | **1229.8** | **−481.2（−28.1%）** |
+| target 主体（graph） | 14130.7 | 14184.7 | +54.0（噪声） |
+| **整个 decode 步的 GPU 工作量（skew-free）** | **16425.3** | **15895.8** | **−529.5（−3.2%）** |
+
+来源：`vllm-work-files/tasks/dsv41_flash_dspark_decode/results/abcd_decode_trace/`（`r1_r2.txt`、`README.md`），本目录 `data/abcd_r1_r2.txt`。
+
+**解读**：
+
+- **A 占了大头**：−300 us，占 DSpark 收益的六成多。
+- **B 两头都省**：draft 侧净省 73 us（eager 省 112、graph 里多 39），target 侧省 103 us，合计 −176 us；后者不在 DSpark 段里，算在整个 decode 步里。
+- **C、D 和单项 A/B 吻合**：−65 us 和 −33 us，与第 5、6 章的 −72 us、−43 us 同一量级。
+- **整个 decode 步只省 3.2%**：DSpark 本身只占一步的约 10%，target 的 40 层才是大头（约 14 ms）。四项把 DSpark 削掉了 28%，折到整步就是 3% 左右。
+- **step period 不作为结论**：每步墙钟时间从 22.8 降到 19.6 ms，但它还包含跨 rank 等待、CPU 下发和 profiler 开销，波动远大于 0.5 ms，只作参考。
+
+> **注意**：这些是 torch profiler 口径，小 kernel 被放大（见 1.7 节），B、D 的绝对值偏高；两组都在 profiler 下测，差值可比。四项合入后的 AgentX c512 3600 s 吞吐和 p90 交互性还没有测，不能把 −3.2% 直接当成吞吐提升。
 
 ---
 
@@ -680,13 +721,14 @@ flowchart LR
 6. **C 的查重**：动手前发现 upstream 已有 #68865、#60076、#66283、#63182 覆盖 C。按 vLLM 规则没有开重复 PR；之后由用户和作者商定，把 #68865 的 DSv4.1 部分和 #60076 合进一个新 PR，署上两位作者。
 7. **E（draft graph 后的 eager 尾巴、draft 的 `_remap_kernel`）没做**：profiler 下合计约 40 us，真实约 15–20 us（约 0.1%）；`_remap_kernel` 在 A 之后很可能是 fused EP 需要的。不值得做。
 8. **A/B 期间占用 GPU**：一次 A/B 启动时，在一张 GPU 上同时跑了微基准，可能影响服务启动时的显存 profiling，那一轮作废重跑。以后 A/B 期间不跑任何其他 GPU 任务。
-9. **ATOM 的「词表切分 draft lm_head」不用抄**：它的 GEMM 167 us 加 allgather 64 us，和 vLLM 全词表的 235 us 基本持平。
+9. **合入测试的 batch 对齐**：同一负载下，两组 profile 窗口里的 batch 也会差不少（最大 rank 平均 28.7 vs 24.8 个请求），而且单个窗口内请求数只在 3–5 个之间变化，各自拟合再外推会得出负值。改成两组共享斜率的拟合（每组一个截距）后，三个窗口分开比较的结果一致。另外 R1 的 AgentX 在第约 1020 s 因 DP2（GPU 2）的 worker 意外退出而中断，三个 profile 窗口都在此之前采完，不影响结论，但 R1 的吞吐数据作废。
+10. **ATOM 的「词表切分 draft lm_head」不用抄**：它的 GEMM 167 us 加 allgather 64 us，和 vLLM 全词表的 235 us 基本持平。
 
 ---
 
 ## 9. 遗留问题与后续方向
 
-- **合并测试**：A（amd-kernels 分支）+ B + C + D 叠加，跑 AgentX c512 3600 s，看吞吐和 p90 交互性实际收回多少。测试分支：`dsv41f-hold-swameta-ab`、`dsv41f-hold-ctxkv-ab`，加上 D 的 cherry-pick。
+- **合并测试**：四项合入后的 decode profile 已测（第 7 章：DSpark −28.1%，整步 GPU 工作量 −3.2%）。还需要在测试分支 `dsv41f-hold-dspark-abcd`（amd-kernels `local-ba58826-draft-top3`）上跑 AgentX c512 3600 s，看吞吐和 p90 交互性实际收回多少。
 - **gfx942**：B 只在 gfx950 上启用；gfx942 上是否同样受益，需要在 MI300/MI325 上测过再决定。
 - **跨 group 合并**：B 之后每个 SWA group 仍然各自 1~2 次 launch，共 7 个 group。像 NVIDIA 的 #64253 那样把同 spec 的 group 合进一次 launch，还能再省一些。
 - **重叠的 open PR**：#66283、#63182 和 C 的插入部分重叠，需要和作者沟通。
@@ -731,6 +773,13 @@ python3 -m pytest tests/moe/fused_ep_mxfp4_h5120_i2304_e16_top3_ranks8 -q
 PROFILE=1 GSM8K_RUNS=2 OUT=<dir> bash scripts/run_mhc_post_ab.sh base:<base-branch> pr:<pr-branch>
 python3 scripts/draft_prep_from_traces.py <dir>/pr/traces    # target/draft 准备、上下文 KV 段、draft graph
 python3 scripts/draft_tail_from_traces.py <dir>/pr/traces    # draft 末尾 hc 收拢
+
+# A+B+C+D 合入 decode profile（R1 基线 vs R2 合入；AgentX c512 + 3 个 profiler 窗口）
+OUT=<dir> bash scripts/run_abcd_trace.sh \
+  "r1:dsv41f-hold-dspark-base:git+https://github.com/Inferact/amd-kernels.git@ba588260923c62358a9bd621eba09004e3d8e245" \
+  "r2:dsv41f-hold-dspark-abcd:/home/shashen/vllm/amd-kernels"
+python3 scripts/abcd_trace_compare.py out.json r1=<dir>/r1/w600,<dir>/r1/w690,<dir>/r1/w780 \
+  r2=<dir>/r2/w600,<dir>/r2/w690,<dir>/r2/w780 --at 26
 
 # 重新生成本文图表
 for f in data/*.json; do python3 ~/.claude/skills/vllm-perf-optimize-report-writer/scripts/plot_perf.py $f images/$(basename $f .json).svg; done

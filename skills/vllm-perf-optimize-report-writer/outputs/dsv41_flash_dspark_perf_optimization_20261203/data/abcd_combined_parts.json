@@ -1,0 +1,10 @@
+{
+ "title": "A/B/C/D 合入后各部分每步耗时（DEP8 AgentX c512，torch profiler，对齐到最大 rank 26 个请求）",
+ "unit": "us",
+ "higher_is_better": false,
+ "groups": ["A：draft MoE", "B：draft 元数据", "B：target 元数据", "C：上下文 KV", "D：draft 末尾", "draft 其余"],
+ "series": [
+  {"name": "R1 基线", "values": [607.3, 156.6, 238.0, 160.7, 50.4, 736.2]},
+  {"name": "R2 合入 A/B/C/D", "values": [307.8, 83.4, 135.2, 95.9, 17.6, 725.1]}
+ ]
+}
