@@ -1,0 +1,43 @@
+{
+ "title": "优化 B：每个 SWA group 的元数据构建（行数，graph replay）",
+ "unit": "us",
+ "higher_is_better": false,
+ "groups": [
+  "因果 6",
+  "因果 132",
+  "因果 198",
+  "因果 768",
+  "draft 5",
+  "draft 110",
+  "draft 165",
+  "draft 640"
+ ],
+ "series": [
+  {
+   "name": "8 次 launch（基线）",
+   "values": [
+    15.8,
+    15.9,
+    16.9,
+    17.2,
+    15.6,
+    16.5,
+    16.4,
+    17.2
+   ]
+  },
+  {
+   "name": "1~2 次 launch",
+   "values": [
+    4.0,
+    5.4,
+    5.5,
+    5.6,
+    4.3,
+    5.7,
+    5.8,
+    6.0
+   ]
+  }
+ ]
+}

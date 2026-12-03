@@ -1,0 +1,31 @@
+{
+ "title": "优化 B：DEP8 服务中每个 decode 步的分段（torch profiler，rank 中位数）",
+ "unit": "us",
+ "higher_is_better": false,
+ "groups": [
+  "target 准备",
+  "draft 准备",
+  "draft graph",
+  "三段合计"
+ ],
+ "series": [
+  {
+   "name": "main",
+   "values": [
+    312.8,
+    149.1,
+    1990.9,
+    2452.8
+   ]
+  },
+  {
+   "name": "优化 B",
+   "values": [
+    222.9,
+    30.8,
+    2051.5,
+    2305.2
+   ]
+  }
+ ]
+}

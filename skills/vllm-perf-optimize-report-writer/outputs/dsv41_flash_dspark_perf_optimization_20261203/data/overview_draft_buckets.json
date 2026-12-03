@@ -1,0 +1,31 @@
+{
+ "title": "每步 draft 耗时分桶（trace，跨 rank 取最小）：vLLM 基线 vs ATOM",
+ "unit": "us",
+ "higher_is_better": false,
+ "groups": [
+  "draft MoE",
+  "draft 准备",
+  "上下文 KV",
+  "hc_head"
+ ],
+ "series": [
+  {
+   "name": "vLLM 基线",
+   "values": [
+    583,
+    140,
+    150,
+    60
+   ]
+  },
+  {
+   "name": "ATOM",
+   "values": [
+    342,
+    17,
+    55,
+    8
+   ]
+  }
+ ]
+}

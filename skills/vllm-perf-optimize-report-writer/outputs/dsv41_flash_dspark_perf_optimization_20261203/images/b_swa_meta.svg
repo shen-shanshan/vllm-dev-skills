@@ -1,0 +1,69 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1002' height='390' viewBox='0 0 1002 390' font-family='Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif'>
+<rect width='1002' height='390' fill='white'/>
+<text x='501.0' y='24' font-size='16' font-weight='bold' text-anchor='middle'>优化 B：每个 SWA group 的元数据构建（行数，graph replay）</text>
+<rect x='70' y='38' width='12' height='12' fill='#9aa0a6'/>
+<text x='86' y='49' font-size='12'>8 次 launch（基线）</text>
+<rect x='262' y='38' width='12' height='12' fill='#4e79a7'/>
+<text x='278' y='49' font-size='12'>1~2 次 launch</text>
+<line x1='70' y1='330.0' x2='982' y2='330.0' stroke='#e0e0e0'/>
+<text x='64' y='334.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='265.0' x2='982' y2='265.0' stroke='#e0e0e0'/>
+<text x='64' y='269.0' font-size='11' text-anchor='end' fill='#555'>5</text>
+<line x1='70' y1='200.0' x2='982' y2='200.0' stroke='#e0e0e0'/>
+<text x='64' y='204.0' font-size='11' text-anchor='end' fill='#555'>10</text>
+<line x1='70' y1='135.0' x2='982' y2='135.0' stroke='#e0e0e0'/>
+<text x='64' y='139.0' font-size='11' text-anchor='end' fill='#555'>15</text>
+<line x1='70' y1='70.0' x2='982' y2='70.0' stroke='#e0e0e0'/>
+<text x='64' y='74.0' font-size='11' text-anchor='end' fill='#555'>20</text>
+<text x='16' y='200.0' font-size='12' text-anchor='middle' transform='rotate(-90 16 200.0)'>us</text>
+<rect x='90.0' y='124.6' width='34' height='205.4' fill='#9aa0a6'/>
+<text x='107.0' y='120.6' font-size='10' text-anchor='middle'>15.8</text>
+<rect x='130.0' y='278.0' width='34' height='52.0' fill='#4e79a7'/>
+<text x='147.0' y='274.0' font-size='10' text-anchor='middle'>4</text>
+<text x='147.0' y='262.0' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-74.7%</text>
+<text x='127.0' y='348' font-size='12' text-anchor='middle'>因果 6</text>
+<rect x='204.0' y='123.30000000000001' width='34' height='206.7' fill='#9aa0a6'/>
+<text x='221.0' y='119.30000000000001' font-size='10' text-anchor='middle'>15.9</text>
+<rect x='244.0' y='259.8' width='34' height='70.2' fill='#4e79a7'/>
+<text x='261.0' y='255.8' font-size='10' text-anchor='middle'>5.4</text>
+<text x='261.0' y='243.8' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-66.0%</text>
+<text x='241.0' y='348' font-size='12' text-anchor='middle'>因果 132</text>
+<rect x='318.0' y='110.30000000000001' width='34' height='219.7' fill='#9aa0a6'/>
+<text x='335.0' y='106.30000000000001' font-size='10' text-anchor='middle'>16.9</text>
+<rect x='358.0' y='258.5' width='34' height='71.5' fill='#4e79a7'/>
+<text x='375.0' y='254.5' font-size='10' text-anchor='middle'>5.5</text>
+<text x='375.0' y='242.5' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-67.5%</text>
+<text x='355.0' y='348' font-size='12' text-anchor='middle'>因果 198</text>
+<rect x='432.0' y='106.4' width='34' height='223.6' fill='#9aa0a6'/>
+<text x='449.0' y='102.4' font-size='10' text-anchor='middle'>17.2</text>
+<rect x='472.0' y='257.2' width='34' height='72.8' fill='#4e79a7'/>
+<text x='489.0' y='253.2' font-size='10' text-anchor='middle'>5.6</text>
+<text x='489.0' y='241.2' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-67.4%</text>
+<text x='469.0' y='348' font-size='12' text-anchor='middle'>因果 768</text>
+<rect x='546.0' y='127.19999999999999' width='34' height='202.8' fill='#9aa0a6'/>
+<text x='563.0' y='123.19999999999999' font-size='10' text-anchor='middle'>15.6</text>
+<rect x='586.0' y='274.1' width='34' height='55.9' fill='#4e79a7'/>
+<text x='603.0' y='270.1' font-size='10' text-anchor='middle'>4.3</text>
+<text x='603.0' y='258.1' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-72.4%</text>
+<text x='583.0' y='348' font-size='12' text-anchor='middle'>draft 5</text>
+<rect x='660.0' y='115.5' width='34' height='214.5' fill='#9aa0a6'/>
+<text x='677.0' y='111.5' font-size='10' text-anchor='middle'>16.5</text>
+<rect x='700.0' y='255.9' width='34' height='74.1' fill='#4e79a7'/>
+<text x='717.0' y='251.9' font-size='10' text-anchor='middle'>5.7</text>
+<text x='717.0' y='239.9' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-65.5%</text>
+<text x='697.0' y='348' font-size='12' text-anchor='middle'>draft 110</text>
+<rect x='774.0' y='116.80000000000001' width='34' height='213.2' fill='#9aa0a6'/>
+<text x='791.0' y='112.80000000000001' font-size='10' text-anchor='middle'>16.4</text>
+<rect x='814.0' y='254.6' width='34' height='75.4' fill='#4e79a7'/>
+<text x='831.0' y='250.6' font-size='10' text-anchor='middle'>5.8</text>
+<text x='831.0' y='238.6' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-64.6%</text>
+<text x='811.0' y='348' font-size='12' text-anchor='middle'>draft 165</text>
+<rect x='888.0' y='106.4' width='34' height='223.6' fill='#9aa0a6'/>
+<text x='905.0' y='102.4' font-size='10' text-anchor='middle'>17.2</text>
+<rect x='928.0' y='252.0' width='34' height='78.0' fill='#4e79a7'/>
+<text x='945.0' y='248.0' font-size='10' text-anchor='middle'>6</text>
+<text x='945.0' y='236.0' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-65.1%</text>
+<text x='925.0' y='348' font-size='12' text-anchor='middle'>draft 640</text>
+<line x1='70' y1='330' x2='982' y2='330' stroke='#333'/>
+<text x='982' y='378' font-size='11' text-anchor='end' fill='#777'>越低越好</text>
+</svg>

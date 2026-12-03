@@ -1,0 +1,31 @@
+{
+ "title": "优化 C：上下文 KV 段（DEP8，profiler；后三项为 rank0）",
+ "unit": "us",
+ "higher_is_better": false,
+ "groups": [
+  "上下文 KV 段",
+  "WKV GEMM",
+  "q 清零",
+  "插入 kernel"
+ ],
+ "series": [
+  {
+   "name": "main",
+   "values": [
+    176.1,
+    28.7,
+    31.8,
+    21.4
+   ]
+  },
+  {
+   "name": "优化 C",
+   "values": [
+    104.3,
+    6.3,
+    0,
+    14.0
+   ]
+  }
+ ]
+}

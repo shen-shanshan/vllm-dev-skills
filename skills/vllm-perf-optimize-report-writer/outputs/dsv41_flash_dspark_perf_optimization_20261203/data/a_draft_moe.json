@@ -1,0 +1,37 @@
+{
+ "title": "优化 A：draft MoE 单层（8×MI355X，均匀路由，graph replay）",
+ "unit": "us",
+ "higher_is_better": false,
+ "groups": [
+  "T=5",
+  "T=40",
+  "T=80",
+  "T=160",
+  "T=320",
+  "T=640"
+ ],
+ "series": [
+  {
+   "name": "MegaMoEV2（基线）",
+   "values": [
+    156.8,
+    194.1,
+    205.0,
+    227.4,
+    258.8,
+    323.9
+   ]
+  },
+  {
+   "name": "fused EP8 top-3",
+   "values": [
+    58.1,
+    76.6,
+    85.3,
+    96.5,
+    118.7,
+    191.0
+   ]
+  }
+ ]
+}

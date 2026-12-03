@@ -1,0 +1,57 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='774' height='390' viewBox='0 0 774 390' font-family='Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif'>
+<rect width='774' height='390' fill='white'/>
+<text x='387.0' y='24' font-size='16' font-weight='bold' text-anchor='middle'>优化 A：draft MoE 单层（Zipf 1.2 路由）</text>
+<rect x='70' y='38' width='12' height='12' fill='#9aa0a6'/>
+<text x='86' y='49' font-size='12'>MegaMoEV2（基线）</text>
+<rect x='241' y='38' width='12' height='12' fill='#4e79a7'/>
+<text x='257' y='49' font-size='12'>fused EP8 top-3</text>
+<line x1='70' y1='330.0' x2='754' y2='330.0' stroke='#e0e0e0'/>
+<text x='64' y='334.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='265.0' x2='754' y2='265.0' stroke='#e0e0e0'/>
+<text x='64' y='269.0' font-size='11' text-anchor='end' fill='#555'>200</text>
+<line x1='70' y1='200.0' x2='754' y2='200.0' stroke='#e0e0e0'/>
+<text x='64' y='204.0' font-size='11' text-anchor='end' fill='#555'>400</text>
+<line x1='70' y1='135.0' x2='754' y2='135.0' stroke='#e0e0e0'/>
+<text x='64' y='139.0' font-size='11' text-anchor='end' fill='#555'>600</text>
+<line x1='70' y1='70.0' x2='754' y2='70.0' stroke='#e0e0e0'/>
+<text x='64' y='74.0' font-size='11' text-anchor='end' fill='#555'>800</text>
+<text x='16' y='200.0' font-size='12' text-anchor='middle' transform='rotate(-90 16 200.0)'>us</text>
+<rect x='90.0' y='279.6575' width='34' height='50.3425' fill='#9aa0a6'/>
+<text x='107.0' y='275.6575' font-size='10' text-anchor='middle'>154.9</text>
+<rect x='130.0' y='312.8725' width='34' height='17.1275' fill='#4e79a7'/>
+<text x='147.0' y='308.8725' font-size='10' text-anchor='middle'>52.7</text>
+<text x='147.0' y='296.8725' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-66.0%</text>
+<text x='127.0' y='348' font-size='12' text-anchor='middle'>T=5</text>
+<rect x='204.0' y='264.1225' width='34' height='65.8775' fill='#9aa0a6'/>
+<text x='221.0' y='260.1225' font-size='10' text-anchor='middle'>202.7</text>
+<rect x='244.0' y='303.0575' width='34' height='26.9425' fill='#4e79a7'/>
+<text x='261.0' y='299.0575' font-size='10' text-anchor='middle'>82.9</text>
+<text x='261.0' y='287.0575' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-59.1%</text>
+<text x='241.0' y='348' font-size='12' text-anchor='middle'>T=40</text>
+<rect x='318.0' y='249.1725' width='34' height='80.8275' fill='#9aa0a6'/>
+<text x='335.0' y='245.1725' font-size='10' text-anchor='middle'>248.7</text>
+<rect x='358.0' y='296.915' width='34' height='33.085' fill='#4e79a7'/>
+<text x='375.0' y='292.915' font-size='10' text-anchor='middle'>101.8</text>
+<text x='375.0' y='280.915' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-59.1%</text>
+<text x='355.0' y='348' font-size='12' text-anchor='middle'>T=80</text>
+<rect x='432.0' y='228.8275' width='34' height='101.1725' fill='#9aa0a6'/>
+<text x='449.0' y='224.8275' font-size='10' text-anchor='middle'>311.3</text>
+<rect x='472.0' y='285.8' width='34' height='44.2' fill='#4e79a7'/>
+<text x='489.0' y='281.8' font-size='10' text-anchor='middle'>136</text>
+<text x='489.0' y='269.8' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-56.3%</text>
+<text x='469.0' y='348' font-size='12' text-anchor='middle'>T=160</text>
+<rect x='546.0' y='198.765' width='34' height='131.235' fill='#9aa0a6'/>
+<text x='563.0' y='194.765' font-size='10' text-anchor='middle'>403.8</text>
+<rect x='586.0' y='264.35' width='34' height='65.65' fill='#4e79a7'/>
+<text x='603.0' y='260.35' font-size='10' text-anchor='middle'>202</text>
+<text x='603.0' y='248.35000000000002' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-50.0%</text>
+<text x='583.0' y='348' font-size='12' text-anchor='middle'>T=320</text>
+<rect x='660.0' y='156.1575' width='34' height='173.8425' fill='#9aa0a6'/>
+<text x='677.0' y='152.1575' font-size='10' text-anchor='middle'>534.9</text>
+<rect x='700.0' y='212.70749999999998' width='34' height='117.2925' fill='#4e79a7'/>
+<text x='717.0' y='208.70749999999998' font-size='10' text-anchor='middle'>360.9</text>
+<text x='717.0' y='196.70749999999998' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-32.5%</text>
+<text x='697.0' y='348' font-size='12' text-anchor='middle'>T=640</text>
+<line x1='70' y1='330' x2='754' y2='330' stroke='#333'/>
+<text x='754' y='378' font-size='11' text-anchor='end' fill='#777'>越低越好</text>
+</svg>

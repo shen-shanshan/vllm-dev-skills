@@ -1,0 +1,34 @@
+{
+ "title": "优化 C：3 层上下文 KV 插入（MI355X，graph replay）",
+ "unit": "us",
+ "higher_is_better": false,
+ "groups": [
+  "32 行",
+  "130 行",
+  "200 行",
+  "640 行",
+  "2048 行"
+ ],
+ "series": [
+  {
+   "name": "dummy query + Q+KV 融合 op（基线）",
+   "values": [
+    23.7,
+    39.8,
+    53.4,
+    90.5,
+    231.6
+   ]
+  },
+  {
+   "name": "只插入 KV",
+   "values": [
+    8.2,
+    8.4,
+    8.5,
+    8.4,
+    8.6
+   ]
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "title": "优化 D：draft 末尾（post-mix + 收拢 + norm）每步耗时（DEP8，torch profiler）",
+ "unit": "us",
+ "higher_is_better": false,
+ "groups": [
+  "draft 末尾"
+ ],
+ "series": [
+  {
+   "name": "main（9 个 kernel）",
+   "values": [
+    63.7
+   ]
+  },
+  {
+   "name": "优化 D（4 个 kernel）",
+   "values": [
+    20.9
+   ]
+  }
+ ]
+}

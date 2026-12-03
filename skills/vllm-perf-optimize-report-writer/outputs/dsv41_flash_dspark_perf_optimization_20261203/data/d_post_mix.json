@@ -1,0 +1,37 @@
+{
+ "title": "优化 D：draft 末尾 post-mix（MI355X，graph replay）",
+ "unit": "us",
+ "higher_is_better": false,
+ "groups": [
+  "5 行",
+  "40 行",
+  "80 行",
+  "160 行",
+  "320 行",
+  "640 行"
+ ],
+ "series": [
+  {
+   "name": "mhc_post_torch（基线）",
+   "values": [
+    14.76,
+    23.78,
+    33.18,
+    41.44,
+    73.31,
+    122.47
+   ]
+  },
+  {
+   "name": "MHCPostOp（AITER）",
+   "values": [
+    2.17,
+    2.79,
+    3.35,
+    4.36,
+    6.78,
+    11.3
+   ]
+  }
+ ]
+}
