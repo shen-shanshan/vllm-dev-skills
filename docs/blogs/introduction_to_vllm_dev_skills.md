@@ -4,7 +4,7 @@
 
 [vLLM](https://github.com/vllm-project/vllm) 是目前最流行的大模型推理框架之一。作为一个高速迭代的大型开源项目，它的代码库庞大、模块繁多：读懂一个 Feature 的实现路径往往需要好几天，而找任务、搭环境、跑 Benchmark、写 PR 描述、做 Review 这些围绕代码的工作，占用的时间并不比写代码少。
 
-在参与 vLLM 社区开发的过程中，我把这些工作中可以沉淀的部分逐步做成了 Claude Code 的 Skill，放在 [vllm-dev-skills](https://github.com/shen-shanshan/vllm-dev-skills) 这个仓库中，并搭建了一个[项目网站](https://shen-shanshan.github.io/vllm-dev-skills/)，可以在线阅读工作流介绍和这些 Skill 生成的 vLLM 特性与模型技术文档。上一版介绍是按分类逐个讲 Skill 的；而现在仓库里已经有 18 个 vLLM 相关的 Skill，我的用法也变了：大部分 Skill 不再需要手动输入 `/Skill名称` 去触发，而是在开发过程中由 Agent 根据任务自动选用，Skill 之间也会互相调用。所以这一版换个角度，把这些 Skill 串成一条完整的工作流，介绍每个 Skill 在工作流中的位置和用法，顺带聊聊我对“什么时候该用 AI 自动化”以及“为什么要写技术博客”的一些想法。
+在参与 vLLM 社区开发的过程中，我把这些工作中可以沉淀的部分逐步做成了 Claude Code 的 Skill，放在 [vllm-dev-skills](https://github.com/shen-shanshan/vllm-dev-skills) 这个仓库中，并搭建了一个[项目网站](https://shen-shanshan.github.io/vllm-dev-skills/)，可以在线阅读工作流介绍和这些 Skill 生成的 vLLM 特性与模型技术文档。上一版介绍是按分类逐个讲 Skill 的；而现在仓库里已经有 19 个 vLLM 相关的 Skill，我的用法也变了：大部分 Skill 不再需要手动输入 `/Skill名称` 去触发，而是在开发过程中由 Agent 根据任务自动选用，Skill 之间也会互相调用。所以这一版换个角度，把这些 Skill 串成一条完整的工作流，介绍每个 Skill 在工作流中的位置和用法，顺带聊聊我对“什么时候该用 AI 自动化”以及“为什么要写技术博客”的一些想法。
 
 ## 二、几点理念
 
@@ -38,7 +38,7 @@
 - **作为 vLLM Maintainer**：Review 社区 PR 时使用的 3 个 Skill；
 - **让工作流持续进化**：发现新的重复操作后，用 `skill-creator` 把它做成新的 Skill 加入工作流。
 
-图中浅绿色的是 AMD/ROCm 专用的 Skill，浅蓝色的是通用 Skill；`vllm-rocm-code-dev` 和 `vllm-pr-desc-generator` 之间的虚线表示前者会在写完代码后自动调用后者。
+图中浅绿色的是 AMD/ROCm 专用的 Skill，浅蓝色的是通用 Skill；虚线表示自动调用：`vllm-rocm-code-dev` 写完代码后会自动调用 `vllm-pr-desc-generator`，`infx-bench-script-generator` 生成测试脚本后、开跑之前会自动调用 `infx-config-alignment`。
 
 使用时，只需要用自然语言描述当前要做的事情，Agent 会根据每个 Skill 的描述自动选用合适的 Skill。比如说一句“我刚进入 vLLM ROCm Nightly 容器，帮我初始化开发环境”，就会触发 `vllm-rocm-env-prepare`。只有想强制指定某个 Skill 时，才需要在末尾加上 `/Skill名称`。
 
@@ -129,6 +129,22 @@ vLLM 的模块设计复杂，看一段代码往往要在十几个文件之间跳
 生成的脚本直接交给 Agent 执行测试即可。另外，还可以通过 `vllm serve --profiler-config` 采集一个完整的 Prefill 或 Decode Step，采集到的 Trace 正好可以交给 4.1 节的 `vllm-profile-trace-comparison` 去分析，工作流在这里形成了一个小闭环。
 
 输出样例：[dsv4_vllm_mi355x-fp4-mtp_agentic_override_dep8_c64](https://github.com/shen-shanshan/vllm-dev-skills/tree/master/skills/infx-bench-script-generator/outputs/dsv4_vllm_mi355x-fp4-mtp_agentic_override_dep8_c64)。
+
+**`infx-config-alignment`：开跑前对齐 CI 配置。**
+
+在本地跑 InferenceX 测试，往往是为了和某个 CI 结果比较：要么验证自己的优化相对 CI 基线有没有收益，要么和其它推理引擎的 CI 数据对比。这时最怕的是本地和 CI 除了要测的改动之外，还有别的配置不一致。我就踩过一次坑：本地基线没有设置 Synthetic 接受长度 3.51，用的还是 `agentx-harness` 1.0.12，p90 Interactivity 跑出 112，而 CI 是 130.6，差了十几个百分点；把配置对齐之后，本地结果和 CI 的差距缩小到 3% 以内。
+
+所以每次准备跑 InferenceX 测试（尤其是 AgentX）之前，Agent 都会自动调用这个 Skill。它以对比 PR head 上的代码为准，用脚本推导出 CI 实际使用的配置，再和本地正在运行的 Server、Router 进程逐项比对，核对的内容包括：
+
+1. Synthetic 接受长度：Recipe 里写的 `block` 在 CI 跑吞吐测试时会被替换成 `synthetic`，长度按 `thinking_on` 和 Draft Token 数从 Golden 曲线中查得（DSv4.1-Flash 的 DSpark 用 5 个 Draft Token，对应 3.51）；
+2. `agentx-harness` 版本：必须和对比 PR 中 `infx/bench/agentic/requirements.txt` 的版本一致，需要升级时新建一个干净的运行环境，而不是原地升级；
+3. 引擎参数和环境变量：合并 Recipe 的 Base 和 Override（包括被设为 `null` 而删除的项），重点检查调度相关的参数；
+4. Router 参数、Listen Backlog Shim，以及完整 Warmup 和 3600 秒的测试时长；
+5. vLLM 代码：要和 CI 镜像中的代码一致，去掉本地的 DEBUG 等多余 Commit；
+6. 本地无法对齐的部分：如容器中的 Torch、AITER 和编译扩展，需要明确列出；
+7. 对比对象的数据：使用对方 CI 跑出来的数据，而不是对方 PR 描述中的本地参考值。
+
+核对结果会整理成一张对照表，除了本次要测的改动和无法对齐的部分，其余差异都要先修正；我确认之后，Agent 才会开始跑测试。在图中，它和 `infx-bench-script-generator` 之间的虚线表示：生成脚本之后、开跑之前，会自动进行这一步检查。
 
 **`vllm-benchmark-result-analysis`：对比改动前后的结果。**
 

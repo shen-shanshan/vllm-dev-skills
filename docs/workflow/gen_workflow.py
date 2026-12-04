@@ -5,7 +5,7 @@ The diagram follows the hand-drawn draw.io style of
 skills/vllm-technical-blog-writer/references/diagram-guide.md.
 
 To add a skill: append it to the right stage in STAGES / MAINTAINER / EVOLVE
-below (at most 3 nodes per row), then run `python3 docs/workflow/gen_workflow.py`.
+below (a stage with more than 3 skills wraps onto continuation rows), then run `python3 docs/workflow/gen_workflow.py`.
 Both language versions are regenerated together, and the Chinese one is
 rendered to docs/blogs/images/ai-native-workflow.png when rsvg-convert exists.
 """
@@ -44,6 +44,7 @@ STAGES: list[tuple[str, str, list[Skill]]] = [
     ("5 Test", "5 测试验证", [
         ("vllm-test-generator", "unit tests for the change", "为改动生成 UT", False),
         ("infx-bench-script-generator", "InferenceX bench scripts", "生成 InferenceX 测试脚本", True),
+        ("infx-config-alignment", "align with InferenceX CI", "开跑前对齐 CI 配置", True),
         ("vllm-benchmark-result-analysis", "before / after comparison", "对比改动前后的结果", False),
     ]),
     ("6 Submit", "6 提交代码", [
@@ -103,6 +104,7 @@ LOOP_X = 40  # "next task" return line
 ROW_X, ROW_W, ROW_H, ROW_STEP = 80, 980, 70, 80
 LABEL_X, LABEL_W = 100, 100
 NODE_X0, NODE_W, NODE_GAP, NODE_H = 220, 260, 20, 50
+NODES_PER_ROW = 3
 SEC_PAD_TOP = 40  # from section top to first row
 
 STYLE = """
@@ -187,21 +189,30 @@ def build(lang: str) -> str:
     # Developer section
     dev_top = 70
     first_row = dev_top + SEC_PAD_TOP
-    n = len(STAGES)
+    n = sum(max(1, -(-len(stage[2]) // NODES_PER_ROW)) for stage in STAGES)
     dev_h = SEC_PAD_TOP + n * ROW_STEP - (ROW_STEP - ROW_H) + 20
     svg.rect(SEC_X, dev_top, SEC_W, dev_h, "ct-sec", rx=20)
     svg.text(SEC_X + 16, dev_top + 16, t["dev"], "b")
 
     pos = {}
-    for k, stage in enumerate(STAGES):
-        y = first_row + k * ROW_STEP
-        row(svg, y, stage[li], "n-key")
-        pos.update(skill_nodes(svg, y, stage[2], lang))
-        if k:  # red order arrow between consecutive stage labels
-            svg.path(f"M{LABEL_X + LABEL_W // 2},{y - ROW_STEP + 10 + NODE_H} V{y + 10}", "e-red")
+    label_ys = []
+    r = 0  # display row; a stage with more than NODES_PER_ROW skills wraps
+    for stage in STAGES:
+        skills = stage[2]
+        for j in range(0, max(len(skills), 1), NODES_PER_ROW):
+            y = first_row + r * ROW_STEP
+            r += 1
+            if j == 0:
+                row(svg, y, stage[li], "n-key")
+                if label_ys:  # red order arrow from the previous stage label
+                    svg.path(f"M{LABEL_X + LABEL_W // 2},{label_ys[-1] + 10 + NODE_H} V{y + 10}", "e-red")
+                label_ys.append(y)
+            else:  # continuation row of the same stage, no label
+                svg.rect(ROW_X, y, ROW_W, ROW_H, "ct-row")
+            pos.update(skill_nodes(svg, y, skills[j:j + NODES_PER_ROW], lang))
 
     # Blue return path: last stage -> first stage
-    ly = first_row + (n - 1) * ROW_STEP + 10 + NODE_H // 2
+    ly = label_ys[-1] + 10 + NODE_H // 2
     fy = first_row + 10 + NODE_H // 2
     svg.path(f"M{LABEL_X},{ly} H{LOOP_X} V{fy} H{LABEL_X}", "e-blue")
     mid = (ly + fy) // 2
@@ -212,10 +223,15 @@ def build(lang: str) -> str:
     # Dashed "auto-invoked" edge: vllm-rocm-code-dev -> vllm-pr-desc-generator
     sx, sy = pos["vllm-rocm-code-dev"]
     dx, dy = pos["vllm-pr-desc-generator"]
-    gutter = sx + NODE_W + NODE_GAP // 2  # gap between node columns 2 and 3
+    # right of node column 3, so it does not cross the edges between stage-5 nodes
+    gutter = node_x(NODES_PER_ROW - 1) + NODE_W + (ROW_X + ROW_W - node_x(NODES_PER_ROW - 1) - NODE_W) // 2
     s_y, e_y = sy + NODE_H // 2, dy + NODE_H // 2
     svg.path(f"M{sx + NODE_W},{s_y} H{gutter} V{e_y} H{dx + NODE_W}", "e-auto")
     svg.text((dx + NODE_W + gutter) // 2, e_y - 12, t["auto"])
+
+    # Dashed edge: infx-bench-script-generator -> infx-config-alignment (checked before every run)
+    (ax, ay), (bx, _) = pos["infx-bench-script-generator"], pos["infx-config-alignment"]
+    svg.path(f"M{ax + NODE_W},{ay + NODE_H // 2} H{bx}", "e-auto")
 
     # Maintainer section
     m_top = dev_top + dev_h + 20

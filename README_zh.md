@@ -34,6 +34,7 @@
 | [vllm-benchmark-result-analysis](./skills/vllm-benchmark-result-analysis/SKILL.md) | 性能优化 | 对比代码改动前后的 serving benchmark 结果。 | ⭐️⭐️ |
 | [vllm-profile-trace-comparison](./skills/vllm-profile-trace-comparison/SKILL.md) | 性能优化 | 基于 torch profiler trace 对比 vLLM 与 ATOM 在 decode 阶段的 kernel 实现，按层类型输出对比表，并给出 vLLM 优化 TODO 列表。 | ⭐️⭐️ |
 | [infx-bench-script-generator](./skills/infx-bench-script-generator/SKILL.md) | 性能优化 | 生成本地 bash 脚本（docker run / 启动 server / AgentX client 回放），无需 Slurm 即可跑 InferenceX srt-slurm recipe benchmark，可选用 torch profiler 采集 prefill / decode step。 | ⭐️⭐️⭐️ |
+| [infx-config-alignment](./skills/infx-config-alignment/SKILL.md) | 性能优化 | 每次在本地跑 InferenceX / AgentX 测试前，将本地配置与要对比的 InferenceX CI 配置逐项核对（golden 曲线中的 synthetic 接受长度、agentx-harness 版本、合并后的 recipe 参数与环境变量、router 与 listen-backlog shim、warmup 与时长、vLLM 代码与 CI 镜像、本地无法对齐的容器依赖、对比对象的 CI 数据），把剩余差异整理成对照表，确认后再开跑。 | ⭐️⭐️⭐️ |
 | [vllm-pr-summary](./skills/vllm-pr-summary/SKILL.md) | 代码检视 | 获取并分析 vLLM 的 PR，生成包含 PR 概览、代码改动分析、技术原理、讨论要点和风险评估的报告。 | ⭐️⭐️⭐️⭐️ |
 | [vllm-rocm-pr-review](./skills/vllm-rocm-pr-review/SKILL.md) | 代码检视 | 检视 vLLM 中 AMD / ROCm 相关的 PR（aiter / mori / ROCm kernel），生成一份合并的中文报告：详细的 PR 总结（含 Mermaid 图、技术原理、讨论要点和风险表），按严重程度排序、按类型分类的 ROCm 检视意见和结论，可直接复制到 GitHub PR review 的英文评论（含文件与 diff 行号），以及一段 100 词以内、可作为 PR 顶层评论的英文总结。 | ⭐️⭐️⭐️⭐️⭐️ |
 | [vllm-vit-cg-pr-review](./skills/vllm-vit-cg-pr-review/SKILL.md) | 代码检视 | 对照 vLLM 最新 main 分支，检视 [#38175](https://github.com/vllm-project/vllm/issues/38175) 跟踪的 ViT（encoder）CUDA graph PR（模型接入、框架改动和修复），检视习惯学习自该特性的维护者（@shen-shanshan、@Isotr0py）。报告格式与 `vllm-rocm-pr-review` 相同（详细总结、按严重程度排序并附接入检查清单的检视意见、结论、可直接复制的英文评论、100 词以内的英文总结）；支持批量检视 tracker 中所有 open 的 PR。 | ⭐️⭐️⭐️⭐️ |
@@ -82,6 +83,7 @@
 
 - `vllm-test-generator`：为本次改动生成 UT（直接让 agent 写效果也差不多）。输出示例：[test_encoder_cudagraph](https://github.com/vllm-project/vllm/pull/38061/changes#diff-e8bf25855192d2972d13d0f0263a121462a181c4c297981d2395394666dc7979)。
 - `infx-bench-script-generator`：为 InferenceX 中的某个测试点生成本地脚本（docker run / server / AgentX client，可选 torch profiler 采集），交给 agent 执行测试。示例：*“我想在本地跑 dsv4/vllm/mi355x-fp4-mtp/agentic.yaml 的 override_dep8_c64 配置，并采集一个完整的 prefill step。”* → [脚本](./skills/infx-bench-script-generator/outputs/dsv4_vllm_mi355x-fp4-mtp_agentic_override_dep8_c64/)。
+- `infx-config-alignment`：每次跑 InferenceX / AgentX 测试前由 agent 自动调用，把本地的 server、router、harness 和 vLLM 代码与要对比的 CI 配置逐项核对，保证只有本次要测的改动不同，其余差异列成对照表，等你确认后再开跑。之前有一次本地基线没设 synthetic 接受长度 3.51、harness 还是 1.0.12，p90 interactivity 跑出 112，而 CI 是 130.6；配置对齐后，本地结果与 CI 的差距在 3% 以内。示例：*“跑一下 InferenceX #5323 的 AgentX c512 对比。”*
 - `vllm-benchmark-result-analysis`：对比改动前后 vLLM 自带 bench 脚本的测试结果（直接让 agent 分析效果也差不多）→ [报告](./skills/vllm-benchmark-result-analysis/outputs/benchmark_comparison_20260323_150830.md)。
 
 **6. 提交代码**
