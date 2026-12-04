@@ -1,0 +1,41 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='575' height='390' viewBox='0 0 575 390' font-family='Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif'>
+<rect width='575' height='390' fill='white'/>
+<text x='287.5' y='24' font-size='16' font-weight='bold' text-anchor='middle'>AgentX c512 3600 s：交互性（tok/s/用户，越高越好）</text>
+<rect x='70' y='38' width='12' height='12' fill='#9aa0a6'/>
+<text x='86' y='49' font-size='12'>L0：#5323 配置（本地）</text>
+<rect x='297' y='38' width='12' height='12' fill='#4e79a7'/>
+<text x='313' y='49' font-size='12'>L1：L0 + A/B/C/D</text>
+<rect x='440' y='38' width='12' height='12' fill='#f28e2b'/>
+<text x='456' y='49' font-size='12'>ATOM #5271 CI</text>
+<line x1='70' y1='330.0' x2='555' y2='330.0' stroke='#e0e0e0'/>
+<text x='64' y='334.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='265.0' x2='555' y2='265.0' stroke='#e0e0e0'/>
+<text x='64' y='269.0' font-size='11' text-anchor='end' fill='#555'>60</text>
+<line x1='70' y1='200.0' x2='555' y2='200.0' stroke='#e0e0e0'/>
+<text x='64' y='204.0' font-size='11' text-anchor='end' fill='#555'>120</text>
+<line x1='70' y1='135.0' x2='555' y2='135.0' stroke='#e0e0e0'/>
+<text x='64' y='139.0' font-size='11' text-anchor='end' fill='#555'>180</text>
+<line x1='70' y1='70.0' x2='555' y2='70.0' stroke='#e0e0e0'/>
+<text x='64' y='74.0' font-size='11' text-anchor='end' fill='#555'>240</text>
+<text x='16' y='200.0' font-size='12' text-anchor='middle' transform='rotate(-90 16 200.0)'>tok/s/用户</text>
+<rect x='134.25' y='167.60833333333332' width='34' height='162.39166666666668' fill='#9aa0a6'/>
+<text x='151.25' y='163.60833333333332' font-size='10' text-anchor='middle'>149.9</text>
+<rect x='174.25' y='160.35' width='34' height='169.65' fill='#4e79a7'/>
+<text x='191.25' y='156.35' font-size='10' text-anchor='middle'>156.6</text>
+<text x='191.25' y='144.35' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>+4.5%</text>
+<rect x='214.25' y='131.53333333333333' width='34' height='198.46666666666667' fill='#f28e2b'/>
+<text x='231.25' y='127.53333333333333' font-size='10' text-anchor='middle'>183.2</text>
+<text x='231.25' y='115.53333333333333' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>+22.2%</text>
+<text x='191.25' y='348' font-size='12' text-anchor='middle'>interactivity p50</text>
+<rect x='376.75' y='192.41666666666666' width='34' height='137.58333333333334' fill='#9aa0a6'/>
+<text x='393.75' y='188.41666666666666' font-size='10' text-anchor='middle'>127</text>
+<rect x='416.75' y='184.725' width='34' height='145.275' fill='#4e79a7'/>
+<text x='433.75' y='180.725' font-size='10' text-anchor='middle'>134.1</text>
+<text x='433.75' y='168.725' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>+5.6%</text>
+<rect x='456.75' y='157.96666666666667' width='34' height='172.03333333333333' fill='#f28e2b'/>
+<text x='473.75' y='153.96666666666667' font-size='10' text-anchor='middle'>158.8</text>
+<text x='473.75' y='141.96666666666667' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>+25.0%</text>
+<text x='433.75' y='348' font-size='12' text-anchor='middle'>interactivity p90</text>
+<line x1='70' y1='330' x2='555' y2='330' stroke='#333'/>
+<text x='555' y='378' font-size='11' text-anchor='end' fill='#777'>越高越好</text>
+</svg>

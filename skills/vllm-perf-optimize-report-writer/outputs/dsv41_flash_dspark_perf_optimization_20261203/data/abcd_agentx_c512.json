@@ -1,0 +1,11 @@
+{
+ "title": "AgentX c512 3600 s：交互性（tok/s/用户，越高越好）",
+ "unit": "tok/s/用户",
+ "higher_is_better": true,
+ "groups": ["interactivity p50", "interactivity p90"],
+ "series": [
+  {"name": "L0：#5323 配置（本地）", "values": [149.9, 127.0]},
+  {"name": "L1：L0 + A/B/C/D", "values": [156.6, 134.1]},
+  {"name": "ATOM #5271 CI", "values": [183.2, 158.8]}
+ ]
+}

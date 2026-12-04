@@ -9,11 +9,12 @@
 > | B | vLLM 分支 `rocm-dsv41-swa-decode-meta` @ `cbfdc934fb` | upstream main `07224f2fcd` |
 > | C | vLLM 分支 `rocm-dsv41-dspark-context-kv` @ `65e5aaf1b4` | upstream main `0e8c5f622f` |
 > | D | vLLM 分支 `rocm-dsv41-dspark-mhc-post` @ `9388e3a895` | upstream main `62c5e884da` |
-> | A+B+C+D 合入（第 7 章） | vLLM `dsv41f-hold-dspark-abcd` @ `9565d59f98` + amd-kernels `local-ba58826-draft-top3` @ `f19fc85` | 同分支去掉 B/C/D：`dsv41f-hold-dspark-base` @ `8d54edb4f2` + amd-kernels `ba58826` |
+> | A+B+C+D 合入 decode profile（7.1–7.2） | vLLM `dsv41f-hold-dspark-abcd` @ `9565d59f98` + amd-kernels `local-ba58826-draft-top3` @ `f19fc85` | 同分支去掉 B/C/D：`dsv41f-hold-dspark-base` @ `8d54edb4f2` + amd-kernels `ba58826` |
+> | A+B+C+D 合入 AgentX 端到端（7.3） | vLLM `dsv41f-hold-l1` @ `d4eda9b4f0` + amd-kernels `local-ba58826-draft-top3` @ `f19fc85` | `dsv41f-hold-l0` @ `702c85eb6a`（InferenceX #5323 镜像的等价代码）+ amd-kernels `ba58826` |
 >
 > **相关 PR**：A = [Inferact/amd-kernels#32](https://github.com/Inferact/amd-kernels/pull/32)；B = [vllm#71560](https://github.com/vllm-project/vllm/pull/71560)；C = [vllm#71581](https://github.com/vllm-project/vllm/pull/71581)（合并并替代 #68865 的 DSv4.1 部分和 #60076）；D = [vllm#71525](https://github.com/vllm-project/vllm/pull/71525)
 > **原始记录**：`vllm-work-files/tasks/dsv41_flash_dspark_decode/README.md`
-> **最后更新**：2026-12-03
+> **最后更新**：2026-12-04
 
 这篇教程复盘本次会话针对 DSpark draft 的四处优化。每一处都按三个问题展开：**为什么要改**（Motivation）、**怎么改的**、**改完快了多少**（对比基线）。正文前面用较多篇幅讲 DSpark 和 DSv4.1-Flash draft layer 的原理，读懂这部分，后面四个优化都只是「在 draft 一步里找到一处多余的工作，把它去掉」。
 
@@ -58,7 +59,9 @@ flowchart LR
 
 **端到端说明**：四项都做了 DEP8 服务 A/B，gsm8k 和接受长度都不变。但单项每步只省几十到几百 us，而 decode 步约 20 ms，`vllm bench serve` 吞吐的差异都落在 ±2.5% 的噪声里。
 
-**四项合入后的 decode profile**（第 7 章；DEP8 AgentX c512，同一分支去掉四项作基线，对齐到同一 batch）：**DSpark 每步 1711.0 → 1229.8 us（−28.1%），整个 decode 步的 GPU 工作量 16425.3 → 15895.8 us（−3.2%）**，target 主体不变。四项合入后的 AgentX c512 3600 s 吞吐 / p90 交互性**还没有测**。
+**四项合入后的 decode profile**（第 7 章；DEP8 AgentX c512，同一分支去掉四项作基线，对齐到同一 batch）：**DSpark 每步 1711.0 → 1229.8 us（−28.1%），整个 decode 步的 GPU 工作量 16425.3 → 15895.8 us（−3.2%）**，target 主体不变。
+
+**四项合入后的 AgentX c512 3600 s**（第 7.3 节；InferenceX #5323 的 c512 配置，同机同配置只差四项，各跑一次）：总吞吐 **355,434 → 361,270 tok/s/GPU（+1.6%）**，**p90 交互性 127.0 → 134.1（+5.6%）**，p50 交互性 +4.5%，TPOT p50 −4.3%。和 ATOM #5271 的 CI 结果相比，吞吐差距从 −4.4% 缩小到 −2.8%，p90 交互性差距从 −20.0% 缩小到 −15.6%。
 
 ### 0.3 差距从哪来：vLLM 与 ATOM 每步 draft 耗时对比
 
@@ -707,7 +710,42 @@ flowchart LR
 - **整个 decode 步只省 3.2%**：DSpark 本身只占一步的约 10%，target 的 40 层才是大头（约 14 ms）。四项把 DSpark 削掉了 28%，折到整步就是 3% 左右。
 - **step period 不作为结论**：每步墙钟时间从 22.8 降到 19.6 ms，但它还包含跨 rank 等待、CPU 下发和 profiler 开销，波动远大于 0.5 ms，只作参考。
 
-> **注意**：这些是 torch profiler 口径，小 kernel 被放大（见 1.7 节），B、D 的绝对值偏高；两组都在 profiler 下测，差值可比。四项合入后的 AgentX c512 3600 s 吞吐和 p90 交互性还没有测，不能把 −3.2% 直接当成吞吐提升。
+> **注意**：这些是 torch profiler 口径，小 kernel 被放大（见 1.7 节），B、D 的绝对值偏高；两组都在 profiler 下测，差值可比。−3.2% 是 GPU 工作量，不能直接当成吞吐提升；端到端的实测见 7.3 节。
+
+### 7.3 端到端：AgentX c512 3600 s
+
+decode profile 只说明「每步省了多少 GPU 时间」，用户真正关心的是吞吐和交互性。所以又按 InferenceX #5323（vLLM 带 prefill hold 的 DEP8 c512 配置）在本机跑了两组完整的 AgentX c512 3600 s：
+
+| 组 | vLLM | amd-kernels |
+|---|---|---|
+| L0 | `dsv41f-hold-l0` @ `702c85eb6a`：#5323 镜像的等价代码（amd_kernels 路由 + 跨 DP prefill hold，没有 delayer） | `ba58826` |
+| L1 | `dsv41f-hold-l1` @ `d4eda9b4f0`：L0 + B + C + D 三个 commit | `local-ba58826-draft-top3`（`ba58826` + A） |
+
+和 #5323 CI 对齐的要点（漏了任何一项，本地结果都和 CI 对不上）：
+
+- **synthetic rejection，接受长度 3.51**：#5323 的 recipe 里写的是 `block`，但 InferenceX 跑 AgentX 吞吐测试时，会按 golden 曲线（`deepseek-v4.1-flash__dspark__native__probabilistic-block.yaml`，thinking_on、5 个 draft token）把它换成 `synthetic` + 3.51。之前本地复现 prefill hold 基线时漏了这一项，p90 只有 112，比 CI 的 130.6 低一截。
+- **`agentx-harness==1.0.14`**：和 InferenceX 的 `requirements.txt` 一致，本地之前一直用的是 1.0.12；1.0.14 带有高并发下的内存和调度修复。
+- 其余引擎参数、环境变量和 router 与 #5323 的 `override_dep8_c512` 逐项相同；完整 warmup（5,677 个请求）；跑满 3600 s，不开 profiler。
+
+![AgentX c512 交互性：L0 / L1 / ATOM CI](images/abcd_agentx_c512.svg)
+
+| c512，3600 s | Requests/s | Output tok/s/GPU | 总 tok/s/GPU | TTFT p50 / p90（s） | 交互性 p50 / p90 | TPOT p50 / p90（ms） |
+|---|---:|---:|---:|---:|---:|---:|
+| L0（本地 #5323 配置） | 20.25 | 2601.9 | 355,434 | 1.51 / 4.82 | 149.9 / 127.0 | 6.67 / 7.87 |
+| **L1（+ A/B/C/D）** | **20.50** | **2638.1** | **361,270** | **1.50 / 4.35** | **156.6 / 134.1** | **6.38 / 7.46** |
+| L1 相对 L0 | +1.2% | +1.4% | **+1.6%** | −0.7% / −9.8% | +4.5% / **+5.6%** | −4.3% / −5.2% |
+| vLLM #5323 CI（参照） | 20.36 | 2616 | 约 358.3K | 1.50 / 4.50 | 151.6 / 130.6 | — |
+| ATOM #5271 CI（`nightly_202611290027-perf`） | 20.89 | 2727.4 | 371,703 | 1.45 / 5.18 | 183.2 / 158.8 | 5.46 / 6.30 |
+
+来源：`vllm-work-files/tasks/dsv41_flash_dspark_decode/results/agentx_c512_3600/`（`README.md`，`l1/try1`、`l0/try1`），脚本 `scripts/run_agentx_l1_l0.sh`。
+
+**解读**：
+
+- **本地基线可信**：L0 和 #5323 CI 的各项差距都在 3% 以内（p90 127.0 vs 130.6），本地数可以直接和 CI 比。
+- **四项的端到端收益**：吞吐 +1.6%，p90 交互性 +5.6%，TPOT 降 4–5%。TPOT 的降幅略大于 7.2 节 GPU 工作量的 −3.2%，因为 B 还省掉了一批 eager launch 的 CPU 开销，这部分 profile 的 GPU 口径算不到。
+- **和 ATOM 还差多少**：吞吐 −2.8%（之前 −4.4%），p90 交互性 −15.6%（之前 −20.0%）。剩下的差距主要在 decode 速度：TPOT p50 6.38 vs 5.46 ms，ATOM 快约 14%；TTFT 上 vLLM 反而更好（p90 4.35 vs 5.18 s）。DSpark 只占 decode 步的约 10%，要继续追 ATOM，重点要转到 target 的 40 层上。
+
+> **注意**：两组各只跑了一次，单次 3600 s 的 p90 以前见过约 10% 的波动，+5.6% 需要重复测试确认。ATOM #5271 在 12-03 换了新镜像 `nightly_202612031117`，还没有 CI 结果（PR 描述里的本地参考值是 379,504 / p90 165.9），出了 CI 结果后差距要重算。
 
 ---
 
@@ -728,7 +766,8 @@ flowchart LR
 
 ## 9. 遗留问题与后续方向
 
-- **合并测试**：四项合入后的 decode profile 已测（第 7 章：DSpark −28.1%，整步 GPU 工作量 −3.2%）。还需要在测试分支 `dsv41f-hold-dspark-abcd`（amd-kernels `local-ba58826-draft-top3`）上跑 AgentX c512 3600 s，看吞吐和 p90 交互性实际收回多少。
+- **合并测试**：decode profile（DSpark −28.1%，整步 GPU 工作量 −3.2%）和 AgentX c512 3600 s（吞吐 +1.6%，p90 交互性 +5.6%）都已测，见第 7 章。两组各只跑了一次，需要重复测试确认波动范围。
+- **和 ATOM 的剩余差距**：吞吐 −2.8%，p90 交互性 −15.6%，主要在 decode 速度（TPOT p50 慢约 14%）。DSpark 之外，下一步要看 target 40 层的 decode 开销。
 - **gfx942**：B 只在 gfx950 上启用；gfx942 上是否同样受益，需要在 MI300/MI325 上测过再决定。
 - **跨 group 合并**：B 之后每个 SWA group 仍然各自 1~2 次 launch，共 7 个 group。像 NVIDIA 的 #64253 那样把同 spec 的 group 合进一次 launch，还能再省一些。
 - **重叠的 open PR**：#66283、#63182 和 C 的插入部分重叠，需要和作者沟通。
@@ -780,6 +819,11 @@ OUT=<dir> bash scripts/run_abcd_trace.sh \
   "r2:dsv41f-hold-dspark-abcd:/home/shashen/vllm/amd-kernels"
 python3 scripts/abcd_trace_compare.py out.json r1=<dir>/r1/w600,<dir>/r1/w690,<dir>/r1/w780 \
   r2=<dir>/r2/w600,<dir>/r2/w690,<dir>/r2/w780 --at 26
+
+# A+B+C+D 合入 AgentX c512 3600 s（先 L1 后 L0；harness 1.0.14 的运行环境）
+OUT=<dir> bash scripts/run_agentx_l1_l0.sh \
+  "l1:dsv41f-hold-l1:/home/shashen/vllm/amd-kernels" \
+  "l0:dsv41f-hold-l0:git+https://github.com/Inferact/amd-kernels.git@ba588260923c62358a9bd621eba09004e3d8e245"
 
 # 重新生成本文图表
 for f in data/*.json; do python3 ~/.claude/skills/vllm-perf-optimize-report-writer/scripts/plot_perf.py $f images/$(basename $f .json).svg; done
