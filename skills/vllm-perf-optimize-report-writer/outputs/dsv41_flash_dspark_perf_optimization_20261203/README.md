@@ -295,7 +295,7 @@ _FUSED_EP = Routes(
 )
 ```
 
-**分档（tier）调整**：top-3 / 16 专家时，每个专家平均收到 $3m/16 \approx 0.19m$ 行（top-6 / 48 专家是 $0.125m$），同样的 token 数下每个专家的行更多。用 8 卡扫了 6 个分档 × 11 个 token 数 × 3 种路由：64 行分档在 80–640 token 的均匀和 zipf 路由下都最好，所以把它的上限从 448 提到 640，其余沿用 target 的分档。
+**分档（tier）调整**：top-3 / 16 专家时，每个专家平均收到 $3m/16 \approx 0.19m$ 行（top-6 / 48 专家是 $0.125m$），同样的 token 数下每个专家的行更多。先用 8 卡扫了 6 个分档 × 11 个 token 数 × 2 种路由（均匀、zipf），再在 80–1024 token 上对 8 个邻近变体加扫「全部路由到一个 rank」：64 行分档在 80–640 token 的均匀和 zipf 路由下都最好，所以把它的上限从 448 提到 640，其余沿用 target 的分档。持久化 kernel 的设计、xGMI 和分档的详细解释见补充材料 [supplement_a_fused_ep8_persistent_kernel.md](supplement_a_fused_ep8_persistent_kernel.md)。
 
 **正确性**：
 - 8 卡测试对照 `reference.py`（cosine ≥ 0.99999）；
@@ -444,6 +444,8 @@ def update_draft_decode_metadata(self, metadata: DeepseekSparseSWAMetadata) -> N
 - padding token、replay start、null block。
 
 draft 的「原地更新 = 重新 build」测试也覆盖 ROCm builder。
+
+> **补充材料**：SWA decode 元数据怎么构建、ragged 索引是什么、ROCm 为什么需要它，以及 tile / warp 的含义和调参方法，见 [supplement_b_swa_decode_metadata_and_tiling.md](supplement_b_swa_decode_metadata_and_tiling.md)。
 
 ### 4.4 效果如何
 

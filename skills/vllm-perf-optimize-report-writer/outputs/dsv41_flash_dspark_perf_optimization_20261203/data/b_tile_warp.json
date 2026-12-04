@@ -1,0 +1,14 @@
+{
+ "title": "优化 B：每个 SWA group 的元数据构建耗时，不同 tile 行数 × warps（MI355X graph replay，越低越好）",
+ "unit": "us",
+ "higher_is_better": false,
+ "groups": ["causal 6 行", "causal 132 行", "causal 1020 行", "非因果 5 行", "非因果 165 行", "非因果 850 行"],
+ "series": [
+  {"name": "原来 8 个 kernel", "values": [15.8, 16.0, 18.3, 15.2, 16.3, 18.8]},
+  {"name": "tile 16 行，4 warps", "values": [7.0, 8.0, 8.0, 8.3, 9.1, 9.4]},
+  {"name": "tile 8 行，2 warps", "values": [7.2, 6.5, 6.8, 8.7, 8.0, 8.3]},
+  {"name": "tile 4 行，2 warps", "values": [5.7, 5.5, 6.0, 6.7, 6.3, 6.7]},
+  {"name": "tile 2 行，2 warps（选定）", "values": [5.5, 5.3, 5.7, 5.8, 5.7, 6.2]},
+  {"name": "tile 1 行，1 warp", "values": [5.1, 5.2, 6.0, 5.4, 5.4, 6.1]}
+ ]
+}

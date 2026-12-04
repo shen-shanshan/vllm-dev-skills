@@ -1,0 +1,109 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1448' height='390' viewBox='0 0 1448 390' font-family='Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif'>
+<rect width='1448' height='390' fill='white'/>
+<text x='724.0' y='24' font-size='16' font-weight='bold' text-anchor='middle'>优化 A 分档扫描：强制使用某一档时每次调用耗时（Zipf 1.2 路由，8 卡，越低越好）</text>
+<rect x='70' y='38' width='12' height='12' fill='#9aa0a6'/>
+<text x='86' y='49' font-size='12'>128 行</text>
+<rect x='143' y='38' width='12' height='12' fill='#4e79a7'/>
+<text x='159' y='49' font-size='12'>64 行</text>
+<rect x='209' y='38' width='12' height='12' fill='#f28e2b'/>
+<text x='225' y='49' font-size='12'>32 行</text>
+<rect x='275' y='38' width='12' height='12' fill='#59a14f'/>
+<text x='291' y='49' font-size='12'>16 行（tier1）</text>
+<line x1='70' y1='330.0' x2='1428' y2='330.0' stroke='#e0e0e0'/>
+<text x='64' y='334.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='265.0' x2='1428' y2='265.0' stroke='#e0e0e0'/>
+<text x='64' y='269.0' font-size='11' text-anchor='end' fill='#555'>500</text>
+<line x1='70' y1='200.0' x2='1428' y2='200.0' stroke='#e0e0e0'/>
+<text x='64' y='204.0' font-size='11' text-anchor='end' fill='#555'>1,000</text>
+<line x1='70' y1='135.0' x2='1428' y2='135.0' stroke='#e0e0e0'/>
+<text x='64' y='139.0' font-size='11' text-anchor='end' fill='#555'>1,500</text>
+<line x1='70' y1='70.0' x2='1428' y2='70.0' stroke='#e0e0e0'/>
+<text x='64' y='74.0' font-size='11' text-anchor='end' fill='#555'>2,000</text>
+<text x='16' y='200.0' font-size='12' text-anchor='middle' transform='rotate(-90 16 200.0)'>us</text>
+<rect x='90.0' y='315.557' width='34' height='14.443' fill='#9aa0a6'/>
+<text x='107.0' y='311.557' font-size='10' text-anchor='middle'>111.1</text>
+<rect x='130.0' y='319.639' width='34' height='10.361' fill='#4e79a7'/>
+<text x='147.0' y='315.639' font-size='10' text-anchor='middle'>79.7</text>
+<text x='147.0' y='303.639' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-28.3%</text>
+<rect x='170.0' y='320.406' width='34' height='9.594' fill='#f28e2b'/>
+<text x='187.0' y='316.406' font-size='10' text-anchor='middle'>73.8</text>
+<text x='187.0' y='304.406' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-33.6%</text>
+<rect x='210.0' y='320.159' width='34' height='9.841' fill='#59a14f'/>
+<text x='227.0' y='316.159' font-size='10' text-anchor='middle'>75.7</text>
+<text x='227.0' y='304.159' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-31.9%</text>
+<text x='167.0' y='348' font-size='12' text-anchor='middle'>T=20</text>
+<rect x='284.0' y='314.465' width='34' height='15.535' fill='#9aa0a6'/>
+<text x='301.0' y='310.465' font-size='10' text-anchor='middle'>119.5</text>
+<rect x='324.0' y='319.262' width='34' height='10.738' fill='#4e79a7'/>
+<text x='341.0' y='315.262' font-size='10' text-anchor='middle'>82.6</text>
+<text x='341.0' y='303.262' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-30.9%</text>
+<rect x='364.0' y='319.119' width='34' height='10.881' fill='#f28e2b'/>
+<text x='381.0' y='315.119' font-size='10' text-anchor='middle'>83.7</text>
+<text x='381.0' y='303.119' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-30.0%</text>
+<rect x='404.0' y='316.064' width='34' height='13.936' fill='#59a14f'/>
+<text x='421.0' y='312.064' font-size='10' text-anchor='middle'>107.2</text>
+<text x='421.0' y='300.064' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-10.3%</text>
+<text x='361.0' y='348' font-size='12' text-anchor='middle'>T=40</text>
+<rect x='478.0' y='312.515' width='34' height='17.485' fill='#9aa0a6'/>
+<text x='495.0' y='308.515' font-size='10' text-anchor='middle'>134.5</text>
+<rect x='518.0' y='316.701' width='34' height='13.299' fill='#4e79a7'/>
+<text x='535.0' y='312.701' font-size='10' text-anchor='middle'>102.3</text>
+<text x='535.0' y='300.701' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-23.9%</text>
+<rect x='558.0' y='315.661' width='34' height='14.339' fill='#f28e2b'/>
+<text x='575.0' y='311.661' font-size='10' text-anchor='middle'>110.3</text>
+<text x='575.0' y='299.661' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-18.0%</text>
+<rect x='598.0' y='308.758' width='34' height='21.242' fill='#59a14f'/>
+<text x='615.0' y='304.758' font-size='10' text-anchor='middle'>163.4</text>
+<text x='615.0' y='292.758' font-size='10' font-weight='bold' text-anchor='middle' fill='#c62828'>+21.5%</text>
+<text x='555.0' y='348' font-size='12' text-anchor='middle'>T=80</text>
+<rect x='672.0' y='308.238' width='34' height='21.762' fill='#9aa0a6'/>
+<text x='689.0' y='304.238' font-size='10' text-anchor='middle'>167.4</text>
+<rect x='712.0' y='312.19' width='34' height='17.81' fill='#4e79a7'/>
+<text x='729.0' y='308.19' font-size='10' text-anchor='middle'>137</text>
+<text x='729.0' y='296.19' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-18.2%</text>
+<rect x='752.0' y='311.241' width='34' height='18.759' fill='#f28e2b'/>
+<text x='769.0' y='307.241' font-size='10' text-anchor='middle'>144.3</text>
+<text x='769.0' y='295.241' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-13.8%</text>
+<rect x='792.0' y='294.04200000000003' width='34' height='35.958' fill='#59a14f'/>
+<text x='809.0' y='290.04200000000003' font-size='10' text-anchor='middle'>276.6</text>
+<text x='809.0' y='278.04200000000003' font-size='10' font-weight='bold' text-anchor='middle' fill='#c62828'>+65.2%</text>
+<text x='749.0' y='348' font-size='12' text-anchor='middle'>T=160</text>
+<rect x='866.0' y='298.254' width='34' height='31.746' fill='#9aa0a6'/>
+<text x='883.0' y='294.254' font-size='10' text-anchor='middle'>244.2</text>
+<rect x='906.0' y='303.584' width='34' height='26.416' fill='#4e79a7'/>
+<text x='923.0' y='299.584' font-size='10' text-anchor='middle'>203.2</text>
+<text x='923.0' y='287.584' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-16.8%</text>
+<rect x='946.0' y='299.307' width='34' height='30.693' fill='#f28e2b'/>
+<text x='963.0' y='295.307' font-size='10' text-anchor='middle'>236.1</text>
+<text x='963.0' y='283.307' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-3.3%</text>
+<rect x='986.0' y='263.284' width='34' height='66.716' fill='#59a14f'/>
+<text x='1003.0' y='259.284' font-size='10' text-anchor='middle'>513.2</text>
+<text x='1003.0' y='247.284' font-size='10' font-weight='bold' text-anchor='middle' fill='#c62828'>+110.2%</text>
+<text x='943.0' y='348' font-size='12' text-anchor='middle'>T=320</text>
+<rect x='1060.0' y='280.821' width='34' height='49.179' fill='#9aa0a6'/>
+<text x='1077.0' y='276.821' font-size='10' text-anchor='middle'>378.3</text>
+<rect x='1100.0' y='283.005' width='34' height='46.995' fill='#4e79a7'/>
+<text x='1117.0' y='279.005' font-size='10' text-anchor='middle'>361.5</text>
+<text x='1117.0' y='267.005' font-size='10' font-weight='bold' text-anchor='middle' fill='#2e7d32'>-4.4%</text>
+<rect x='1140.0' y='273.84000000000003' width='34' height='56.16' fill='#f28e2b'/>
+<text x='1157.0' y='269.84000000000003' font-size='10' text-anchor='middle'>432</text>
+<text x='1157.0' y='257.84000000000003' font-size='10' font-weight='bold' text-anchor='middle' fill='#c62828'>+14.2%</text>
+<rect x='1180.0' y='201.261' width='34' height='128.739' fill='#59a14f'/>
+<text x='1197.0' y='197.261' font-size='10' text-anchor='middle'>990.3</text>
+<text x='1197.0' y='185.261' font-size='10' font-weight='bold' text-anchor='middle' fill='#c62828'>+161.8%</text>
+<text x='1137.0' y='348' font-size='12' text-anchor='middle'>T=640</text>
+<rect x='1254.0' y='257.031' width='34' height='72.969' fill='#9aa0a6'/>
+<text x='1271.0' y='253.031' font-size='10' text-anchor='middle'>561.3</text>
+<rect x='1294.0' y='256.602' width='34' height='73.398' fill='#4e79a7'/>
+<text x='1311.0' y='252.60199999999998' font-size='10' text-anchor='middle'>564.6</text>
+<text x='1311.0' y='240.60199999999998' font-size='10' font-weight='bold' text-anchor='middle' fill='#c62828'>+0.6%</text>
+<rect x='1334.0' y='241.405' width='34' height='88.595' fill='#f28e2b'/>
+<text x='1351.0' y='237.405' font-size='10' text-anchor='middle'>681.5</text>
+<text x='1351.0' y='225.405' font-size='10' font-weight='bold' text-anchor='middle' fill='#c62828'>+21.4%</text>
+<rect x='1374.0' y='125.65299999999999' width='34' height='204.347' fill='#59a14f'/>
+<text x='1391.0' y='121.65299999999999' font-size='10' text-anchor='middle'>1,572</text>
+<text x='1391.0' y='109.65299999999999' font-size='10' font-weight='bold' text-anchor='middle' fill='#c62828'>+180.0%</text>
+<text x='1331.0' y='348' font-size='12' text-anchor='middle'>T=1024</text>
+<line x1='70' y1='330' x2='1428' y2='330' stroke='#333'/>
+<text x='1428' y='378' font-size='11' text-anchor='end' fill='#777'>越低越好</text>
+</svg>
