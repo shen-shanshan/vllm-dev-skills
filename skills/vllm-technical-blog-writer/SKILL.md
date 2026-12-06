@@ -164,6 +164,6 @@ Before finishing, verify:
 - [ ] No placeholders or unsupported claims remain.
 - [ ] Every list item ends with “；” except the last item of each list, which ends with “。” (see style profile). Reference-list items take no trailing punctuation and use `[text](URL)` links.
 - [ ] English words in prose start with a capital letter; code, paths, URLs, brand names with fixed casing (vLLM) and quoted UI text (in inline code) are left as is.
-- [ ] The summary ends with the fixed authorship statement (本文是先由我的 `vllm-technical-blog-writer` Skill …微调完成的), placed before the references section, link intact.
+- [ ] The summary ends with the fixed authorship statement, verbatim as in the style profile (the `> 🤖 本文由我的 … Skill 生成初稿，再由我微调完成。` blockquote), placed before the references section, link intact.
 - [ ] The references section is numbered like the other top-level sections (e.g. `八、参考资料`).
 - [ ] Diagrams follow the author's draw.io style from the diagram guide: white background, Comic Sans MS font stack, draw.io color pairs (dark red `#a20025` key nodes, red request path / blue output path), nested containers, 1px orthogonal edges.

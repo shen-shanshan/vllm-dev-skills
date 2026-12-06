@@ -147,10 +147,10 @@
 - 总结通常是一到两段，回扣本文梳理了什么、核心机制如何工作，不逐节重复摘要。
 - 可以指出本文刻意略过的内容，并给读者源码或后续阅读方向。
 - 只有确有上下文时才使用个人化收尾或邀请关注；默认不添加社交媒体式口播。
-- 固定声明（硬性要求）：每篇文章都要在总结一节的最后（参考资料之前）单独成段，加上下面这句话。句子主干保持原样，可以按上下文在句首加“最后顺带一提，”这类衔接语，或在句尾补半句与本文主题的呼应，但不要删改链接和主干：
+- 固定声明（硬性要求）：每篇文章都要在总结一节的最后（参考资料之前）单独成段，原样加上下面这句话。它是一个以 🤖 开头的引用块，整句保持原样，不要在前后加衔接语或补充内容，也不要删改链接。这是全文唯一允许使用 emoji 和引用块作为固定格式的地方：
 
   ```markdown
-  本文是先由我的 [`vllm-technical-blog-writer`](https://github.com/shen-shanshan/vllm-dev-skills/tree/master/skills/vllm-technical-blog-writer) Skill 根据我口述的要点生成初稿，再由我微调完成的。
+  > 🤖 本文由我的 [`vllm-technical-blog-writer`](https://github.com/shen-shanshan/vllm-dev-skills/tree/master/skills/vllm-technical-blog-writer) Skill 生成初稿，再由我微调完成。
   ```
 - 最后列“参考资料”，优先放源码、官方文档、PR、论文和实际引用的文章。不要为了显得资料丰富而堆未使用链接。
 

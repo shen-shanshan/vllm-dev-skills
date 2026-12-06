@@ -298,14 +298,13 @@ DSpark 少了 28%，端到端却只提升了几个百分点，原因在于 Draft
 
 做这类「合并小 Kernel」的优化时，有两点经验值得一提：Torch Profiler 会把微秒级 Kernel 放大一倍左右，收益要用 Graph Replay 复核；把工作录进 CUDA Graph 只能省 CPU 下发，要省 GPU 时间，必须真正减少 Kernel 的数量。B、C、D 的代码都已合入 vLLM Main，A 的 Kernel 已合入 AMD 的 Kernel 库。DSpark 之外，Target 的 40 层仍占 Decode Step 的八成以上，后续的优化重点也会转向那里。
 
-> 🤖 本文先由我的 [`vllm-technical-blog-writer`](https://github.com/shen-shanshan/vllm-dev-skills/tree/master/skills/vllm-technical-blog-writer) Skill 生成初稿，再由我微调完成。
+> 🤖 本文由我的 [`vllm-technical-blog-writer`](https://github.com/shen-shanshan/vllm-dev-skills/tree/master/skills/vllm-technical-blog-writer) Skill 生成初稿，再由我微调完成。
 
 ## 十、参考资料
 
 - PR #71560（SWA Decode 元数据 1～2 次 Launch 与 Draft 原地更新）：[vllm-project/vllm#71560](https://github.com/vllm-project/vllm/pull/71560)
 - PR #71581（DSpark 上下文 KV 合并 GEMM 与只插入 KV）：[vllm-project/vllm#71581](https://github.com/vllm-project/vllm/pull/71581)
 - PR #71525（DSpark Draft 最后一层 Post-mix 改用 MHCPostOp）：[vllm-project/vllm#71525](https://github.com/vllm-project/vllm/pull/71525)
-- 被 #71581 合并取代的 PR：[vllm-project/vllm#68865](https://github.com/vllm-project/vllm/pull/68865)、[vllm-project/vllm#60076](https://github.com/vllm-project/vllm/pull/60076)
 - DSpark Draft 模型（ROCm）：[vllm/models/deepseek_v41/amd/dspark.py](https://github.com/vllm-project/vllm/blob/main/vllm/models/deepseek_v41/amd/dspark.py)
 - SWA Decode 元数据 Kernel：[vllm/models/deepseek_v41/amd/ops/swa_decode_meta.py](https://github.com/vllm-project/vllm/blob/main/vllm/models/deepseek_v41/amd/ops/swa_decode_meta.py)
 - mHC 算子：[vllm/model_executor/layers/mhc.py](https://github.com/vllm-project/vllm/blob/main/vllm/model_executor/layers/mhc.py)
