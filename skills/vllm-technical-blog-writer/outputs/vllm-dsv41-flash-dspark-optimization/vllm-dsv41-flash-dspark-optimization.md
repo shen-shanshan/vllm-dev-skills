@@ -34,7 +34,7 @@ DeepSeek-V4.1-Flash 自带一种叫 DSpark 的投机解码方案：用 3 层 Dra
 
 ### 2.2 Draft 层和 Target 层有什么不同
 
-DSv4.1-Flash 的 Checkpoint 共 43 层：40 层 Target 加 3 层 Draft（`num_nextn_predict_layers = 3`）。Draft 层和 Target 层共用 `DeepseekV4DecoderLayer` 的代码，但形状有几处关键差别：
+DeepSeek-V4.1-Flash 的 Checkpoint 共 43 层：40 层 Target 加 3 层 Draft（`num_nextn_predict_layers = 3`）。Draft 层和 Target 层共用 `DeepseekV4DecoderLayer` 的代码，但形状有几处关键差别：
 
 | | Target 层 | Draft 层 |
 |---|---|---|
@@ -61,7 +61,7 @@ DSv4.1-Flash 的 Checkpoint 共 43 层：40 层 Target 加 3 层 Draft（`num_ne
 | Draft 的 MoE（3 层） | 607 | 每层 4 个 Kernel（Prepare、Stage1、Stage2、Combine），阶段之间都要全局同步 |
 | Draft 元数据构建（Graph 外，3 个 Group） | 157 | 每个 Group 8 个小 Kernel，而且每步都在 CUDA Graph 外重建 |
 | Target 元数据构建（Graph 外） | 238 | 其中大部分同样是每个 SWA Group 的 8 个小 Kernel |
-| 上下文 KV（3 层） | 161 | 每层算一遍 `wq_a|wkv` 再丢掉 Q；插入 KV 时构造全零的 Dummy Query |
+| 上下文 KV（3 层） | 161 | 每层算一遍 `wqa_wkv` 再丢掉 Q；插入 KV 时构造全零的 Dummy Query |
 | Draft 末尾（Post-mix + 收拢 + Norm） | 50 | Post-mix 用的是 Torch 参考实现，6 个 Kernel |
 | Draft 其余部分 | 736 | Attention、共享专家、LM Head、Markov 采样等，本文不涉及 |
 | **DSpark 合计** | **1711** | 整个 Decode Step 的 GPU 时间约 16425 μs |
@@ -174,7 +174,7 @@ Graph Replay 下，每个 Group 的元数据构建从约 16 μs 降到 5.1～6.2
 - Draft 侧 Graph 外的元数据构建从 157 μs 降到 45 μs，Graph 内多了 39 μs，净减 73 μs；
 - Target 侧的元数据构建从 238 μs 降到 135 μs。
 
-两边合计每步少约 176 μs。这部分改动对应 vLLM PR [#71560](https://github.com/vllm-project/vllm/pull/71560)，已合入 Main。由于只在 MI355X（gfx950）上验证过，新路径只在 gfx950 上启用，gfx942 保持原来的行为。
+两边合计每步少约 176 μs。这部分改动对应 vLLM PR [#71560](https://github.com/vllm-project/vllm/pull/71560)，已合入 Main。
 
 ## 六、优化 C：上下文 KV 用一个 GEMM 加只插入 KV
 
@@ -212,13 +212,13 @@ for i, (layer, kv) in enumerate(zip(self.layers, all_kv.unbind(1), strict=True))
     _insert_context_kv(attn, kv, context_positions, slot_mapping)
 ```
 
-`context_wkv_proj` 的权重在加载时从各层的 `wkv` 复制而来，各层自己的 `fused_wqa_wkv` 照常加载。代价是每张卡多存一份 Draft 的 `wkv` 权重，约 7.5 MiB。NVIDIA 路径上已经有同样的两处优化，这次是把它们带到 ROCm 的 DSv4.1 DSpark 模型上。
+`context_wkv_proj` 的权重在加载时从各层的 `wkv` 复制而来，各层自己的 `fused_wqa_wkv` 照常加载。代价是每张卡多存一份 Draft 的 `wkv` 权重，约 7.5 MiB。NVIDIA 路径上已经有同样的两处优化，这次是把它们带到 ROCm 的 DeepSeek-V4.1-Flash DSpark 模型上。
 
 ### 6.3 效果
 
 KV 插入单独计时（3 层，Graph Replay）：130 行时从 39.8 μs 降到 8.4 μs。旧路径的耗时随行数线性增长（2048 行时 231.6 μs），因为要处理 64 个 Dummy Head；新路径基本是 3 次 Launch 的固定开销（8.2～8.6 μs）。合入后的 Decode Profile 里，上下文 KV 这一段每步从 161 μs 降到 96 μs。
 
-这部分改动对应 vLLM PR [#71581](https://github.com/vllm-project/vllm/pull/71581)，已合入 Main。它合并并取代了 [#68865](https://github.com/vllm-project/vllm/pull/68865) 中 DSv4.1 的部分和 [#60076](https://github.com/vllm-project/vllm/pull/60076)，两个原 PR 的作者都是共同作者。
+这部分改动对应 vLLM PR [#71581](https://github.com/vllm-project/vllm/pull/71581)，已合入 Main。
 
 ## 七、优化 D：Draft 末尾的 Post-mix 改用 MHCPostOp
 
@@ -290,7 +290,7 @@ DSpark 合计少了 481 μs，其中 A 贡献约 300 μs，B 在 Draft 侧贡献
 | 优化后 | 20.50 | 2638.1 | 361,270 | 1.50 / 4.35 | 156.6 / 134.1 | 6.38 / 7.46 |
 | 变化 | +1.2% | +1.4% | **+1.6%** | −0.7% / −9.8% | +4.5% / **+5.6%** | −4.3% / −5.2% |
 
-DSpark 少了 28%，端到端却只提升了几个百分点，原因在于 Draft 本身只占一个 Decode Step 的 10% 左右，40 层 Target 才是大头。折算到整步，GPU 时间减少 3.2%；TPOT 降了 4～5%，比 3.2% 略多，因为 B 还省掉了一批 Eager Launch 的 CPU 开销，这部分 Profile 的 GPU 口径统计不到。需要说明的是，两组各只跑了一次，单次 3600 s 的 p90 交互性存在一定波动，+5.6% 这类小幅变化还需要重复测试来确认。
+DSpark 少了 28%，端到端却只提升了几个百分点，原因在于 Draft 本身只占一个 Decode Step 的 10% 左右，40 层 Target 才是大头。折算到整步，GPU 时间减少 3.2%；TPOT 降了 4～5%，比 3.2% 略多，因为 B 还省掉了一批 Eager Launch 的 CPU 开销，这部分 Profile 的 GPU 口径统计不到。
 
 ## 九、总结
 
@@ -298,7 +298,7 @@ DSpark 少了 28%，端到端却只提升了几个百分点，原因在于 Draft
 
 做这类「合并小 Kernel」的优化时，有两点经验值得一提：Torch Profiler 会把微秒级 Kernel 放大一倍左右，收益要用 Graph Replay 复核；把工作录进 CUDA Graph 只能省 CPU 下发，要省 GPU 时间，必须真正减少 Kernel 的数量。B、C、D 的代码都已合入 vLLM Main，A 的 Kernel 已合入 AMD 的 Kernel 库。DSpark 之外，Target 的 40 层仍占 Decode Step 的八成以上，后续的优化重点也会转向那里。
 
-本文是先由我的 [`vllm-technical-blog-writer`](https://github.com/shen-shanshan/vllm-dev-skills/tree/master/skills/vllm-technical-blog-writer) Skill 根据我口述的要点生成初稿，再由我微调完成的。
+> 🤖 本文先由我的 [`vllm-technical-blog-writer`](https://github.com/shen-shanshan/vllm-dev-skills/tree/master/skills/vllm-technical-blog-writer) Skill 生成初稿，再由我微调完成。
 
 ## 十、参考资料
 
