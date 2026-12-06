@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="380" viewBox="0 0 860 380">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  
+    .n-gray { fill: #f5f5f5; stroke: #666666; }
+    .tag { font-weight: bold; fill: #cc0000; }
+    .small { font-size: 12px; }
+    .dash { fill: none; stroke: #000000; stroke-dasharray: 4 3; }
+    .e-plain { fill: none; stroke: #000000; }
+  </style>
+  <rect width="860" height="380" fill="#ffffff"/>
+  <text x="430" y="30" class="panel-title">单项微基准：每项单独计时（graph replay，耗时以优化前为 100%）</text>
+  <rect x="330" y="55" width="20" height="14" fill="#f5f5f5" stroke="#666666"/>
+  <text x="358" y="62" style="text-anchor:start">优化前</text>
+  <rect x="430" y="55" width="20" height="14" fill="#a20025" stroke="#6f0000"/>
+  <text x="458" y="62" style="text-anchor:start">优化后</text>
+  <text x="250" y="110" style="text-anchor:end;font-weight:bold">A：draft MoE 单层</text>
+  <text x="250" y="132" style="text-anchor:end">8 卡，每卡 160 token</text>
+  <rect x="270" y="100" width="420" height="20" fill="#f5f5f5" stroke="#666666"/>
+  <rect x="270" y="124" width="178" height="20" fill="#a20025" stroke="#6f0000"/>
+  <text x="702" y="110" style="text-anchor:start">227.4 μs</text>
+  <text x="460" y="134" style="fill:#a20025;text-anchor:start">96.5 μs（2.4×）</text>
+  <text x="250" y="176" style="text-anchor:end;font-weight:bold">B：一个 SWA group 的元数据</text>
+  <text x="250" y="198" style="text-anchor:end">132 行</text>
+  <rect x="270" y="166" width="420" height="20" fill="#f5f5f5" stroke="#666666"/>
+  <rect x="270" y="190" width="139" height="20" fill="#a20025" stroke="#6f0000"/>
+  <text x="702" y="176" style="text-anchor:start">16.0 μs</text>
+  <text x="421" y="200" style="fill:#a20025;text-anchor:start">5.3 μs（3.0×）</text>
+  <text x="250" y="242" style="text-anchor:end;font-weight:bold">C：3 层上下文 KV 插入</text>
+  <text x="250" y="264" style="text-anchor:end">130 行</text>
+  <rect x="270" y="232" width="420" height="20" fill="#f5f5f5" stroke="#666666"/>
+  <rect x="270" y="256" width="89" height="20" fill="#a20025" stroke="#6f0000"/>
+  <text x="702" y="242" style="text-anchor:start">39.8 μs</text>
+  <text x="371" y="266" style="fill:#a20025;text-anchor:start">8.4 μs（4.7×）</text>
+  <text x="250" y="308" style="text-anchor:end;font-weight:bold">D：最后一层 post-mix</text>
+  <text x="250" y="330" style="text-anchor:end">160 行</text>
+  <rect x="270" y="298" width="420" height="20" fill="#f5f5f5" stroke="#666666"/>
+  <rect x="270" y="322" width="44" height="20" fill="#a20025" stroke="#6f0000"/>
+  <text x="702" y="308" style="text-anchor:start">41.4 μs</text>
+  <text x="326" y="332" style="fill:#a20025;text-anchor:start">4.4 μs（9.5×）</text>
+</svg>

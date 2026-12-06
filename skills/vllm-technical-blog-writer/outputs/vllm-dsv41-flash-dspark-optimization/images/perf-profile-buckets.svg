@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="420" viewBox="0 0 1000 420">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  
+    .n-gray { fill: #f5f5f5; stroke: #666666; }
+    .tag { font-weight: bold; fill: #cc0000; }
+    .small { font-size: 12px; }
+    .dash { fill: none; stroke: #000000; stroke-dasharray: 4 3; }
+    .e-plain { fill: none; stroke: #000000; }
+  </style>
+  <rect width="1000" height="420" fill="#ffffff"/>
+  <text x="500" y="30" class="panel-title">合入后各部分每个 Decode Step 的耗时（μs，DEP8 c512，Torch Profiler）</text>
+  <rect x="400" y="55" width="20" height="14" fill="#f5f5f5" stroke="#666666"/>
+  <text x="428" y="62" style="text-anchor:start">优化前</text>
+  <rect x="500" y="55" width="20" height="14" fill="#a20025" stroke="#6f0000"/>
+  <text x="528" y="62" style="text-anchor:start">优化后</text>
+  <path d="M120,340 L940,340" class="e-plain"/>
+  <path d="M120,340 L120,90" class="e-plain"/>
+  <path d="M115,340.0 L120,340.0" class="e-plain"/>
+  <text x="110" y="340.0" style="text-anchor:end">0</text>
+  <path d="M115,266.15384615384613 L120,266.15384615384613" class="e-plain"/>
+  <text x="110" y="266.15384615384613" style="text-anchor:end">200</text>
+  <path d="M115,192.3076923076923 L120,192.3076923076923" class="e-plain"/>
+  <text x="110" y="192.3076923076923" style="text-anchor:end">400</text>
+  <path d="M115,118.46153846153845 L120,118.46153846153845" class="e-plain"/>
+  <text x="110" y="118.46153846153845" style="text-anchor:end">600</text>
+  <rect x="170" y="115.76615384615386" width="44" height="224.23384615384614" fill="#f5f5f5" stroke="#666666"/>
+  <text x="192" y="105.76615384615386" class="c">607</text>
+  <rect x="220" y="226.35076923076923" width="44" height="113.64923076923078" fill="#a20025" stroke="#6f0000"/>
+  <text x="242" y="216.35076923076923" class="c" style="fill:#a20025">308</text>
+  <text x="217" y="360" class="c">A：draft MoE</text>
+  <text x="217" y="380" class="c" style="fill:#a20025">-49%</text>
+  <rect x="325" y="282.17846153846153" width="44" height="57.82153846153846" fill="#f5f5f5" stroke="#666666"/>
+  <text x="347" y="272.17846153846153" class="c">157</text>
+  <rect x="375" y="309.2061538461538" width="44" height="30.793846153846157" fill="#a20025" stroke="#6f0000"/>
+  <text x="397" y="299.2061538461538" class="c" style="fill:#a20025">83</text>
+  <text x="372" y="360" class="c">B：draft 元数据</text>
+  <text x="372" y="380" class="c" style="fill:#a20025">-47%</text>
+  <rect x="480" y="252.12307692307692" width="44" height="87.87692307692308" fill="#f5f5f5" stroke="#666666"/>
+  <text x="502" y="242.12307692307692" class="c">238</text>
+  <rect x="530" y="290.08" width="44" height="49.92" fill="#a20025" stroke="#6f0000"/>
+  <text x="552" y="280.08" class="c" style="fill:#a20025">135</text>
+  <text x="527" y="360" class="c">B：target 元数据</text>
+  <text x="527" y="380" class="c" style="fill:#a20025">-43%</text>
+  <rect x="635" y="280.6646153846154" width="44" height="59.33538461538461" fill="#f5f5f5" stroke="#666666"/>
+  <text x="657" y="270.6646153846154" class="c">161</text>
+  <rect x="685" y="304.59076923076924" width="44" height="35.409230769230774" fill="#a20025" stroke="#6f0000"/>
+  <text x="707" y="294.59076923076924" class="c" style="fill:#a20025">96</text>
+  <text x="682" y="360" class="c">C：上下文 KV</text>
+  <text x="682" y="380" class="c" style="fill:#a20025">-40%</text>
+  <rect x="790" y="321.39076923076925" width="44" height="18.60923076923077" fill="#f5f5f5" stroke="#666666"/>
+  <text x="812" y="311.39076923076925" class="c">50</text>
+  <rect x="840" y="333.5015384615385" width="44" height="6.498461538461539" fill="#a20025" stroke="#6f0000"/>
+  <text x="862" y="323.5015384615385" class="c" style="fill:#a20025">18</text>
+  <text x="837" y="360" class="c">D：draft 末尾</text>
+  <text x="837" y="380" class="c" style="fill:#a20025">-65%</text>
+</svg>

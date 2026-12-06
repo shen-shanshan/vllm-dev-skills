@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="520" viewBox="0 0 1000 520">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  
+    .n-gray { fill: #f5f5f5; stroke: #666666; }
+    .tag { font-weight: bold; fill: #cc0000; }
+    .small { font-size: 12px; }
+    .dash { fill: none; stroke: #000000; stroke-dasharray: 4 3; }
+    .e-plain { fill: none; stroke: #000000; }
+  </style>
+  <rect width="1000" height="520" fill="#ffffff"/>
+  <rect x="20" y="40" width="220" height="270" class="box-outer"/>
+  <text x="32" y="56" class="b">Target 模型（40 层）</text>
+  <rect x="40" y="70" width="180" height="40" class="n-model"/>
+  <text x="130.0" y="90.0" class="c w">第 0 ~ 36 层</text>
+  <rect x="40" y="140" width="180" height="40" class="n-model"/>
+  <text x="130.0" y="160.0" class="c w">第 37 层</text>
+  <rect x="40" y="190" width="180" height="40" class="n-model"/>
+  <text x="130.0" y="210.0" class="c w">第 38 层</text>
+  <rect x="40" y="240" width="180" height="40" class="n-model"/>
+  <text x="130.0" y="260.0" class="c w">第 39 层</text>
+  <path d="M220,160 L260,160" class="e-plain"/>
+  <path d="M220,210 L260,210" class="e-plain"/>
+  <path d="M220,260 L260,260" class="e-plain"/>
+  <path d="M260,160 L260,260" class="e-plain"/>
+  <path d="M260,210 L290,210" class="e-req"/>
+  <rect x="290" y="185" width="180" height="50" fill="url(#g-yellow)" stroke="#d6b656"/>
+  <text x="380.0" y="201.0" class="c">拼接 aux hidden</text>
+  <text x="380.0" y="219.0" class="c">[T, 3 × 5120]</text>
+  <path d="M380,235 L380,260" class="e-req"/>
+  <rect x="290" y="260" width="180" height="50" class="n-key"/>
+  <text x="380.0" y="276.0" class="c w">main_proj + main_norm</text>
+  <text x="380.0" y="294.0" class="c w">15360 → 5120</text>
+  <path d="M380,310 L380,340" class="e-req"/>
+  <rect x="290" y="340" width="180" height="40" fill="url(#g-red)" stroke="#b85450"/>
+  <text x="380.0" y="360.0" class="c">main_x  [T, 5120]</text>
+  <path d="M380,380 L380,410" class="e-req"/>
+  <rect x="290" y="410" width="180" height="50" class="n-cyan"/>
+  <text x="380.0" y="426.0" class="c">每层 wkv → 写入该层</text>
+  <text x="380.0" y="444.0" class="c">SWA KV Cache</text>
+  <text x="380" y="478" class="c">（上下文 KV 预计算）</text>
+  <rect x="510" y="40" width="470" height="460" class="box-outer"/>
+  <text x="522" y="56" class="b">DSpark Draft（3 层，每步一次前向）</text>
+  <rect x="585" y="75" width="20" height="20" fill="#fff2cc" stroke="#d6b656"/>
+  <rect x="615" y="75" width="20" height="20" fill="#f5f5f5" stroke="#666666"/>
+  <rect x="645" y="75" width="20" height="20" fill="#f5f5f5" stroke="#666666"/>
+  <rect x="675" y="75" width="20" height="20" fill="#f5f5f5" stroke="#666666"/>
+  <rect x="705" y="75" width="20" height="20" fill="#f5f5f5" stroke="#666666"/>
+  <text x="660" y="112" class="c">anchor + 4 个 noise token</text>
+  <path d="M660,125 L660,140" class="e-req"/>
+  <rect x="570" y="140" width="180" height="40" class="n-gray"/>
+  <text x="660.0" y="160.0" class="c">embedding</text>
+  <path d="M660,180 L660,210" class="e-req"/>
+  <rect x="570" y="210" width="180" height="50" class="n-model"/>
+  <text x="660.0" y="226.0" class="c w">Draft 层 × 3</text>
+  <text x="660.0" y="244.0" class="c w">非因果 SWA + MoE</text>
+  <path d="M660,260 L660,290" class="e-req"/>
+  <rect x="570" y="290" width="180" height="40" class="n-gray"/>
+  <text x="660.0" y="310.0" class="c">mHC 收拢 + norm</text>
+  <path d="M660,330 L660,360" class="e-req"/>
+  <rect x="570" y="360" width="180" height="40" class="n-gray"/>
+  <text x="660.0" y="380.0" class="c">draft lm_head</text>
+  <path d="M750,380 L790,380" class="e-resp"/>
+  <rect x="790" y="355" width="170" height="50" class="n-key"/>
+  <text x="875.0" y="371.0" class="c w">Markov head</text>
+  <text x="875.0" y="389.0" class="c w">顺序采样 5 步</text>
+  <path d="M875,405 L875,440" class="e-resp"/>
+  <rect x="800" y="440" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="830" y="440" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="860" y="440" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="890" y="440" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="920" y="440" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <text x="875" y="478" class="c">5 个 draft token</text>
+  <path d="M470,435 L540,435 L540,235 L570,235" class="e"/>
+  <text x="476" y="421" style="text-anchor:start">attention 读取</text>
+</svg>

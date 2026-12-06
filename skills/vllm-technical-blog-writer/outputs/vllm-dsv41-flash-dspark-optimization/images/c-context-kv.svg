@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  
+    .n-gray { fill: #f5f5f5; stroke: #666666; }
+    .tag { font-weight: bold; fill: #cc0000; }
+    .small { font-size: 12px; }
+    .dash { fill: none; stroke: #000000; stroke-dasharray: 4 3; }
+    .e-plain { fill: none; stroke: #000000; }
+  </style>
+  <rect width="1000" height="560" fill="#ffffff"/>
+  <text x="245" y="30" class="panel-title">优化前：每个 draft 层各算一遍（× 3）</text>
+  <rect x="20" y="50" width="450" height="490" rx="40" class="panel"/>
+  <rect x="150" y="70" width="190" height="40" fill="url(#g-red)" stroke="#b85450"/>
+  <text x="245.0" y="90.0" class="c">main_x  [n, 5120]</text>
+  <path d="M245,110 L245,140" class="e-req"/>
+  <rect x="50" y="140" width="390" height="380" class="box-inner"/>
+  <text x="62" y="156" class="b">draft 层 i（i = 0, 1, 2）</text>
+  <rect x="130" y="170" width="230" height="50" class="n-key"/>
+  <text x="245.0" y="186.0" class="c w">fused_wqa_wkv GEMM</text>
+  <text x="245.0" y="204.0" class="c w">5120 → 1280 + 512</text>
+  <path d="M190,220 L190,250 L130,250 L130,270" class="e"/>
+  <path d="M300,220 L300,250 L350,250 L350,270" class="e-req"/>
+  <rect x="70" y="270" width="120" height="40" class="n-gray"/>
+  <text x="130.0" y="290.0" class="c">q 1280：丢弃</text>
+  <rect x="270" y="270" width="150" height="40" class="n-orange"/>
+  <text x="345.0" y="290.0" class="c">kv 512 → kv_norm</text>
+  <rect x="70" y="340" width="150" height="50" class="n-red"/>
+  <text x="145.0" y="356.0" class="c">dummy q（全 0）</text>
+  <text x="145.0" y="374.0" class="c">[n, 64, 512]</text>
+  <path d="M145,390 L145,420 L230,420 L230,430" class="e"/>
+  <path d="M345,310 L345,420 L260,420 L260,430" class="e-req"/>
+  <rect x="120" y="430" width="250" height="40" class="n-key"/>
+  <text x="245.0" y="450.0" class="c w">Q+KV 融合 RoPE + 量化 + 插入</text>
+  <path d="M245,470 L245,490" class="e-req"/>
+  <rect x="140" y="490" width="210" height="24" class="n-cyan"/>
+  <text x="245.0" y="502.0" class="c">第 i 层 SWA KV Cache</text>
+  <text x="745" y="30" class="panel-title">优化后：一次 GEMM 算出 3 层的 KV</text>
+  <rect x="520" y="50" width="460" height="490" rx="40" class="panel"/>
+  <rect x="655" y="70" width="190" height="40" fill="url(#g-red)" stroke="#b85450"/>
+  <text x="750.0" y="90.0" class="c">main_x  [n, 5120]</text>
+  <path d="M750,110 L750,140" class="e-req"/>
+  <rect x="610" y="140" width="280" height="50" class="n-key"/>
+  <text x="750.0" y="156.0" class="c w">context_wkv_proj（一个 GEMM）</text>
+  <text x="750.0" y="174.0" class="c w">5120 → 3 × 512</text>
+  <path d="M750,190 L750,220" class="e-req"/>
+  <rect x="640" y="220" width="220" height="40" class="n-orange"/>
+  <text x="750.0" y="240.0" class="c">view + unbind → 3 份 kv</text>
+  <path d="M750,260 L750,290" class="e-req"/>
+  <rect x="560" y="290" width="380" height="220" class="box-inner"/>
+  <text x="572" y="306" class="b">draft 层 i（i = 0, 1, 2）</text>
+  <rect x="660" y="320" width="180" height="40" class="n-orange"/>
+  <text x="750.0" y="340.0" class="c">kv_norm</text>
+  <path d="M750,360 L750,390" class="e-req"/>
+  <rect x="610" y="390" width="280" height="50" class="n-key"/>
+  <text x="750.0" y="406.0" class="c w">只插入 KV：RoPE + 量化 + 插入</text>
+  <text x="750.0" y="424.0" class="c w">fused_deepseek_v4_kv_rope_insert</text>
+  <path d="M750,440 L750,470" class="e-req"/>
+  <rect x="645" y="470" width="210" height="24" class="n-cyan"/>
+  <text x="750.0" y="482.0" class="c">第 i 层 SWA KV Cache</text>
+</svg>

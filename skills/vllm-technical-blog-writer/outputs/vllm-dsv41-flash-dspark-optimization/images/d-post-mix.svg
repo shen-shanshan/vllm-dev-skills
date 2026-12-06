@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="640" viewBox="0 0 1000 640">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  
+    .n-gray { fill: #f5f5f5; stroke: #666666; }
+    .tag { font-weight: bold; fill: #cc0000; }
+    .small { font-size: 12px; }
+    .dash { fill: none; stroke: #000000; stroke-dasharray: 4 3; }
+    .e-plain { fill: none; stroke: #000000; }
+  </style>
+  <rect width="1000" height="640" fill="#ffffff"/>
+  <text x="500" y="30" class="panel-title">post-mix 在算什么（每个 token，hc_mult = 4）</text>
+  <rect x="20" y="50" width="960" height="250" rx="40" class="panel"/>
+  <rect x="60" y="80" width="220" height="24" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="170.0" y="92.0" class="c">residual[0]  [5120]</text>
+  <rect x="60" y="114" width="220" height="24" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="170.0" y="126.0" class="c">residual[1]  [5120]</text>
+  <rect x="60" y="148" width="220" height="24" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="170.0" y="160.0" class="c">residual[2]  [5120]</text>
+  <rect x="60" y="182" width="220" height="24" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="170.0" y="194.0" class="c">residual[3]  [5120]</text>
+  <rect x="60" y="230" width="220" height="24" fill="#fff2cc" stroke="#d6b656"/>
+  <text x="170.0" y="242.0" class="c">x（最后一层的输出）[5120]</text>
+  <path d="M280,92 L310,92" class="e-plain"/>
+  <path d="M280,126 L310,126" class="e-plain"/>
+  <path d="M280,160 L310,160" class="e-plain"/>
+  <path d="M280,194 L310,194" class="e-plain"/>
+  <path d="M310,92 L310,194" class="e-plain"/>
+  <path d="M310,180 L520,180" class="e-req"/>
+  <path d="M280,242 L480,242 L480,205 L520,205" class="e-req"/>
+  <text x="550" y="115" style="text-anchor:end">comb_res_mix [4, 4]</text>
+  <rect x="560" y="75" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="580" y="75" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="600" y="75" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="620" y="75" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="560" y="95" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="580" y="95" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="600" y="95" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="620" y="95" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="560" y="115" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="580" y="115" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="600" y="115" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="620" y="115" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="560" y="135" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="580" y="135" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="600" y="135" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="620" y="135" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <path d="M600,155 L600,160" class="e"/>
+  <text x="720" y="100" class="c">post_mix [4]</text>
+  <rect x="680" y="115" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="700" y="115" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="720" y="115" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <rect x="740" y="115" width="20" height="20" fill="#e1d5e7" stroke="#9673a6"/>
+  <path d="M720,135 L720,160" class="e"/>
+  <rect x="520" y="160" width="230" height="60" class="n-key"/>
+  <text x="635.0" y="181.0" class="c w">out[j] = Σᵢ comb[i][j] · residual[i]</text>
+  <text x="635.0" y="199.0" class="c w">+ post[j] · x</text>
+  <path d="M750,190 L770,190" class="e-plain"/>
+  <path d="M770,92 L770,194" class="e-plain"/>
+  <path d="M770,92 L790,92" class="e-resp"/>
+  <rect x="790" y="80" width="170" height="24" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="875.0" y="92.0" class="c">out[0]  [5120]</text>
+  <path d="M770,126 L790,126" class="e-resp"/>
+  <rect x="790" y="114" width="170" height="24" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="875.0" y="126.0" class="c">out[1]  [5120]</text>
+  <path d="M770,160 L790,160" class="e-resp"/>
+  <rect x="790" y="148" width="170" height="24" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="875.0" y="160.0" class="c">out[2]  [5120]</text>
+  <path d="M770,194 L790,194" class="e-resp"/>
+  <rect x="790" y="182" width="170" height="24" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="875.0" y="194.0" class="c">out[3]  [5120]</text>
+  <rect x="262" y="76" width="8" height="182" fill="none" stroke="#cc0000"/>
+  <rect x="942" y="76" width="8" height="132" fill="none" stroke="#cc0000"/>
+  <text x="500" y="275" class="c" style="fill:#cc0000">同一个位置 h：读 4 个 residual + 1 个 x，算出 4 个 out，和其他位置无关</text>
+  <text x="245" y="330" class="panel-title">优化前：mhc_post_torch，6 个 kernel</text>
+  <rect x="20" y="350" width="450" height="270" rx="40" class="panel"/>
+  <rect x="60" y="370" width="240" height="30" class="n-key"/>
+  <text x="180.0" y="385.0" class="c w">① residual 转 fp32（拷贝）</text>
+  <path d="M300,385 L340,385" class="e"/>
+  <rect x="60" y="408" width="240" height="30" class="n-key"/>
+  <text x="180.0" y="423.0" class="c w">② x 转 fp32（拷贝）</text>
+  <path d="M300,423 L340,423" class="e"/>
+  <rect x="60" y="446" width="240" height="30" class="n-key"/>
+  <text x="180.0" y="461.0" class="c w">③ einsum：K = 4 的 fp32 GEMM</text>
+  <path d="M300,461 L340,461" class="e"/>
+  <rect x="60" y="484" width="240" height="30" class="n-key"/>
+  <text x="180.0" y="499.0" class="c w">④ post · x（乘）</text>
+  <path d="M300,499 L340,499" class="e"/>
+  <rect x="60" y="522" width="240" height="30" class="n-key"/>
+  <text x="180.0" y="537.0" class="c w">⑤ 两项相加</text>
+  <path d="M300,537 L340,537" class="e"/>
+  <rect x="60" y="560" width="240" height="30" class="n-key"/>
+  <text x="180.0" y="575.0" class="c w">⑥ 转回 bf16（拷贝）</text>
+  <path d="M300,575 L340,575" class="e"/>
+  <rect x="340" y="370" width="100" height="220" fill="#f5f5f5" stroke="#666666"/>
+  <text x="390" y="465" class="c">显存</text>
+  <text x="390" y="490" class="c">fp32 中间结果</text>
+  <text x="390" y="510" class="c">来回读写</text>
+  <text x="745" y="330" class="panel-title">优化后：MHCPostOp（AITER mhc_post），1 个 kernel</text>
+  <rect x="520" y="350" width="460" height="270" rx="40" class="panel"/>
+  <rect x="600" y="390" width="300" height="30" class="n-red"/>
+  <text x="750.0" y="405.0" class="c">读 bf16：4 个 residual + x</text>
+  <path d="M750,420 L750,450" class="e-req"/>
+  <rect x="600" y="450" width="300" height="40" class="n-key"/>
+  <text x="750.0" y="470.0" class="c w">寄存器里用 fp32 算 4 个 out</text>
+  <path d="M750,490 L750,520" class="e-resp"/>
+  <rect x="600" y="520" width="300" height="30" class="n-blue"/>
+  <text x="750.0" y="535.0" class="c">写 bf16：4 个 out</text>
+  <text x="750" y="580" class="c">每个输入、输出在显存里只读写一次</text>
+</svg>

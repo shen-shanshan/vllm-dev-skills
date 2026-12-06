@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" viewBox="0 0 1000 600">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  
+    .n-gray { fill: #f5f5f5; stroke: #666666; }
+    .tag { font-weight: bold; fill: #cc0000; }
+    .small { font-size: 12px; }
+    .dash { fill: none; stroke: #000000; stroke-dasharray: 4 3; }
+    .e-plain { fill: none; stroke: #000000; }
+  </style>
+  <rect width="1000" height="600" fill="#ffffff"/>
+  <text x="220" y="30" class="panel-title">稠密形式（窗口宽 4，−1 = 无效）</text>
+  <text x="110" y="80" style="text-anchor:end">token 0</text>
+  <rect x="120" y="60" width="40" height="40" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="140.0" y="80.0" class="c">10</text>
+  <rect x="160" y="60" width="40" height="40" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="180.0" y="80.0" class="c">11</text>
+  <rect x="200" y="60" width="40" height="40" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="220.0" y="80.0" class="c">20</text>
+  <rect x="240" y="60" width="40" height="40" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="260.0" y="80.0" class="c">21</text>
+  <rect x="300" y="60" width="40" height="40" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="320" y="80" class="c">4</text>
+  <text x="110" y="120" style="text-anchor:end">token 1</text>
+  <rect x="120" y="100" width="40" height="40" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="140.0" y="120.0" class="c">36</text>
+  <rect x="160" y="100" width="40" height="40" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="180.0" y="120.0" class="c">37</text>
+  <rect x="200" y="100" width="40" height="40" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="220.0" y="120.0" class="c">38</text>
+  <rect x="240" y="100" width="40" height="40" fill="#f5f5f5" stroke="#666666"/>
+  <text x="260.0" y="120.0" class="c" style="fill:#999999">-1</text>
+  <rect x="300" y="100" width="40" height="40" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="320" y="120" class="c">3</text>
+  <text x="110" y="160" style="text-anchor:end">补齐 token</text>
+  <rect x="120" y="140" width="40" height="40" fill="#f5f5f5" stroke="#666666"/>
+  <text x="140.0" y="160.0" class="c" style="fill:#999999">-1</text>
+  <rect x="160" y="140" width="40" height="40" fill="#f5f5f5" stroke="#666666"/>
+  <text x="180.0" y="160.0" class="c" style="fill:#999999">-1</text>
+  <rect x="200" y="140" width="40" height="40" fill="#f5f5f5" stroke="#666666"/>
+  <text x="220.0" y="160.0" class="c" style="fill:#999999">-1</text>
+  <rect x="240" y="140" width="40" height="40" fill="#f5f5f5" stroke="#666666"/>
+  <text x="260.0" y="160.0" class="c" style="fill:#999999">-1</text>
+  <rect x="300" y="140" width="40" height="40" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="320" y="160" class="c">0</text>
+  <text x="320" y="200" class="c">lens</text>
+  <text x="200" y="200" class="c">indices [3, 4]</text>
+  <polygon points="380,110 420,110 420,98 450,120 420,142 420,130 380,130" class="step-arrow"/>
+  <text x="415" y="165" class="c">去掉 −1</text>
+  <text x="740" y="30" class="panel-title">ragged（CSR）形式</text>
+  <text x="500" y="80" style="text-anchor:end">indices</text>
+  <rect x="510" y="60" width="40" height="40" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="530.0" y="80.0" class="c">10</text>
+  <rect x="550" y="60" width="40" height="40" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="570.0" y="80.0" class="c">11</text>
+  <rect x="590" y="60" width="40" height="40" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="610.0" y="80.0" class="c">20</text>
+  <rect x="630" y="60" width="40" height="40" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="650.0" y="80.0" class="c">21</text>
+  <rect x="670" y="60" width="40" height="40" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="690.0" y="80.0" class="c">36</text>
+  <rect x="710" y="60" width="40" height="40" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="730.0" y="80.0" class="c">37</text>
+  <rect x="750" y="60" width="40" height="40" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="770.0" y="80.0" class="c">38</text>
+  <text x="500" y="140" style="text-anchor:end">indptr</text>
+  <rect x="510" y="120" width="40" height="40" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="530.0" y="140.0" class="c">0</text>
+  <rect x="550" y="120" width="40" height="40" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="570.0" y="140.0" class="c">4</text>
+  <rect x="590" y="120" width="40" height="40" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="610.0" y="140.0" class="c">7</text>
+  <rect x="630" y="120" width="40" height="40" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="650.0" y="140.0" class="c">7</text>
+  <text x="740" y="185" class="c">第 r 行 = indices[indptr[r] : indptr[r + 1]]</text>
+  <text x="250" y="240" class="panel-title">launch 1：_decode_swa_meta_kernel</text>
+  <rect x="20" y="260" width="460" height="300" rx="40" class="panel"/>
+  <rect x="60" y="300" width="180" height="50" class="n-key"/>
+  <text x="150.0" y="316.0" class="c w">program 0</text>
+  <text x="150.0" y="334.0" class="c w">（token 0、1）</text>
+  <rect x="260" y="300" width="180" height="50" class="n-key"/>
+  <text x="350.0" y="316.0" class="c w">program 1</text>
+  <text x="350.0" y="334.0" class="c w">（token 2）</text>
+  <rect x="60" y="390" width="380" height="50" rx="6" class="n-cream"/>
+  <text x="250.0" y="406.0" class="c">各自独立：写 is_valid、稠密 indices、lens</text>
+  <text x="250.0" y="424.0" class="c">并数出本行有效项个数</text>
+  <path d="M150,350 L150,390" class="e"/>
+  <path d="M350,350 L350,390" class="e"/>
+  <path d="M250,440 L250,470" class="e"/>
+  <text x="130" y="490" style="text-anchor:end">counts</text>
+  <rect x="140" y="470" width="40" height="40" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="160.0" y="490.0" class="c">4</text>
+  <rect x="180" y="470" width="40" height="40" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="200.0" y="490.0" class="c">3</text>
+  <rect x="220" y="470" width="40" height="40" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="240.0" y="490.0" class="c">0</text>
+  <path d="M480,410 L520,410" class="e-req"/>
+  <text x="500" y="590" class="c">两次 launch 之间的 kernel 边界 = 「所有 counts 都写好了」的全局同步</text>
+  <text x="750" y="240" class="panel-title">launch 2：_decode_swa_ragged_kernel</text>
+  <rect x="520" y="260" width="460" height="300" rx="40" class="panel"/>
+  <rect x="560" y="300" width="180" height="50" class="n-key"/>
+  <text x="650.0" y="316.0" class="c w">program 0</text>
+  <text x="650.0" y="334.0" class="c w">offset = 0</text>
+  <rect x="760" y="300" width="180" height="50" class="n-key"/>
+  <text x="850.0" y="316.0" class="c w">program 1</text>
+  <text x="850.0" y="334.0" class="c w">offset = 4 + 3 = 7</text>
+  <rect x="560" y="390" width="180" height="70" rx="6" class="n-cream"/>
+  <text x="650.0" y="416.0" class="c">indptr[1..2] = 4, 7</text>
+  <text x="650.0" y="434.0" class="c">写 indices[0:7]</text>
+  <rect x="760" y="390" width="180" height="70" rx="6" class="n-cream"/>
+  <text x="850.0" y="416.0" class="c">indptr[3] = 7</text>
+  <text x="850.0" y="434.0" class="c">（本行没有有效项）</text>
+  <path d="M650,350 L650,390" class="e"/>
+  <path d="M850,350 L850,390" class="e"/>
+  <text x="750" y="500" class="c">每个 program 自己把前面所有行的 counts 加一遍</text>
+  <text x="750" y="525" class="c">program 之间不需要互相等待</text>
+</svg>

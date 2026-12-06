@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" viewBox="0 0 1000 600">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  
+    .n-gray { fill: #f5f5f5; stroke: #666666; }
+    .tag { font-weight: bold; fill: #cc0000; }
+    .small { font-size: 12px; }
+    .dash { fill: none; stroke: #000000; stroke-dasharray: 4 3; }
+    .e-plain { fill: none; stroke: #000000; }
+  </style>
+  <rect width="1000" height="600" fill="#ffffff"/>
+  <text x="245" y="30" class="panel-title">原来：4 个 kernel（MegaMoE compact 路径）</text>
+  <rect x="20" y="50" width="450" height="530" rx="40" class="panel"/>
+  <text x="70" y="115" style="text-anchor:start">launch 1</text>
+  <rect x="150" y="90" width="260" height="50" class="n-key"/>
+  <text x="280.0" y="106.0" class="c w">prepare</text>
+  <text x="280.0" y="124.0" class="c w">路由整理 + dispatch</text>
+  <path d="M280,140 L280,210" class="e-req"/>
+  <rect x="110" y="160" width="340" height="30" fill="#ffffff" stroke="#666666" stroke-dasharray="4 3"/>
+  <text x="280" y="175" class="c">kernel 边界：等最慢的 workgroup / rank</text>
+  <text x="70" y="235" style="text-anchor:start">launch 2</text>
+  <rect x="150" y="210" width="260" height="50" class="n-key"/>
+  <text x="280.0" y="226.0" class="c w">stage1</text>
+  <text x="280.0" y="244.0" class="c w">GEMM1 + SwiGLU</text>
+  <path d="M280,260 L280,330" class="e-req"/>
+  <rect x="110" y="280" width="340" height="30" fill="#ffffff" stroke="#666666" stroke-dasharray="4 3"/>
+  <text x="280" y="295" class="c">kernel 边界：等最慢的 workgroup / rank</text>
+  <text x="70" y="355" style="text-anchor:start">launch 3</text>
+  <rect x="150" y="330" width="260" height="50" class="n-key"/>
+  <text x="280.0" y="346.0" class="c w">stage2</text>
+  <text x="280.0" y="364.0" class="c w">GEMM2 × 路由权重</text>
+  <path d="M280,380 L280,450" class="e-req"/>
+  <rect x="110" y="400" width="340" height="30" fill="#ffffff" stroke="#666666" stroke-dasharray="4 3"/>
+  <text x="280" y="415" class="c">kernel 边界：等最慢的 workgroup / rank</text>
+  <text x="70" y="475" style="text-anchor:start">launch 4</text>
+  <rect x="150" y="450" width="260" height="50" class="n-key"/>
+  <text x="280.0" y="466.0" class="c w">combine</text>
+  <text x="280.0" y="484.0" class="c w">送回 token 所在卡并求和</text>
+  <text x="245" y="555" class="c">每次 launch 的固定开销 × 4，阶段之间不能重叠</text>
+  <text x="745" y="30" class="panel-title">现在：1 个持久化 kernel（fused EP8）</text>
+  <rect x="520" y="50" width="460" height="530" rx="40" class="panel"/>
+  <text x="750" y="80" class="c">一次 launch，256 个 workgroup 从头活到尾</text>
+  <rect x="590" y="100" width="320" height="50" class="n-key"/>
+  <text x="750.0" y="116.0" class="c w">① dispatch：量化成 MXFP8</text>
+  <text x="750.0" y="134.0" class="c w">经 xGMI 写到专家所在的卡</text>
+  <path d="M750,150 L750,170" class="e-req"/>
+  <rect x="620" y="170" width="260" height="30" rx="6" class="n-cream"/>
+  <text x="750.0" y="185.0" class="c">等 8 张卡的到达标志</text>
+  <path d="M750,200 L750,230" class="e-req"/>
+  <rect x="560" y="230" width="380" height="120" fill="none" stroke="#666666" stroke-dasharray="4 3"/>
+  <text x="572" y="246" class="b">② 循环从原子计数队列领任务</text>
+  <rect x="580" y="280" width="140" height="50" class="n-key"/>
+  <text x="650.0" y="296.0" class="c w">GEMM1 tile</text>
+  <text x="650.0" y="314.0" class="c w">+ SwiGLU + 量化</text>
+  <rect x="780" y="280" width="140" height="50" class="n-key"/>
+  <text x="850.0" y="296.0" class="c w">GEMM2 tile</text>
+  <text x="850.0" y="314.0" class="c w">× 路由权重</text>
+  <path d="M720,305 L780,305" class="e"/>
+  <text x="750" y="290" class="c">行块就绪</text>
+  <path d="M845,350 L845,380" class="e-resp"/>
+  <rect x="620" y="380" width="300" height="50" class="n-out"/>
+  <text x="770.0" y="396.0" class="c w">③ GEMM2 结果经 xGMI 直接写回</text>
+  <text x="770.0" y="414.0" class="c w">token 所在卡的收件箱</text>
+  <path d="M770,430 L770,460" class="e-resp"/>
+  <rect x="640" y="460" width="260" height="30" rx="6" class="n-cream"/>
+  <text x="770.0" y="475.0" class="c">等 8 张卡的完成计数</text>
+  <path d="M770,490 L770,520" class="e-resp"/>
+  <rect x="620" y="520" width="300" height="40" class="n-out"/>
+  <text x="770.0" y="540.0" class="c w">④ combine：3 个 slot 固定顺序求和</text>
+</svg>
