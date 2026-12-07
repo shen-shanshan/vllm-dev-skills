@@ -137,6 +137,7 @@ Copy the checklist verbatim and tick every box (`- [x]`) by default; the author 
   - Only use results that appear in the PR body/comments or that the user provides. Never invent numbers — if evidence is missing, leave a clearly marked placeholder such as `<TODO: add benchmark result>` and tell the user.
 - **Details**: For bug fixes, include the root cause. For PD-disaggregation / NIXL connector changes, add a short numbered flow of the request path across P and D instances. Highlight non-obvious choices, tradeoffs, limitations, compatibility impacts, and areas needing maintainer attention.
 - **Conciseness**: Short by default — aim for a description a reviewer can read in about a minute. Overview 1-2 lines, Claims 2-4 bullets, Validation one compact table plus the essential commands, Details a short paragraph plus a few bullets. No progress logs, no rejected alternatives unless a reviewer would otherwise ask about them (then one line). Link full logs or wrap them in `<details>` instead of pasting them inline.
+- **No hard wrapping**: Never wrap lines at a fixed column (88, 100, 120, ...). Write each paragraph and each list item as a single line and let GitHub wrap it. Code blocks and tables stay as-is. When updating an existing description, join any hard-wrapped lines back.
 - **Language**: Match the PR title language. If title is in English, write in English. If Chinese, write in Chinese. Default to English.
 - **Tone**: Technical, concise, factual. No filler words.
 
