@@ -1,196 +1,226 @@
 ---
 pr: 65923
 repo: vllm-project/vllm
-head_sha: 7a588bccbe4ace828c4d287fcd732c56e9b70270
+head_sha: be30829fbbdf845ace140eb454fe7eb7acaf5bae
 verdict: needs-work
-reviewed_at: 2026-11-20T08:51:15Z
+reviewed_at: 2026-12-07T03:07:33Z
 skill: vllm-rocm-pr-review
 ---
 
 # PR #65923: [ROCm][MORI IO]Moriio hybrid load failure
 
-> **Author**: @amd-weisun | **State**: OPEN | **Date**: 2026-11-05
-> **Branch**: `amd-weisun:moriio-hybrid-load-failure` → `main` | **Labels**: rocm, cpu, kv-connector, mrv2, scheduler, kv-cache-manager
-> **Changes**: +918 -73 lines across 17 files（含 #65690 的 12 个提交；本 PR 自身 9 个提交为 14 个文件 +530 -56）| **ROCm 相关性**: 部分相关（MoRIIO connector 为 ROCm 专属；scheduler / KVCacheManager / outputs / KV connector 基类 / MRv2 与 CPU worker 为全后端共享路径）
+> **Author**: @amd-weisun（另有 @AndreasKaratzas 推送的 12 个提交） | **State**: OPEN（MERGEABLE） | **Date**: 2026-11-05（head 于 2026-12-03 rebase）
+> **Branch**: `amd-weisun:moriio-hybrid-load-failure` → `main` | **Labels**: rocm, cpu, kv-connector, mrv2, verified, scheduler, kv-cache-manager
+> **Changes**: +1105 -165 lines across 23 files（21 个提交，全部属于本 PR；#65690 已于 12-03 合入 main，不再混在 diff 中）| **ROCm 相关性**: 部分相关（MoRIIO connector 为 ROCm 专属；scheduler / KVCacheManager / Request / outputs / connector 基类 / MRv2 与 CPU worker 为全后端共享路径）
+> **复审说明**：这是对本 PR 的第二次 review。上次 review 的 head 是 `7a588bccbe`（2026-11-20，结论 needs-work）。之后 PR 不只是 rebase：#65690 合入后整体 rebase 到 main `f0f2effc11`，另有 @AndreasKaratzas 追加了 12 个提交，把单 group 的 block 级同步失败路径（`invalid_block_ids` + `recompute`）也改为走同一个 preempt 重启逻辑。上次 7 条意见的状态见 §7 开头的对照表。
 > 本报告分两部分：§1–6 为 PR 详细总结，§7–8 为 ROCm review 意见。
 
 ---
 
 ## 1. 总结 (Summary)
 
-在有多个 KV cache group 的模型上（包括带 recurrent state 的 hybrid 模型，如 Kimi-Linear 的 KDA + MLA），同步 KV 加载（`load_kv_async=False`）失败时，main 上没有任何恢复通道：`invalid_block_ids` 在多 group 下直接 `RuntimeError`，`failed_recving` 只处理 `WAITING_FOR_REMOTE_KVS` 的异步请求。MoRIIO READ 模式是同步加载，因此一次 READ 失败会让 decode 引擎整体退出。本 PR 新增请求级字段 `KVConnectorTransferResults.failed_sync_recving` / `KVConnectorOutput.failed_sync_recving`：scheduler 在 admit 同步加载请求时记录该次加载写入的每个 group 的 block，失败上报后逐 group 从 prefix cache 驱逐这些 block，并按 `kv_load_failure_policy` 把该请求及共享这些 block 的请求 preempt 后重算或直接 fail。MoRIIO READ 侧只在“能证明 DMA 已停止”时才走请求级恢复，否则仍让本步失败。
+本 PR 新增请求级字段 `KVConnectorTransferResults.failed_sync_recving` / `KVConnectorOutput.failed_sync_recving`，让同步 KV 加载（`load_kv_async=False`）在多 KV cache group（含 recurrent state 的 hybrid 模型，如 Kimi-Linear）上失败时能按请求恢复：scheduler 在 admit 时记录该次加载写入的 block，失败上报后逐 group 驱逐这些 block 以及在其上算出的后续 block，并按 `kv_load_failure_policy` preempt 重算或 fail。MoRIIO READ 只在能证明 DMA 已停止时才走这条路径，否则仍让本步失败。新增的 12 个提交还修复了一个相邻的 core bug：`recompute` 策略下，block 级同步失败原来会就地回退 `num_computed_tokens`，而 model runner 不跟随这个回退，导致输出错误 token，async scheduling 下请求永不结束（#49250、#45138）。现在两条上报通道都汇入 `Scheduler._restart_after_failed_sync_load`，通过已有的 `_preempt_request(drop_stale_output=True)` 重启请求，并用 `Request.sync_kv_load_failed` 阻止该请求再次从 connector 加载。
 
 ## 2. 背景与动机 (Background & Motivation)
 
-- 对应 ROCm/mori#759 的 gap 8：hybrid 模型上一次 MoRIIO READ 失败就会杀掉 decode 引擎（`MoRIIO hybrid READ failed ... HMA load-error recovery is unsupported`）。
-- NIXL（#35264）和 Mooncake（#56855）对 hybrid 加载失败的做法是把整个请求放进 `failed_recving`，这依赖它们都是异步加载。MoRIIO WRITE 模式也是异步，已经走这条路。READ 模式是同步加载，失败被发现时请求已是 `RUNNING`、block 已进入 prefix cache、forward 已经用了不完整的 KV，因此需要单独的字段和处理流程。
-- PR 叠在 #65690（READ 握手失败时只 fail 该握手的请求）之上。#65690 在多 group 布局下仍会 raise，本 PR 把这些 raise 改为上报 `failed_sync_recving`。
-- 作者在描述中列出相关 PR：#56733（hybrid 同步失败的 preempt-and-evict 草稿，被本 PR 覆盖）、#53298（单 group block 级 rewind，同一 scheduler 区域）、#63336（MoRIIO 释放 block 前要求 DMA 停止）。okorzh-amd 另补充了 #54733、#42461 两个替代方案，以及与 #63855 的冲突。
+- 原始目标是 ROCm/mori#759 的 gap 8：hybrid 模型上一次 MoRIIO READ 失败就会让 decode 引擎退出。NIXL（#35264）和 Mooncake（#56855）用 `failed_recving` 处理 hybrid 失败，前提是它们都是异步加载；MoRIIO READ 是同步加载，失败被发现时请求已经 `RUNNING`，block 已进入 prefix cache，forward 已经用上了不完整的 KV，因此需要单独的字段。
+- 本轮新增的动机来自 @AndreasKaratzas（11-28 评论与 PR 描述新增的 “Added by akaratza” 一节）：单 group 的 block 级路径在 `recompute` 下的就地回退本身就是坏的。他用 `facebook/opt-125m` 加 in-tree `ExampleConnector` 的子类 `LostKVConnector` 复现，main 上 4 个用例全部失败（超时或 `4 != 9` / `8 != 9` 的 token 不一致），修复后通过。他在评论中引用了 maintainer orozery 在 #61769 上的意见：invalid-block 路径 “is silently deprecated”，不打算继续投入；他认为本改动不是扩展这条路径，而是删除其中唯一不能工作的行为。
+- 关联 PR 现状：#65690 已合入（12-03）；#67074 已合入（11-25，READ 目的 block 跳过 zeroing，本 PR 合并时与它解决了冲突）；#53298、#54733、#61769 已关闭；#56733（draft）、#42461、#63855、#63899 仍开着，其中 #63899 也新增一个请求级上报并用同样的 preemption，与本 PR 的新字段功能重叠。
 
 ## 3. 代码修改分析 (Code Change Analysis)
 
 ### 3.1 修改的模块
 
-| 模块 | 改动（只列本 PR 自身提交，#65690 部分见 #65690 的 review） |
+| 模块 | 改动 |
 |------|------|
-| `vllm/distributed/kv_transfer/kv_connector/v1/base.py` (+6) | `KVConnectorTransferResults.failed_sync_recving` 新字段及语义注释 |
-| `vllm/v1/outputs.py` (+3) | `KVConnectorOutput.failed_sync_recving`，`is_empty()` 同步更新 |
-| `vllm/distributed/kv_transfer/kv_connector/utils.py` (+3) | `KVOutputAggregator.aggregate` 对各 worker 的 `failed_sync_recving` 取并集（不需要所有 worker 都报告） |
-| `vllm/distributed/kv_transfer/kv_connector/v1/multi_connector.py` (+1) | 转发子 connector 的 `failed_sync_recving` |
-| `vllm/v1/worker/gpu/kv_connector.py`、`vllm/v1/worker/cpu/kv_connector.py` (+1/+1) | MRv2 与 CPU worker 把 transfer results 的新字段写入 `KVConnectorOutput` |
-| `vllm/v1/core/kv_cache_manager.py` (+23) | `get_block_ids_from_token`（按每个 manager 的 block size 切片，排除 null block，cross-attn 不切）与 `evict_blocks_by_group`（经各 group 自己的 block pool 驱逐） |
-| `vllm/v1/core/sched/scheduler.py` (+112 -1) | `_sync_kv_load_blocks` 字典；同步加载 admit 时记录；`update_from_output` 调用 `_handle_failed_sync_recving` 并在本步输出处理后清除记录；`_handle_invalid_blocks` 的报错文案更新 |
-| `moriio/moriio_connector.py` (+83 -25) | `_failed_sync_recving` 集合；`_record_failed_recv` 与 `_fail_recv_without_read` 在多 group 下改报请求级失败；`_await_reads_issued_this_step` 统一 `fail_fast=False`，新增 `_failed_reads_are_quiet` 闸门与 `_qp_per_transfer`（读 `MORI_IO_QP_PER_TRANSFER`）；移除 eager handshake 在多 group 下的 `HandshakeError` |
-| 测试（+170 scheduler 侧，moriio 侧约 +150） | `test_kv_load_failure_recovery.py` 新增 5 组多 group 同步失败用例；moriio 测试覆盖闸门、QP 环境变量覆盖与 `_record_failed_recv` 分支 |
+| `vllm/distributed/kv_transfer/kv_connector/v1/base.py` (+7) | `failed_sync_recving` 字段与契约注释（新增 “without loading it again”） |
+| `vllm/v1/outputs.py` (+3)、`kv_connector/utils.py` (+3)、`multi_connector.py` (+1)、`worker/gpu/kv_connector.py` (+2)、`worker/cpu/kv_connector.py` (+1) | 新字段的传递：`is_empty()`、aggregator 各 worker 取并集、MultiConnector 转发、MRv2（含 `_merge_transfer_results`）与 CPU worker |
+| `vllm/v1/core/kv_cache_manager.py` (+50) | `get_block_ids_from_token`（按各 manager 的 block size 切片，排除 null block）、新增 `get_block_ids_from_first_of`（某请求从第一个坏 block 起持有的全部 block）、`evict_blocks_by_group` |
+| `vllm/v1/request.py` (+3) | `Request.sync_kv_load_failed`；`skip_reading_external_kv` 也读它 |
+| `vllm/v1/core/sched/scheduler.py` (+147) | `_sync_kv_load_blocks` 记录与清除；`_handle_failed_sync_recving`（共享扫描改为 `get_block_ids_from_first_of`，跳过已重启的请求）；新增 `_restart_after_failed_sync_load`；`_handle_invalid_blocks` 在 `recompute` 下也驱逐并改为 preempt 重启；`_update_requests_with_invalid_blocks` 对“全部坏块都与他人共享”的请求也驱逐其后续 block |
+| `moriio/moriio_connector.py` (+114) | `_failed_sync_recving`；`_record_failed_recv` 多 group 下报请求级失败，并新增 `dst_block_ids` 参数，握手失败也经它进入 #67074 的 zero 队列；`_failed_reads_are_quiet` 闸门与 `_qp_per_transfer`；删除 eager handshake 在多 group 下的 `HandshakeError` |
+| 测试（约 +900） | `test_kv_load_failure_recovery.py` +527（含 GPU 上跑 `LLM` 的 `test_recompute_after_failed_sync_load_matches_cold_run`）、`test_cache_pollution_prevention.py`、`test_invalid_blocks_correctness.py`（原“就地回退”断言改为“preempt 重启”）、`test_output_aggregator.py`、UMBP e2e、moriio 单测 |
 
 ### 3.2 架构 / 流程图
 
 ```mermaid
 flowchart TD
-    A[schedule: admit 同步加载请求 R<br/>num_external_computed_tokens > 0] --> B[记录 _sync_kv_load_blocks R<br/>= 每个 group 从本地命中末尾起的非 null block]
-    B --> C[worker start_load_kv: 发起 READ<br/>_await_reads_issued_this_step fail_fast=False]
-    C -->|仍有 READ 未终止| X1[raise: 本步失败, 引擎退出]
+    A[schedule: admit 同步加载请求 R] --> B[记录 _sync_kv_load_blocks R]
+    B --> C[worker start_load_kv]
+    C -->|MoRIIO: 仍有 READ 未终止| X1[raise: 本步失败]
     C -->|全部终止且有失败| D{单 group 且无 mamba?}
-    D -->|是| E[原 block 级路径 invalid_block_ids]
+    D -->|是| E[上报 invalid_block_ids]
     D -->|否| F{_failed_reads_are_quiet?}
-    F -->|xGMI: 只有 hipEvent* 完成期错误<br/>RDMA: 消息不命中 pre-completion 列表 且 QP=1| G[forward 照常执行<br/>_pop_done_transfers 记录 failed_sync_recving]
     F -->|否| X2[raise: 本步失败]
-    G --> H[KVOutputAggregator 各 worker 取并集]
-    H --> I[update_from_output: _handle_failed_sync_recving]
-    I --> J{R 在 _sync_kv_load_blocks 中?}
-    J -->|否| K[warning 后忽略]
-    J -->|是| L[逐 group 收集坏 block<br/>扫描 RUNNING / WAITING_FOR_REMOTE_KVS 共享者]
-    L --> M[evict_blocks_by_group]
-    M --> N{kv_load_failure_policy}
-    N -->|fail| O[R、共享者、提前被 preempt 的 R 均 FINISHED_ERROR]
-    N -->|recompute| P[RUNNING 者 preempt drop_stale_output=True<br/>已 preempt 者置 drop_stale_output<br/>异步共享者走 _handle_failed_recving]
-    I --> Q[清除本步已处理的 _sync_kv_load_blocks 条目]
+    F -->|是| G[上报 failed_sync_recving]
+    E --> H1[_handle_invalid_blocks<br/>驱逐坏块及其后 block]
+    G --> H2[_handle_failed_sync_recving]
+    H2 --> J{R 有记录?}
+    J -->|否| K[warning 后忽略 R 继续运行]
+    J -->|是| L[扫描 RUNNING / WAITING_FOR_REMOTE_KVS<br/>get_block_ids_from_first_of 收集并驱逐]
+    H1 --> P{kv_load_failure_policy}
+    L --> P
+    P -->|fail| O[FINISHED_ERROR]
+    P -->|recompute| R1[_restart_after_failed_sync_load<br/>sync_kv_load_failed=True<br/>_preempt_request drop_stale_output=True]
+    R1 --> S[重新 admit: skip_reading_external_kv<br/>从本地有效前缀重算]
+```
+
+```mermaid
+graph LR
+    subgraph 旧行为 main
+      I1[invalid_block_ids + recompute] --> I2[就地回退 num_computed_tokens<br/>请求留在 running]
+      I2 --> I3[runner 不跟随: 错 token / async 下不结束]
+    end
+    subgraph 本 PR
+      N1[invalid_block_ids + recompute] --> N3[_restart_after_failed_sync_load]
+      N2[failed_sync_recving] --> N3
+      N3 --> N4[preempt + 驱逐 + 不再外部加载]
+    end
 ```
 
 ### 3.3 关键实现细节
 
-- **记录时机**：`schedule()` 在 `num_external_computed_tokens > 0`（即同步加载）时调用 `get_block_ids_from_token(request_id, num_new_local_computed_tokens)`。起点之前的 mamba block 是 prefix-cache checkpoint，不算坏块；null block 排除，避免 SWA 请求被误判为共享。
-- **清除时机**：`update_from_output` 在处理完失败后，删除 `_sync_kv_load_blocks` 中出现在本步 `num_scheduled_tokens` 里的条目（review 后改为只遍历待处理条目，而不是整个 batch）。
-- **async scheduling 下的提前 preempt**：失败输出到达前，请求可能已被下一次 `schedule()` preempt。PR 对这类请求同样驱逐 block，并把 `drop_stale_output` 置真；fail 策略下直接 fail。我核对了 `defer_block_free`：consumer 侧且 `max_concurrent_batches > 1` 时它开启，提前 preempt 释放的 block 以 fence N 进入 deferred 队列，在 `update_from_output(N)` 开头才回到 pool，紧接着就执行失败处理，因此这些 block 不会在处理前被其他请求重新分配，共享扫描也不会误伤。
-- **驱逐**：无论策略都会驱逐（单 group 的 `_handle_invalid_blocks` 在 recompute 下不驱逐，因为那里是原地重算；这里是整请求 preempt，需要驱逐）。
-- **MoRIIO 闸门 `_failed_reads_are_quiet`**：xGMI 只有当所有失败消息都含 `hipEventSynchronize failed` / `hipEventQuery failed`（完成期失败）时才放行；RDMA 在失败消息不含 `_MORI_PRE_COMPLETION_FAILURES` 中任一子串且实际 QP 数为 1 时放行。`_qp_per_transfer` 复刻 mori `env::Override` 的语义：`MORI_IO_QP_PER_TRANSFER` 能解析为正整数时覆盖配置值（我核对了 mori v1.2.3.post1 `include/mori/io/env.hpp` 与 `src/io/rdma/backend_impl.cpp:1506`）。
-- **握手失败**：`_fail_recv_without_read` 在多 group 下改报 `failed_sync_recving`，eager handshake 投票失败不再 raise `HandshakeError`。握手失败时没有发起 READ，因此总是可以恢复。
+- **两条通道共用重启**：`_restart_after_failed_sync_load` 从 `running` 移除请求，逆序 preempt 以保持 FIFO，`drop_stale_output=True` 丢弃在途输出。block 级路径保留第一个坏 block 之前的 prefix cache，请求级路径从请求本地前缀重算。
+- **不再重复加载**：`sync_kv_load_failed` 一旦置位永不清除，`skip_reading_external_kv` 让 `get_num_new_matched_tokens` 的结果被覆盖为 `(0, False)`。原来请求级路径依赖 MoRIIO 自己清除 `do_remote_prefill`，对“每次都报告同一命中”的 connector 会循环。
+- **驱逐范围扩大**：请求级路径改为对每个持有坏 block 的 RUNNING 请求，从其第一个坏 token 起全部驱逐（包括 async scheduling 下已在途的下一 step 的 block）；block 级路径在 `recompute` 下也开始驱逐（原来只在 `fail` 下驱逐），共享坏块的请求自己的后续 block 也被驱逐。
+- **重复上报**：同一请求同一步两条通道都报告时只重启或 fail 一次；已经因更早的加载被重启的请求，不会被旧报告再次重启（`and not request.sync_kv_load_failed`）。
+- **MoRIIO**：`_record_failed_recv(req_id, dst_block_ids)` 统一握手失败与 READ 失败两种上报；单 group 时把未 zeroing 的目的 block 放进 #67074 的 zero 队列，多 group 时只报请求、由 scheduler 释放 block，重新分配时走正常的 `new_block_ids_to_zero`。`_failed_reads_are_quiet` 与 `_MORI_PRE_COMPLETION_FAILURES` 与上次 review 时相同，没有改动。
 
 ## 4. 涉及的技术原理 (Technical Principles)
 
-- **同步与异步 KV 加载**：异步加载的请求停在 `WAITING_FOR_REMOTE_KVS`，KV 到齐后才进入 forward，失败时只需重置这个等待中的请求。同步加载在 admit 当步就进入 `RUNNING`，`start_load_kv` 在 forward 之前阻塞等待 READ 完成，加载失败时 forward 已经用上了不完整的 KV。block 在 allocate 时就进了 prefix cache，同步或下一步 admit 的请求可能已经命中这些坏 block。
-- **多 KV cache group（HMA）**：full attention、SWA、mamba/linear attention 各自是一个 group，block ID 只在 group 内有意义，因此扁平的 `invalid_block_ids` 无法映射回请求。recurrent state 也不能从部分前缀续算，只能整请求重算。
-- **RDMA 失败语义**：同一 QP 上第一个错误 CQE 之后，后续 WR 以 flush 状态完成，不会再发生 DMA；多 QP 时其他 QP 可能仍在写。在 post 阶段失败（`ibv_post_send` 部分成功、SQ 满、EP degraded、端口 down 或 async event）时，之前已 post 的 WR 可能仍在途。只有确认没有任何 DMA 还在写，释放这些 block 给其他请求才安全。
-- **async scheduling 的 stale output**：step N 的输出到达前，step N+1 已经调度。被 preempt 的请求在途的输出需要 drain（`num_stale_output_tokens`），`drop_stale_output=True` 表示丢弃而不是投递这部分输出。
+- **同步与异步 KV 加载**：异步加载的请求停在 `WAITING_FOR_REMOTE_KVS`，失败时只需重置这个等待中的请求。同步加载在 admit 当步就 `RUNNING`，forward 会用上加载结果；失败上报到达时，请求可能已经被下一步调度，甚至被 preempt。
+- **scheduler 与 model runner 的两份进度**：scheduler 的 `num_computed_tokens` 与 runner 内部的请求状态是两份独立的进度。就地回退只改了前者，runner 下一步仍在旧位置继续算，这就是 #49250 / #45138 的根因。preemption 会通知 worker 丢弃请求状态（`preempted_req_ids`），两边一起重置。
+- **多 KV cache group（HMA）**：full attention、SWA、mamba/linear attention 各自一个 group，block ID 只在 group 内唯一，扁平的 `invalid_block_ids` 无法映射回请求；recurrent state 也不能从部分前缀续算。
+- **RDMA 失败语义**：同一 QP 上第一个错误 CQE 之后的 WR 以 flush 完成，不会再 DMA；多 QP 时其他 QP 可能仍在写；在 post 阶段失败时，之前已 post 的 WR 可能仍在途。只有确认 DMA 停止，释放 block 给其他请求才安全。
+- **`defer_block_free`**：consumer 角色且 `max_concurrent_batches > 1` 时，被释放的 block 延迟到对应 step 的输出处理开始时才回到 pool，因此在失败处理之前不会被其他请求重新分配。`kv_both` / producer 角色不开启它。
 
 ## 5. 评论区讨论亮点 (Discussion Highlights)
 
-- **okorzh-amd（QP 数）**：原来的闸门只看 vLLM 自己的 `qp_per_transfer`，但 mori 会用 `MORI_IO_QP_PER_TRANSFER` 覆盖它，设置为 4 时闸门仍认为是 1，会在多 QP 仍可能写入时释放 block。作者改为复刻 `env::Override` 的解析，并补充了 `test_read_failure_gate_uses_the_qp_count_mori_runs`。我对照 mori v1.2.3.post1 核实，修复正确。
-- **okorzh-amd（性能 nit）**：原实现每步都遍历整个 batch 来清除条目，作者已改为只遍历待处理条目。
-- **okorzh-amd（关联 PR 梳理）**：#54733、#42461 是同一缺口的替代方案（两者也都向 `KVConnectorTransferResults` 加字段；若 #42461 也合入，会出现两条请求级同步失败通道）；#56733 被本 PR 覆盖；#53298 与本 PR 改同一 scheduler 区域和测试文件；#63855 会把 READ 推迟到后续 step，失败到达时 `_sync_kv_load_blocks` 条目已被清除，失败会被忽略（见 §7 第 2 条）。
-- 作者在描述中明确提示：core 改动约 150 行，主要是 `_handle_failed_sync_recving`，希望 reviewer 重点看这部分。目前没有 core/scheduler maintainer 的 review。
-- **与本批次其他 PR 的关系（本次核对）**：
-  - **#65690**：本 PR 是它的 ancestor-stacked 后续，GitHub 上的 diff 包含 #65690 的全部 12 个提交。本 PR 撤销了 #65690 在 eager handshake 投票中为多 group 布局新增的 `HandshakeError`，因此必须先合入 #65690。
-  - **#66008**：只改 moriio 文件，不碰 scheduler。我在临时 clone 中试合并，`moriio_connector.py` 有 3 处冲突、`test_moriio_tp_ack.py` 有 1 处。根源基本来自 #65690：它删除了 worker 的 `_reqs_to_send`，而 #66008 把这个字典复用为 READ lease 表。#65690 单独与 #66008 合并也有 4 处同类冲突。语义上，#66008 在 READ 发起时做最后一次 lease 续期，本 PR 失败时照常发送 release，两者没有逻辑矛盾。
-  - **upstream/main**（2026-11-20）：本地试合并无冲突。但 mergify 在 11-19 仍报告冲突，需要作者 rebase 后确认。
+- **okorzh-amd（11-11，上次已覆盖）**：QP 数要按 mori 的 `MORI_IO_QP_PER_TRANSFER` 覆盖语义计算（已修复）；清除记录只遍历待处理条目（已修复）；与 #42461、#54733、#56733、#53298、#63855 的关系。
+- **AndreasKaratzas（11-28）**：推送 main 合并与 12 个提交（后来随整体 rebase 变为当前 head 的后 12 个提交），说明 core bug、修复方式、复现测试、ROCm 单卡上的测试结果和一个不入库的 scheduler fuzz（300 seed 每格，修复后 0 个坏 seed）。他自己列了 9 条未解决项，与上次 review 的意见高度重合：无记录上报被忽略（并指出新的触发：记录按请求 key，较早在途 step 会清除较新加载的记录）、共享扫描只看 RUNNING、RDMA denylist、moriio 文档缺失、两个测试违反 `tests/AGENTS.md`、`_pop_done_transfers` 超时分支、#67074 契约、PR 描述过时。
+- **CI**：AndreasKaratzas 在 11-28 用 `/ci run` 和 `/amd-ci run` 触发了 Buildkite CI #106332 与 AMD CI #15902，但两者针对的是合并 commit `16547ee652`，不是当前 head，且我查询时两者状态均为 `blocked`。作者 11-30 再次 `/ci run` 因权限被拒。当前 head 上只有 pre-commit、DCO 等轻量检查通过。
+- 目前没有 scheduler / KV cache manager code owner 的 review，也没有 approve。作者描述中的 “Core impact. About 150 lines” 已经不准确：现在 scheduler.py 是 +147 行，另加 kv_cache_manager.py +50、request.py +3。
 
 ## 6. 风险与潜在问题 (Risk Analysis)
 
 | 风险 | 严重程度 | 说明 |
 |------|---------|------|
-| RDMA 闸门采用 pre-completion 消息的 denylist，遇到未知或新消息时会放行（fail-open） | Medium | 见 §7 ⚠️【正确性】denylist |
-| scheduler 找不到记录时把失败当作 warning 忽略，请求继续在坏 KV 上运行 | Medium | 见 §7 ⚠️【设计】忽略路径；#63855 会放大这个问题 |
-| 共享 scheduler / KVCacheManager 改动未经任何 CI，PR 描述残留占位符，diff 混入 #65690 | Medium | 见 §7 ⚠️【可维护性】 |
-| 其他 connector（NIXL、Mooncake、LMCache、Offloading 等）回归 | Low | 不设置新字段时 `_handle_failed_sync_recving` 不会被调用；唯一新增开销是同步加载 admit 时记录 block（见 §7 📝【性能】） |
-| 共享扫描只覆盖 RUNNING / WAITING_FOR_REMOTE_KVS | Low | 见 §7 📝【正确性】 |
-| PP 下按 request id 记录可能被覆盖 | Low | 作者已在 Known limitations 中说明，MoRIIO 不受影响 |
-| 测试覆盖缺口：aggregator 并集、MultiConnector 转发、异步共享者分支、`defer_block_free` 场景 | Low | 见 §7 📝【测试】 |
-| 数值正确性 | Low | 作者报告恢复后首 token logprob 与直接 serve 一致（距离 0.0），以及 1273 个单测通过；这些结果来自作者本地，没有日志链接，`[unverified]` |
+| RDMA 闸门 fail-open，固定的 MoRI v1.2.4 中仍有未匹配的 post 阶段错误 | Medium | 见 §7 ⚠️【正确性】denylist |
+| 无记录的失败上报被忽略，请求继续在坏 KV 上运行 | Medium | 见 §7 ⚠️【设计】忽略路径 |
+| PR 范围扩大到所有上报 `invalid_block_ids` 的 connector 的 `recompute` 行为，但标题与 Claims 仍写“其他 connector 不受影响” | Medium | 见 §7 ⚠️【设计】范围扩大 |
+| 共享 scheduler 改动在当前 head 上没有跑过 Buildkite CI，描述过时 | Medium | 见 §7 ⚠️【可维护性】 |
+| `kv_both` / producer + async scheduling 下 block ID 复用导致误伤 | Low | 见 §7 📝【正确性】`[推测]` |
+| `recompute` 下请求重启算一次 preemption，`sync_kv_load_failed` 永久生效；关闭 prefix caching 时整段 prompt 重算 | Low | 作者已在 Trade-offs 中说明；默认策略是 `fail`，只影响显式开启 `recompute` 的部署 |
+| 数值正确性 | Low | 作者与共同作者报告恢复后 token / logprob 与冷启动一致，fuzz 0 坏 seed；均来自本地单卡 MI355X，无日志链接，`[unverified]`；未在 CUDA、gfx942、TP>1、RDMA 下跑新提交 |
 
 ---
 
 ## 7. Review 意见 (Findings)
 
+**上次意见状态（head `7a588bccbe` → `be30829fbb`）**
+
+| 上次意见 | 状态 | 说明 |
+|---------|------|------|
+| ⚠️ RDMA 闸门 denylist fail-open | 仍未解决 | 代码未变。版本漂移部分已不成立：main 现在固定 MoRI v1.2.4，其中包含 “submission rejected” 与 “verbs async event”。但 v1.2.4 的 `"submission ledger is not initialized ..."` 仍未匹配 |
+| ⚠️ 无记录的失败被 warning 后忽略 | 仍未解决 | 代码未变；共同作者补充了第二种触发方式 |
+| ⚠️ CI 未跑、描述占位符、diff 混入 #65690 | 部分解决 | #65690 已合入，diff 已干净，pre-commit 通过；Buildkite 仍未在当前 head 上跑过，占位符仍在 |
+| 📝 所有同步加载 connector 都付记录开销 | 仍未解决 | 代码未变 |
+| 📝 共享扫描只覆盖两种状态 | 仍未解决 | 共同作者确认 aborted / 被其他原因 preempt 的共享者同样不覆盖 |
+| 📝 `failed_sync_recving` 契约注释 | 部分解决 | “不会再次加载”已由 `sync_kv_load_failed` 实现并写进注释；晚到报告的处理仍未写明 |
+| 📝 部分路径缺单测 | 部分解决 | 新增 aggregator 并集、提前 preempt、在途 step 驱逐等测试；MultiConnector 转发、`WAITING_FOR_REMOTE_KVS` 共享者分支仍无测试 |
+
+**本次意见汇总**
+
 | 类型 | 🔴 | ⚠️ | 📝 |
 |------|----|----|----|
-| 正确性 | — | 1 | 1 |
-| 设计 | — | 1 | — |
+| 正确性 | — | 1 | 2 |
+| 设计 | — | 2 | — |
 | 可维护性 | — | 1 | — |
 | 性能 | — | — | 1 |
 | 注释/文档 | — | — | 1 |
 | 测试 | — | — | 1 |
 
-总体评价：core 侧的机制是对的。按 group 和 pool 驱逐、排除 null block、跳过加载起点之前的 mamba checkpoint、提前被 preempt 的请求、stale output 的 drain 顺序，我都对照 scheduler 代码核对过，没有发现问题。`defer_block_free` 保证提前 preempt 释放的 block 在失败处理前不会被复用。MRv2、CPU worker、aggregator 和 MultiConnector 都转发了新字段，V1 runner 已不在 main 上，没有遗漏的出口。不设置新字段的 connector（NIXL、Mooncake、UMBP、Offloading 等）行为不变。没有能写出具体触发输入的阻塞级问题。下列意见集中在：MoRIIO 闸门的方向（fail-open）、core API 对“未知失败”的处理、CI 与 PR 卫生。
+总体评价：新增的 core 修复方向是对的。就地回退确实无法与 runner 的进度保持一致，用已有的 `_preempt_request(drop_stale_output=True)` 重启是改动最小的做法；两条通道共用一个 helper、`sync_kv_load_failed` 阻止重复加载、驱逐范围扩大到在坏 block 上算出的后续 block，这些我都对照 scheduler 代码核对过。默认策略 `fail` 下 block 级路径只是多驱逐了一些 block，没有其他行为变化。没有能写出具体触发输入的阻塞级问题。上次的两条 ⚠️ 正确性/设计意见代码未改，仍然有效；新增的主要问题是 PR 范围扩大后，标题、Claims 与 review 归属都没有跟上。
 
-**⚠️【正确性】RDMA 闸门用 pre-completion 失败消息的 denylist 判断“DMA 已停止”，遇到未列出的消息会放行并释放可能仍在被写入的 block** `[已验证]`
-- **问题**：`moriio_connector.py:557-564` 的 `_MORI_PRE_COMPLETION_FAILURES` 列出 6 个子串，`_failed_reads_are_quiet`（`:3248-3272`）在 RDMA 下只要失败消息不命中其中任何一个，且 QP 数为 1，就返回 True。xGMI 分支用的是 allowlist（只认 `hipEvent*` 完成期消息），RDMA 分支却反过来用 denylist。对照 mori 源码：(a) 当前 mori main（09aa23b）的 post 路径中，`"submission ledger is not initialized for signaled WR tracking"`（`src/io/rdma/common.cpp`，前面的 batch 可能已经 post）不在列表里；(b) `"verbs async event"` 和 `"... submission rejected"` 两条消息由 mori f8e3239（#670）引入，而这个提交不在 vLLM 固定的 v1.2.3.post1 中，说明这份列表跟随 mori 版本漂移；(c) 完成期失败的消息来自 `ibv_wc_status_str`（`CqeFailureAdvice`），是一个有限集合，适合做 allowlist。
-- **影响**：触发条件是 RDMA、`qp_per_transfer=1`（默认）、hybrid 布局，且 mori 返回的 post 阶段失败消息不在列表中（mori 改了措辞、新增失败类型，或上面的 ledger 消息）。此时请求会被 preempt 或 fail，block 被释放并可能分配给其他请求，而已 post 的 WR 仍可能写入这些 block，造成其他请求的 KV 被静默破坏。这正是本 PR 想用闸门防止的情况，只是失败方向反了。
-- **行动**：建议作者把 RDMA 分支改为 fail-closed：只有当每个失败消息都能识别为完成期失败（例如以 `ibv_wc_status_str` 的取值开头，像 xGMI 分支那样做 allowlist）时才放行，其余一律走 raise。或者至少在 mori 提供“完成期失败”标志（ROCm/mori#759 gap 1）之前，把 denylist 与固定的 mori 版本对齐，并加一个“未识别消息 → 不放行”的单测。
+**⚠️【正确性】RDMA 闸门仍用 denylist 判断“DMA 已停止”，固定的 MoRI v1.2.4 中至少还有一条 post 阶段错误不在列表里** `[已验证]`
+- **问题**：`moriio_connector.py:574-584` 的 `_MORI_PRE_COMPLETION_FAILURES` 与 `_failed_reads_are_quiet`（`:3468-3492`）自上次 review 起没有改动：RDMA 下只要失败消息不命中 6 个子串之一且 QP 数为 1，就判定 DMA 已停止。我在 main 当前固定的 MoRI v1.2.4（`docker/Dockerfile.rocm_base` 的 `MORI_BRANCH="v1.2.4"`）中核对：`src/io/rdma/common.cpp:1003` 在 batch 循环中返回 `"submission ledger is not initialized for signaled WR tracking"`，此时同一次提交中较早的 batch 可能已经 post，而这条消息不命中任何一个子串。xGMI 分支用的是 allowlist（只认 `hipEvent*` 完成期消息），两个分支的失败方向相反。共同作者在评论中也列出了这一点。
+- **影响**：触发条件是 RDMA、`qp_per_transfer=1`（默认）、hybrid 布局，且 MoRI 返回 ledger 未初始化这类 post 阶段错误，或者未来版本新增或修改了某条 post 阶段消息。此时请求被 preempt 或 fail，block 被释放并可能分配给其他请求，而已 post 的 WR 仍可能写入，导致其他请求的 KV 被静默破坏。
+- **行动**：建议作者把 RDMA 分支改为 allowlist：只有每条失败消息都能识别为完成期失败（如 `CqeFailureAdvice` 生成的、以 `ibv_wc_status_str` 取值开头的消息）时才放行，其余一律 raise；并加一个“未识别消息 → 不放行”的单测。
 
-**⚠️【设计】core 中“没有同步加载记录”的失败被 warning 后忽略，请求继续在不完整的 KV 上运行（fail-open），而且 #63855 会让这条路径变成常态** `[已验证]`（#63855 的部分基于其 PR 描述）
-- **问题**：`scheduler.py:3920-3927` 中，`failed_sync_recving` 里的请求如果不在 `_sync_kv_load_blocks` 中（加载不在本步，或本步已清除），只打一条 warning 就 `continue`，请求保持 RUNNING。作者在 Known limitations 中承认 MoRIIO 已有这种情况：hybrid READ 没有 external token、只读 recurrent state 时不会被记录。#63855 把握手未完成的 READ 停放到后续 step 再发起，这些 READ 的失败到达时条目已经被清除，会全部落入这条忽略路径（okorzh-amd 在评论中也指出了这一点）。
-- **影响**：connector 明确报告“这个请求的 KV 是坏的”，core 却让请求继续生成，输出静默错误，只留下一条 warning。这是新公共 API 的默认语义，以后所有使用它的 connector 都会继承这个 fail-open 行为。
-- **行动**：建议作者把“无记录”分支改为 fail-closed：如果请求仍然存活，按 `kv_load_failure_policy` 用它当前持有的全部 block 走同样的驱逐和 preempt/fail 流程，或者至少直接 fail。在 base.py 的字段注释中写明晚到的报告如何处理，并在 PR 中说明与 #63855 的合入顺序和适配方案。
+**⚠️【设计】没有同步加载记录的失败上报仍被 warning 后忽略，且记录按请求 key 的方式会让新的加载丢失记录** `[已验证]`
+- **问题**：`scheduler.py:4090-4098`，`failed_sync_recving` 中的请求若不在 `_sync_kv_load_blocks` 中，只记 warning 并 `continue`，请求继续运行。已知触发有三种：(1) hybrid READ 没有 external token、只读 recurrent state 时不会被记录（作者的 Known limitations）；(2) 记录按 request id 存储，`update_from_output`（`:2458-2462`）在任何调度了该请求的 step 输出到达时都会删除记录，三个及以上 step 在途（`async_scheduling_depth > 2` 或 PP）时，较早 step 的输出会清掉较新一次加载的记录（共同作者的第 1 条未解决项）；(3) #63855 若合入，READ 会推迟到后续 step 发起，失败到达时记录早已清除。
+- **影响**：connector 明确报告“这个请求的 KV 是坏的”，scheduler 却让它继续生成，输出静默错误。这是新公共 API 的默认语义，后续使用这个字段的 connector（以及功能重叠的 #63899）都会继承。
+- **行动**：建议作者把“无记录”分支改为 fail-closed：请求仍存活时，用它当前持有的全部 block 走同样的驱逐和重启/fail；或者把记录改为按 (request, step) key。并在 `base.py` 的字段注释里写明晚到报告的处理方式。
 
-**⚠️【可维护性】共享 scheduler / KVCacheManager 改动没有经过任何 CI；PR 描述有占位符残留；diff 混入了 #65690** `[已验证]`
-- **问题**：CI 未运行（无 `ready` label，pre-run-check 失败，pre-commit 与 Buildkite 均被跳过）。DCO 通过。本 PR 改了 `scheduler.py`、`kv_cache_manager.py`、`outputs.py`、connector 基类，以及 MRv2 和 CPU worker，影响所有后端，但 `tests/v1/core/test_scheduler.py` 和 kv_connector 单测只在作者本地跑过（描述中的 “1273 passed” 无法溯源）。PR 描述中 `Stacked on #65690:` 后面是空的，验证表里还留着 `Unchanged from #<PR1>` 占位符。GitHub 上显示的 17 个文件 / +918 包含了 #65690 的 12 个提交。mergify 在 11-19 报告冲突（我本地对 2026-11-20 的 upstream/main 试合并无冲突）。
-- **影响**：core reviewer 难以区分哪些改动属于本 PR；共享路径的回归只有 GPU CI 才能发现。
-- **行动**：作者应当修正描述中的占位符，并写清楚 “review only commits after 6ac4157894”。#65690 合入后 rebase，请 maintainer 加 `ready` 跑一次 CPU/GPU 的 `tests/v1/core` 与 `tests/v1/kv_connector/unit`，并邀请 scheduler / KV cache manager 的 code owner review `_handle_failed_sync_recving`。
+**⚠️【设计】PR 范围已扩大到所有上报 `invalid_block_ids` 的 connector 的 `recompute` 行为，但标题、Claims 与 review 归属没有更新** `[已验证]`
+- **问题**：新提交改变了 `_handle_invalid_blocks`（`scheduler.py:4235-4237`、`:4259`）与 `_update_requests_with_invalid_blocks`（`:4008-4011`）：`recompute` 下不再就地回退，而是驱逐坏块之后的 block、preempt 请求，并永久设置 `sync_kv_load_failed`（`request.py:368-371`）。实现 `get_block_ids_with_load_errors` 的 connector 包括 LMCache（两种）、FlexKV、Mooncake、Mooncake store、NIXL、UMBP、单 group MoRIIO，它们在 `recompute` 下的行为都会变化。但 PR 标题仍是 “[ROCm][MORI IO]Moriio hybrid load failure”，Claims 仍写 “Connectors that do not set the field are unaffected”，修复的是 #49250 / #45138 这类全后端 core bug。maintainer orozery 曾表示这条路径已被“静默弃用”、不打算继续投入；共同作者认为本改动是删除坏行为，这个判断需要 maintainer 本人确认。
+- **影响**：scheduler / KV connector owner 从标题和 Claims 看不出本 PR 改了所有 block 级 connector 的恢复语义，可能在没有合适 reviewer 的情况下合入；之后如果需要回退其中一部分，也要连带回退 MoRIIO 的 hybrid 修复。
+- **行动**：建议作者把 block 级重启（`051775a0ca` 起的 core 提交及其测试）拆成独立的 `[Core]` PR，或至少改标题、更新 Claims 中 “unaffected” 的说法，并 @ orozery 与 scheduler owner 确认这条路径的方向；同时说明与 #63899 的关系（两者都新增请求级上报和同样的 preemption）。
 
-**📝【性能】所有同步加载的 connector 都要支付记录开销，但目前只有 MoRIIO 会读取这份记录** `[已验证]`
-- **问题**：`scheduler.py:1615-1619` 对每个 `num_external_computed_tokens > 0` 的 admit 都调用 `get_block_ids_from_token`，为每个 group 构建一个 O(请求 block 数) 的列表。ExampleConnector、DecodeBenchConnector、LMCache 等同步加载的 connector，以及单 group 的 MoRIIO（仍走 `invalid_block_ids`）都会付这笔开销，`update_from_output` 每步还要遍历一次这个字典。
-- **影响**：开销很小（只在 admit 时发生，没有 GPU 同步），但它与描述中“Connectors that do not set the field are unaffected”的说法不完全一致。
-- **行动**：建议作者用 connector 的能力标志（例如 `reports_failed_sync_recving` 类属性）或 `len(kv_cache_groups) > 1` 来门控记录逻辑，或者在描述中如实说明这项开销。
+**⚠️【可维护性】当前 head 上没有跑过 Buildkite CI；PR 描述的占位符与过时信息仍在** `[已验证]`
+- **问题**：当前 head `be30829fbb` 上只有 pre-commit、DCO、pre-run-check 等轻量检查。11-28 触发的 Buildkite CI #106332 和 AMD CI #15902 针对的是合并 commit `16547ee652`，查询时两者状态均为 `blocked`；之后 12-03 又做了一次 rebase。描述中 `Stacked on #65690:` 后面是空的（#65690 已合入），验证表还有 `Unchanged from #<PR1>`，“About 150 lines in core files” 已不准确，原作者部分的数字也早于 rebase。新增的 GPU 测试 `test_recompute_after_failed_sync_load_matches_cold_run` 只在 ROCm 单卡上跑过。
+- **影响**：本 PR 改动了全后端共享的 scheduler、KVCacheManager 和 Request，回归只能靠 GPU CI 发现；CUDA 上从未运行。
+- **行动**：作者应当删除描述中的占位符与 “Stacked on” 行，把两位作者的描述合并为一份与当前 head 一致的说明，并请 maintainer 在当前 head 上解除 block 或重新触发 CI 与 AMD CI。
 
-**📝【正确性】共享扫描只覆盖 RUNNING 与 WAITING_FOR_REMOTE_KVS 两种状态** `[推测]`
-- **问题**：`_handle_failed_sync_recving` 只检查这两种状态的请求。按 scheduler 自己的注释，暂停中的 streaming session（`WAITING_FOR_STREAMING_REQ`）仍持有 block；`kv_both` 角色下，已经结束但延迟释放 block、正在把 KV 发给远端的请求也持有 block。这两类请求如果命中了坏 prefix，不会被处理。
-- **影响**：可达性未确认（需要 streaming 输入或 kv_both 与 READ hybrid 同时使用），一旦命中，就是坏 KV 被续用，或被发送到远端。
-- **行动**：建议 review 时追问作者：这两类请求是否可能命中同步加载刚缓存的 block；如果可能，至少对它们执行 fail，或者在注释中说明为什么排除。
+**📝【正确性】未开启 `defer_block_free` 时，共享扫描按 block ID 匹配可能误伤刚拿到这些 block 的无关请求** `[推测]`
+- **问题**：`_handle_failed_sync_recving` 用 admit 时记录的 block ID，在所有 RUNNING 请求中按 ID 查找（`:4124`）。`defer_block_free` 只在 consumer 角色且有多个 batch 在途时开启。在 `kv_both` 或 producer 角色加 async scheduling 时，失败请求若在报告到达前因显存不足被 preempt，其 block 会立刻回到 pool；而 preemption 正发生在 free 队列为空的时候，这些 block 很可能马上分给触发 preemption 的那个请求。报告到达后，这个无关请求会因“持有坏 block”被 preempt（`recompute`）或直接 fail（`fail`），并被永久设置 `sync_kv_load_failed`。in-tree 测试用的 `LostKVConnector` 就是 `kv_both`；MoRIIO decode 是 consumer，不受影响。共同作者的 fuzz 只统计“输出用到坏 KV”的 seed，不会发现这类误伤。
+- **影响**：`fail` 策略下无关请求被错误地以错误结束；`recompute` 下多一次重算。
+- **行动**：建议 review 时追问作者：在 `defer_block_free=False` 时是否应改为只匹配记录时的 block 对象，或在提前 preempt 时同步驱逐并从记录中剔除已释放的 block。
 
-**📝【注释/文档】`failed_sync_recving` 的契约写的是 “recomputes the request from scratch”，对非 MoRIIO 的 connector 不一定成立** `[已验证]`
-- **问题**：`base.py:100-105` 的注释承诺 scheduler 会从头重算请求。实际上请求被 preempt 后重新 admit 时，仍会调用 `get_num_new_matched_tokens`，MoRIIO 是因为已经清除了 `do_remote_prefill` 才不会再次远端加载。另外，“Report a request in the same step that loaded it” 是硬性要求（否则会走上一条的忽略路径），注释里没有说明违反这条要求的后果。
-- **影响**：其他 connector 实现这个字段时可能会重复发起同一次失败的加载，或者在晚一步报告时失败被静默丢弃。
-- **行动**：建议作者在注释中写明：重新 admit 时由 connector 决定是否再次加载；必须在同一步报告；晚到的报告会被如何处理。
+**📝【正确性】共享扫描仍只覆盖 RUNNING 与 WAITING_FOR_REMOTE_KVS** `[推测]`
+- **问题**：`_handle_failed_sync_recving` 只扫描这两种状态。在报告到达前已被 abort 或因其他原因 preempt 的共享者，其在坏 block 上算出的 block 仍留在 prefix cache（共同作者 fuzz 中 3000 个 seed 有 1 个命中）；`WAITING_FOR_STREAMING_REQ` 的 streaming 请求与 `kv_both` 下延迟释放的已完成请求也持有 block。
+- **影响**：后续请求可能命中这些 block，复用坏 KV，或把坏 KV 发送到远端。
+- **行动**：建议作者在记录失败加载时也记录共享者在坏 block 之后算出的 block，或在注释中写明这些状态被排除的原因与已知缺口。
 
-**📝【测试】部分新代码路径缺少单测** `[已验证]`
-- **问题**：新增的 scheduler 测试覆盖了单请求、共享 RUNNING 请求、无记录忽略、提前 preempt 和 DCP 切片。没有覆盖的有：`KVOutputAggregator` 对非 rank 0 worker 上报的 `failed_sync_recving` 取并集；`MultiConnector` 转发；共享者处于 `WAITING_FOR_REMOTE_KVS` 时走 `_handle_failed_recving` 的分支（两种策略）；`defer_block_free=True`（consumer 加 async scheduling）下提前 preempt 的 block 驱逐与不被复用。
-- **影响**：多 TP 下只有一个 worker 失败是 MoRIIO 的主要场景，aggregator 的并集逻辑一旦回归就会让失败被静默丢弃。
-- **行动**：建议作者为上述四点各补一个小单测。
+**📝【性能】记录开销仍由所有同步加载的 connector 承担；重启后的请求永久不再外部加载** `[已验证]`
+- **问题**：`scheduler.py:1631-1641` 对每次 `num_external_computed_tokens > 0` 的 admit 都构建每个 group 的 block 列表，单 group 的 connector 并不读取这份记录。另外 `sync_kv_load_failed` 永不清除，被重启的请求（包括只是共享了坏 block 的请求）此后都不会再从 connector 加载，关闭 prefix caching 时会重算整段 prompt。
+- **影响**：开销很小（只在 admit 时，无 GPU 同步）；重算代价只在显式开启 `recompute` 时出现，作者已在 Trade-offs 中说明。
+- **行动**：建议作者用 connector 能力标志或 `len(kv_cache_groups) > 1` 门控记录逻辑，或在描述中如实写明这项开销。
+
+**📝【注释/文档】晚到报告的语义没有写进契约；MoRIIO 用户文档没有说明 READ 失败行为** `[已验证]`
+- **问题**：`base.py:100-106` 要求 “Report a request in the same step that loaded it”，但没有说明违反时会被忽略。`docs/features/moriio_connector_usage.md` 没有提到：hybrid 模型上一次 READ 失败是否只影响一个请求，取决于 `qp_per_transfer` / `MORI_IO_QP_PER_TRANSFER` 是否为 1，以及 backend 是 xGMI 还是 RDMA。
+- **影响**：其他 connector 实现这个字段时可能晚一步上报而被静默丢弃；运维人员不知道调大 QP 数会让单个 READ 失败重新变成整个 step 失败。
+- **行动**：建议作者在字段注释中补充晚到报告的处理，并在 moriio 文档中加一小节说明 READ 失败的恢复条件。
+
+**📝【测试】仍有分支未覆盖；两个测试违反 `tests/AGENTS.md`** `[已验证]`
+- **问题**：本轮新增的测试覆盖了 aggregator 并集、提前 preempt、在途 step 驱逐、双通道上报和旧报告不再重启。仍未覆盖的有：`MultiConnector` 转发 `failed_sync_recving`；共享者处于 `WAITING_FOR_REMOTE_KVS` 时走 `_handle_failed_recving` 的分支；`defer_block_free=True` 下提前 preempt 的 block 不被复用。另外 `test_sync_load_bad_blocks_skip_earlier_recurrent_state_checkpoints` 用 `SimpleNamespace` 代替 `KVCacheManager`，`test_sync_load_failure_of_a_request_preempted_before_its_output` 直接调用私有的 `scheduler._preempt_request`，`tests/AGENTS.md` 第 16-17 行要求不这样做。
+- **影响**：MultiConnector 是 P/D 加 offloading 组合的常见用法，转发一旦回归，失败会被静默丢弃。
+- **行动**：建议作者为 MultiConnector 转发与 `WAITING_FOR_REMOTE_KVS` 共享者各补一个小单测，并按 `tests/AGENTS.md` 改写上述两个测试。
 
 ## 8. 结论 (Verdict)
 
 **⚠️ NEEDS WORK**
 
-core 机制设计合理，按 group 驱逐、提前 preempt、stale output 的处理都经核对无误，对其他 connector 没有功能影响。合入前建议：把 MoRIIO RDMA 闸门改为 fail-closed（allowlist 完成期失败）；把 core 中“无记录”的失败从 warning 忽略改为 fail-closed，并说明与 #63855 如何配合；修正 PR 描述占位符，在 #65690 之后 rebase，跑通 CI，并请 scheduler owner review。
+新增的 block 级重启修复了一个真实的 core bug，实现方式合理，请求级通道的 core 机制也经核对无误。但上次提出的两条主要意见（RDMA 闸门 fail-open、无记录上报被忽略）代码均未改动；PR 范围扩大到所有 block 级 connector 后，标题、Claims 和 reviewer 都没有跟上，当前 head 也没有跑过 CI。合入前建议：把 RDMA 闸门改为 allowlist；让无记录上报 fail-closed；拆分或重新命名 core 修复并请 orozery / scheduler owner 确认；清理描述后在当前 head 上跑 CI 与 AMD CI。
 
 ## 9. 英文 Review 评论 (Copy-Paste English Comments)
 
-**C1** `vllm/distributed/kv_transfer/kv_connector/v1/moriio/moriio_connector.py:3248-3272` — ⚠️ comment
+**C1** `vllm/distributed/kv_transfer/kv_connector/v1/moriio/moriio_connector.py:3468-3492` — ⚠️ comment
 
 ```text
-On RDMA this gate fails open: any failure message that does not match _MORI_PRE_COMPLETION_FAILURES is treated as "DMA stopped" when QP=1, and the blocks are then freed for reuse. The list already drifts from MoRI: "verbs async event" and "submission rejected" come from mori #670, which is not in the pinned v1.2.3.post1. Current mori main also has another post-time error, "submission ledger is not initialized for signaled WR tracking", that the list does not match. The xGMI branch uses an allowlist. Could RDMA do the same, recovering only when every failed status carries a CQE status string (ibv_wc_status_str) and failing the step otherwise? A test with an unknown message would lock this in.
+This gate is unchanged since my last review and still fails open on RDMA: any failure message that matches none of _MORI_PRE_COMPLETION_FAILURES counts as "DMA stopped" when QP=1. Version drift is no longer the issue, since main now pins MoRI v1.2.4, which has both newer markers. But v1.2.4 still returns "submission ledger is not initialized for signaled WR tracking" from inside the batch loop (src/io/rdma/common.cpp:1003), after earlier batches may already be posted, and nothing in the list matches it. Could the RDMA branch use an allowlist like the xGMI branch, recovering only when every failed status carries a CQE status string? A test with an unrecognized message would lock this in.
 ```
 
-**C2** `vllm/v1/core/sched/scheduler.py:3920-3927` — ⚠️ comment
+**C2** `vllm/v1/core/sched/scheduler.py:4090-4098` — ⚠️ comment
 
 ```text
-When a reported failed_sync_recving request has no recorded load, it is only logged and keeps running on KV the connector just said is bad. That makes the new API fail-open by default. The PR already notes one MoRIIO case (a hybrid READ with no external tokens), and #63855 defers READs to later steps, so all of their failures would land here. Could this branch fail closed instead: if the request is still alive, evict its current blocks and preempt or fail it per kv_load_failure_policy, or at least fail it? Please also document in base.py what happens to a late report.
+A reported failure with no recorded load is still only logged, and the request keeps running on KV the connector just said is bad. There are now three known ways to land here: a hybrid READ with no external tokens, records keyed by request id being retired by an older in-flight step when more than two steps are in flight (as you noted in your open items), and #63855's deferred READs. Could this branch fail closed instead, evicting and restarting or failing the request from its currently held blocks? Alternatively, key the record by (request, step). Please also document late reports in the base.py contract.
 ```
 
-**C3** `vllm/v1/core/sched/scheduler.py:1615-1619` — comment
+**C3** `vllm/v1/core/sched/scheduler.py:4235-4237` — ⚠️ comment
 
 ```text
-This records blocks for every synchronous load, from any connector (ExampleConnector, LMCache, single-group MoRIIO, ...), even though only multi-group MoRIIO reads the record. The cost is small, an O(blocks) list per group at admission plus a dict walk per step, but it does not match "Connectors that do not set the field are unaffected". Would you gate it on a connector capability flag or on len(kv_cache_groups) > 1? Separately, could you add tests for KVOutputAggregator unioning failed_sync_recving from a non-zero rank, for MultiConnector forwarding, and for the WAITING_FOR_REMOTE_KVS sharer branch?
+With the recompute policy, this now changes the block-level path for every connector that implements get_block_ids_with_load_errors (LMCache, FlexKV, Mooncake, Mooncake store, NIXL, UMBP, single-group MoRIIO): no more in-place rewind, eviction under recompute, and a permanent sync_kv_load_failed flag. I think the fix is right, but the title and the "Connectors that do not set the field are unaffected" claim no longer describe the PR. orozery also called this path deprecated on #61769. Could you split the core restart into its own [Core] PR, or at least retitle, update the claims, and get orozery or a scheduler owner to sign off? Please also say how this relates to #63899.
 ```
 
-**C4** `vllm/distributed/kv_transfer/kv_connector/v1/base.py:100-105` — comment
+**C4** `vllm/v1/core/sched/scheduler.py:1631-1641` — comment
 
 ```text
-The contract says the scheduler "recomputes the request from scratch", but on re-admission the scheduler still calls get_num_new_matched_tokens. MoRIIO avoids reloading only because it has already cleared do_remote_prefill. Could you state that the connector decides whether to reload on re-admission, that the report must arrive in the same step as the load, and what happens otherwise? Also, the description still has the "#<PR1>" placeholder and an empty "Stacked on #65690:". Please say which commits to review.
+The current head has not been through Buildkite yet. The 11-28 builds ran on merge commit 16547ee and were still blocked when I checked, and the branch was rebased again on 12-03. Since this touches the shared scheduler, KVCacheManager and Request, could a maintainer trigger CI and AMD CI on the current head? The description still has the empty "Stacked on #65690:" line (that PR has landed), the "#<PR1>" placeholder and the outdated "about 150 lines" estimate. Separately, recording here still runs for every synchronous load, including single-group connectors that never read the record. Gating it on len(kv_cache_groups) > 1 or a capability flag would keep that cost from other connectors.
 ```
 
 ## 10. 英文总结评论 (Overall Review Summary)
 
 ```text
-The request-level channel for failed synchronous loads is well built. Per-group eviction, early preemption under async scheduling, and stale-output handling all check out, and connectors that don't set the field keep their behavior. Before merge: make the MoRIIO RDMA quiet-DMA gate fail closed, recovering only on recognized completion errors, since the denylist misses some post-time errors and drifts across MoRI versions. Make the scheduler fail closed for reports without a recorded load, and say how this works with #63855. Fix the description placeholders, rebase after #65690, and run CI with a scheduler owner reviewing. Changes needed before merge.
+Re-review of the rebased head. The restart helper shared by both reports is a sound fix for the broken in-place rewind: it preempts the request, evicts blocks computed over the failed load, and blocks repeat loads. The request-level channel still checks out. Before merge: make the MoRIIO RDMA gate an allowlist, because pinned MoRI v1.2.4 has an unmatched post-time error. Fail closed on reports without a recorded load. Split or retitle the block-level change, fix the "unaffected" claim and get scheduler-owner sign-off. Run CI on the current head. Changes needed before merge.
 ```
