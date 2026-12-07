@@ -104,8 +104,11 @@
   <text x="350" y="696" class="c">vllm-technical-blog-writer</text>
   <text x="350" y="714" class="c">按个人风格写技术博客</text>
   <rect x="500" y="680" width="260" height="50" class="n-skill" rx="6"/>
-  <text x="630" y="696" class="c">vllm-perf-optimize-report-writer</text>
-  <text x="630" y="714" class="c">复盘优化写成教程</text>
+  <text x="630" y="696" class="c">vllm-official-blog-writer</text>
+  <text x="630" y="714" class="c">写 vLLM 官方英文博客</text>
+  <rect x="780" y="680" width="260" height="50" class="n-skill" rx="6"/>
+  <text x="910" y="696" class="c">vllm-perf-optimize-report-writer</text>
+  <text x="910" y="714" class="c">复盘优化写成教程</text>
   <path d="M100,705 H40 V145 H100" class="e-blue"/>
   <text x="60" y="425" class="c" transform="rotate(-90 60 425)" style="fill:#0066cc">下一个任务</text>
   <path d="M760,385 H1050 V625 H480" class="e-auto"/>

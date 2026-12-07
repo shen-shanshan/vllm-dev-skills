@@ -2,7 +2,7 @@
 
 vLLM 是目前最流行的大模型推理框架之一。作为一个高速迭代的大型开源项目，它的代码库庞大、模块繁多：读懂一个 Feature 的实现路径往往需要好几天，而找任务、搭环境、跑 Benchmark、写 PR 描述、做 Review 这些围绕代码的工作，占用的时间并不比写代码少。
 
-在参与 vLLM 社区开发的过程中，我把这些工作中可以沉淀的部分逐步做成了 Claude Code 的 Skill，放在 vllm-dev-skills 这个仓库中，并搭建了一个项目网站，可以在线阅读工作流介绍和这些 Skill 生成的 vLLM 特性与模型技术文档。上一版介绍是按分类逐个讲 Skill 的；而现在仓库里已经有 19 个 vLLM 相关的 Skill，我的用法也变了：大部分 Skill 不再需要手动输入 `/Skill名称` 去触发，而是在开发过程中由 Agent 根据任务自动选用，Skill 之间也会互相调用。所以这一版换个角度，把这些 Skill 串成一条完整的工作流，介绍每个 Skill 在工作流中的位置和用法，顺带聊聊我对“什么时候该用 AI 自动化”以及“为什么要写技术博客”的一些想法。
+在参与 vLLM 社区开发的过程中，我把这些工作中可以沉淀的部分逐步做成了 Claude Code 的 Skill，放在 vllm-dev-skills 这个仓库中，并搭建了一个项目网站，可以在线阅读工作流介绍和这些 Skill 生成的 vLLM 特性与模型技术文档。上一版介绍是按分类逐个讲 Skill 的；而现在仓库里已经有 20 个 vLLM 相关的 Skill，我的用法也变了：大部分 Skill 不再需要手动输入 `/Skill名称` 去触发，而是在开发过程中由 Agent 根据任务自动选用，Skill 之间也会互相调用。所以这一版换个角度，把这些 Skill 串成一条完整的工作流，介绍每个 Skill 在工作流中的位置和用法，顺带聊聊我对“什么时候该用 AI 自动化”以及“为什么要写技术博客”的一些想法。
 
 > - vLLM：https://github.com/vllm-project/vllm
 > - vllm-dev-skills：https://github.com/shen-shanshan/vllm-dev-skills
@@ -186,6 +186,16 @@ InferenceX 的 Benchmark Recipe 默认通过 Slurm 来调度。如果只想在�
 
 文章标题统一采用“XXX｜XXX”两段式。如果你也想用它写博客，可以替换其中的风格档案和画图规范，改成你自己的风格。
 
+**`vllm-official-blog-writer`：用 vLLM 官方博客的风格写英文博客。**
+
+如果一项工作值得发到 vLLM 官方博客（vllm.ai/blog）上，就用这个 Skill。它基于官方博客仓库 `vllm-project.github.io` 中的文章，总结了官方的写作习惯：第一段直接给出结果和关键数字，接着讲问题出在哪、改了什么、收益多少、怎么使用，最后是致谢；每个数字都注明硬件、模型、并行方式、负载和 vLLM 版本，文中的 Flag 名和默认值都对照源码核实。它支持三类文章：
+
+- **特性深度解析**：如 GPU 上的 Suffix Decoding、Elastic EP；
+- **性能优化案例**：如 Kimi K3 在 MI355X 上的 AgentX 优化；
+- **新模型 Day-0 支持**：如 Mistral Large 4。
+
+它也可以把一份中文或英文草稿补全成英文博客。配图模仿官方的浅色扁平示意图（vLLM 蓝黄配色、圆角面板）和 Matplotlib 性能曲线，输出是可以直接向官方仓库提 PR 的 Jekyll Post（带 Front Matter 的 `YYYY-MM-DD-<slug>.md` 和对应的 `assets/figures/` 目录）。和上面的个人博客不同，它全程使用英文，文末也不加 AI 生成声明。
+
 **`vllm-perf-optimize-report-writer`：把做过的性能优化写成教程，真正弄懂背后的原理。**
 
 和 Agent 一起做性能优化时，读 Trace、改代码、跑 Benchmark 大多由 Agent 完成，一个会话下来性能上去了，但每个优化为什么有效，自己未必真正理解。做完一处或一系列优化后，告诉这个 Skill 要总结哪些优化（如“本次会话中 A/B/C/D 四处针对 DSv4.1-Flash DSpark 的性能优化”），它会结合会话历史，以及磁盘上的代码 Diff、Benchmark 日志和 Profiler Trace，写一份给自己看的中文教程。对每一处优化，教程都会讲清楚三件事：
@@ -194,7 +204,7 @@ InferenceX 的 Benchmark Recipe 默认通过 Slurm 来调度。如果只想在�
 - **实现**：具体是怎么做的，配有优化前后的对比图和关键代码；
 - **收益**：相对基线的实测性能变化，只采用会话中实际测到的数据，理论估算会单独标注。
 
-教程开头还会补充读懂这些优化所需的基础知识，比如相关的 vLLM Feature、模型结构和硬件原理，并配有 Mermaid 图、表格和性能柱状图。和上面的博客不同，它的读者是我自己：目的不是对外分享，而是把 Agent 帮我做的事情真正变成我自己的知识，之后写博客时也可以直接拿它当素材。
+教程开头还会补充读懂这些优化所需的基础知识，比如相关的 vLLM Feature、模型结构和硬件原理，并配有 Mermaid 图、表格和性能柱状图。和上面两个写博客的 Skill 不同，它的读者是我自己：目的不是对外分享，而是把 Agent 帮我做的事情真正变成我自己的知识，之后写博客时也可以直接拿它当素材。
 
 ## 五、作为 vLLM Maintainer
 

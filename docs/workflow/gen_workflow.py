@@ -52,6 +52,7 @@ STAGES: list[tuple[str, str, list[Skill]]] = [
     ]),
     ("7 Share", "7 撰写博客", [
         ("vllm-technical-blog-writer", "blog in your own style", "按个人风格写技术博客", False),
+        ("vllm-official-blog-writer", "post for the vLLM blog", "写 vLLM 官方英文博客", False),
         ("vllm-perf-optimize-report-writer", "teach-back perf tutorial", "复盘优化写成教程", False),
     ]),
 ]

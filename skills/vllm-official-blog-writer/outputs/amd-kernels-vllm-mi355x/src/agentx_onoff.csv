@@ -1,0 +1,26 @@
+# AgentX, one 3600 s run per point, full warm-up, synthetic acceptance from the InferenceX golden curve.
+# routes: on = image default (amd_kernels routes on), off = same image, same recipe, --kernel-config '{"amd_kernels":{"enabled":false}}'
+# (Kimi-K3.1-Pro: VLLM_KIMI_AKR=0). Fill p90_interactivity (tokens/s/user) and total_tput_per_gpu (tokens/s/GPU) from the run's results.
+model,config,conc,routes,p90_interactivity,total_tput_per_gpu
+DeepSeek-V4.1-Flash,DEP8,256,on,,
+DeepSeek-V4.1-Flash,DEP8,256,off,,
+DeepSeek-V4.1-Flash,DEP8,512,on,,
+DeepSeek-V4.1-Flash,DEP8,512,off,,
+DeepSeek-V4.1-Flash,DEP8,1024,on,,
+DeepSeek-V4.1-Flash,DEP8,1024,off,,
+Kimi-K3.1-Pro,TP8/DCP8,4,on,,
+Kimi-K3.1-Pro,TP8/DCP8,4,off,,
+Kimi-K3.1-Pro,TP8/DCP8,16,on,,
+Kimi-K3.1-Pro,TP8/DCP8,16,off,,
+Kimi-K3.1-Pro,TP8/DCP8,32,on,,
+Kimi-K3.1-Pro,TP8/DCP8,32,off,,
+Kimi-K3.1-Pro,TP8/DCP8,48,on,,
+Kimi-K3.1-Pro,TP8/DCP8,48,off,,
+MiniMax-M3.1-Flash,TP4,4,on,,
+MiniMax-M3.1-Flash,TP4,4,off,,
+MiniMax-M3.1-Flash,TP4,16,on,,
+MiniMax-M3.1-Flash,TP4,16,off,,
+MiniMax-M3.1-Flash,TP4,32,on,,
+MiniMax-M3.1-Flash,TP4,32,off,,
+MiniMax-M3.1-Flash,TP4,64,on,,
+MiniMax-M3.1-Flash,TP4,64,off,,

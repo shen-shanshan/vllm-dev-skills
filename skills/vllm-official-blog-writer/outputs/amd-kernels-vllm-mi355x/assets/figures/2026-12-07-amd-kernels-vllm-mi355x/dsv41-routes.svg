@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="632" viewBox="0 0 1200 632" role="img" aria-labelledby="title desc">
+<title id="title">DeepSeek-V4.1-Flash at DEP8: where the 21 routes run</title>
+<desc id="desc">Map of the 21 amd_kernels routes of DeepSeek-V4.1-Flash, grouped by where they sit in the model, each with the token rows m it serves. Attention: dense_gemm 1-768, wq_b 769-1024, norm_dual and kv_score 1-1024; rope_insert and compressor 1-1024, indexer 1-768; sparse_mla 1-768; wo_a 1-1024, wo_b 769-1024, mhc_wo_b 1-64. mHC: mhc_seam 1-288 and 513-720, mhc_tail 1-1024. MoE: router 1-1024, shared_expert 1-192, fused_ep8 1-1024 per rank, mhc_ffn 1-192. Model ends and DSpark draft: lm_head 113-128 and 496-512, main_proj 640-1024, draft_router 1-1024, markov up to 160 requests.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#52677a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+  text { font-family: 'Segoe UI', Arial, Helvetica, 'DejaVu Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #16324b; font-size: 17px; }
+  .title { font-size: 29px; font-weight: 700; }
+  .subtitle { font-size: 19px; fill: #52677a; }
+  .panel-title { font-size: 23px; font-weight: 700; }
+  .node-title { font-size: 19px; font-weight: 700; }
+  .muted { fill: #52677a; }
+  .small { font-size: 15px; fill: #52677a; }
+  .code { font-family: Consolas, 'DejaVu Sans Mono', monospace; font-size: 15px; fill: #7a4b12; }
+  .panel { fill: #fbfcfd; stroke: #ccd8e0; stroke-width: 1.5; }
+  .band { fill: #f2f5f8; stroke: #ccd8e0; stroke-width: 1.5; }
+  .node { fill: #ffffff; stroke: #bdcbd6; stroke-width: 1.5; }
+  .node-blue { fill: #ffffff; stroke: #30a2ff; stroke-width: 1.5; }
+  .node-yellow { fill: #ffffff; stroke: #fdb515; stroke-width: 1.5; }
+  .node-key { fill: #e8f4ff; stroke: #30a2ff; stroke-width: 1.5; }
+  .node-dark { fill: #f2f5f8; stroke: #16324b; stroke-width: 1.5; }
+  .node-removed { fill: #f7f9fb; stroke: #bdcbd6; stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .chip-blue { fill: #e8f4ff; stroke: #30a2ff; stroke-width: 1.2; }
+  .chip-yellow { fill: #fff3ce; stroke: #fdb515; stroke-width: 1.2; }
+  .chip { fill: #f2f5f8; stroke: #ccd8e0; stroke-width: 1.2; }
+  .edge { fill: none; stroke: #52677a; stroke-width: 1.4; marker-end: url(#arrow); }
+  .edge-blue { fill: none; stroke: #30a2ff; stroke-width: 1.4; marker-end: url(#arrow); }
+  .edge-yellow { fill: none; stroke: #fdb515; stroke-width: 1.4; marker-end: url(#arrow); }
+</style>
+<rect width="1200" height="632" fill="#ffffff"/>
+<text x="24" y="36" class="title">DeepSeek-V4.1-Flash at DEP8: where the 21 routes run</text>
+<text x="24" y="67" class="subtitle">Route name and the token rows m it serves; every other row count runs the stock kernel</text>
+<rect x="24" y="90" width="1152" height="252" rx="10" class="panel"/>
+<text x="42" y="122" class="panel-title">Attention</text>
+<text x="42" y="158" class="node-title" text-anchor="start">Projections</text>
+<rect x="42" y="172" width="258" height="32" rx="5" class="chip-yellow"/>
+<text x="52" y="193" class="code" text-anchor="start">norm_dual</text>
+<text x="290" y="193" class="small" text-anchor="end">1–1024</text>
+<rect x="42" y="212" width="258" height="32" rx="5" class="chip-yellow"/>
+<text x="52" y="233" class="code" text-anchor="start">dense_gemm</text>
+<text x="290" y="233" class="small" text-anchor="end">1–768</text>
+<rect x="42" y="252" width="258" height="32" rx="5" class="chip-yellow"/>
+<text x="52" y="273" class="code" text-anchor="start">wq_b</text>
+<text x="290" y="273" class="small" text-anchor="end">769–1024</text>
+<rect x="42" y="292" width="258" height="32" rx="5" class="chip-yellow"/>
+<text x="52" y="313" class="code" text-anchor="start">kv_score</text>
+<text x="290" y="313" class="small" text-anchor="end">1–1024</text>
+<text x="326" y="158" class="node-title" text-anchor="start">KV cache and indexer</text>
+<rect x="326" y="172" width="258" height="32" rx="5" class="chip-yellow"/>
+<text x="336" y="193" class="code" text-anchor="start">rope_insert</text>
+<text x="574" y="193" class="small" text-anchor="end">1–1024</text>
+<rect x="326" y="212" width="258" height="32" rx="5" class="chip-yellow"/>
+<text x="336" y="233" class="code" text-anchor="start">compressor</text>
+<text x="574" y="233" class="small" text-anchor="end">1–1024</text>
+<rect x="326" y="252" width="258" height="32" rx="5" class="chip-yellow"/>
+<text x="336" y="273" class="code" text-anchor="start">indexer</text>
+<text x="574" y="273" class="small" text-anchor="end">1–768</text>
+<text x="610" y="158" class="node-title" text-anchor="start">Sparse attention</text>
+<rect x="610" y="172" width="258" height="32" rx="5" class="chip-yellow"/>
+<text x="620" y="193" class="code" text-anchor="start">sparse_mla</text>
+<text x="858" y="193" class="small" text-anchor="end">1–768</text>
+<text x="894" y="158" class="node-title" text-anchor="start">Output projection</text>
+<rect x="894" y="172" width="258" height="32" rx="5" class="chip-yellow"/>
+<text x="904" y="193" class="code" text-anchor="start">wo_a</text>
+<text x="1142" y="193" class="small" text-anchor="end">1–1024</text>
+<rect x="894" y="212" width="258" height="32" rx="5" class="chip-yellow"/>
+<text x="904" y="233" class="code" text-anchor="start">wo_b</text>
+<text x="1142" y="233" class="small" text-anchor="end">769–1024</text>
+<rect x="894" y="252" width="258" height="32" rx="5" class="chip-yellow"/>
+<text x="904" y="273" class="code" text-anchor="start">mhc_wo_b</text>
+<text x="1142" y="273" class="small" text-anchor="end">1–64</text>
+<rect x="24" y="362" width="300" height="248" rx="10" class="panel"/>
+<text x="42" y="394" class="panel-title">mHC</text>
+<text x="42" y="430" class="node-title" text-anchor="start">Seams</text>
+<rect x="42" y="444" width="264" height="32" rx="5" class="chip-yellow"/>
+<text x="52" y="465" class="code" text-anchor="start">mhc_seam</text>
+<text x="296" y="465" class="small" text-anchor="end">1–288, 513–720</text>
+<rect x="42" y="484" width="264" height="32" rx="5" class="chip-yellow"/>
+<text x="52" y="505" class="code" text-anchor="start">mhc_tail</text>
+<text x="296" y="505" class="small" text-anchor="end">1–1024</text>
+<rect x="344" y="362" width="400" height="248" rx="10" class="panel"/>
+<text x="362" y="394" class="panel-title">MoE</text>
+<text x="362" y="430" class="node-title" text-anchor="start">Router and experts</text>
+<rect x="362" y="444" width="364" height="32" rx="5" class="chip-yellow"/>
+<text x="372" y="465" class="code" text-anchor="start">router</text>
+<text x="716" y="465" class="small" text-anchor="end">1–1024</text>
+<rect x="362" y="484" width="364" height="32" rx="5" class="chip-yellow"/>
+<text x="372" y="505" class="code" text-anchor="start">shared_expert</text>
+<text x="716" y="505" class="small" text-anchor="end">1–192</text>
+<rect x="362" y="524" width="364" height="32" rx="5" class="chip-yellow"/>
+<text x="372" y="545" class="code" text-anchor="start">fused_ep8</text>
+<text x="716" y="545" class="small" text-anchor="end">1–1024 per rank</text>
+<rect x="362" y="564" width="364" height="32" rx="5" class="chip-yellow"/>
+<text x="372" y="585" class="code" text-anchor="start">mhc_ffn</text>
+<text x="716" y="585" class="small" text-anchor="end">1–192</text>
+<rect x="764" y="362" width="412" height="248" rx="10" class="panel"/>
+<text x="782" y="394" class="panel-title">LM head and DSpark draft</text>
+<text x="782" y="430" class="node-title" text-anchor="start">Model ends and draft</text>
+<rect x="782" y="444" width="376" height="32" rx="5" class="chip-yellow"/>
+<text x="792" y="465" class="code" text-anchor="start">lm_head</text>
+<text x="1148" y="465" class="small" text-anchor="end">113–128, 496–512</text>
+<rect x="782" y="484" width="376" height="32" rx="5" class="chip-yellow"/>
+<text x="792" y="505" class="code" text-anchor="start">main_proj</text>
+<text x="1148" y="505" class="small" text-anchor="end">640–1024</text>
+<rect x="782" y="524" width="376" height="32" rx="5" class="chip-yellow"/>
+<text x="792" y="545" class="code" text-anchor="start">draft_router</text>
+<text x="1148" y="545" class="small" text-anchor="end">1–1024</text>
+<rect x="782" y="564" width="376" height="32" rx="5" class="chip-yellow"/>
+<text x="792" y="585" class="code" text-anchor="start">markov</text>
+<text x="1148" y="585" class="small" text-anchor="end">≤ 160 requests</text>
+</svg>
