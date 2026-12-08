@@ -8,7 +8,7 @@ description: >
   Shanshan") / PR Link / Progress this week / Current issue / blocker / Performance evidence /
   Next plan, each cell 1-2 plain-text sentences; uncertain cells are asked one by one (the user may
   say to leave a cell blank); ends with a short English summary of the week. Saved to this skill's
-  outputs/ directory. Invoked manually, e.g. "/vllm-weekly-progress-report", "帮我写本周的工作周报",
+  outputs/ directory, one sub-directory per run. Invoked manually, e.g. "/vllm-weekly-progress-report", "帮我写本周的工作周报",
   "生成这周组会汇报的 PR 进展表", "write my weekly progress report".
 ---
 
@@ -28,7 +28,7 @@ python3 <skill-dir>/scripts/collect_prs.py [--since YYYY-MM-DD]
 - 用 `gh search prs --author @me --created ">=<since>"` 搜索**所有仓库**，保留 Draft / Open /
   Merged，丢弃 closed 未合并的 PR（脚本会列出被丢弃的 PR，在回复中顺带告知用户）。
 - 每个 PR 的详情（body、review、CI 汇总、最近评论、commits、改动规模）写入
-  `outputs/prs_<since>_<today>.json`，终端只打印概览。
+  本次运行的目录 `outputs/<since>_<today>/prs.json`，终端只打印概览（最后一行给出路径）。
 - 排序：`vllm-project/vllm` 在前，其余仓库在后；同一仓库内按创建时间升序。
 
 ## Step 2：起草每一格
@@ -81,7 +81,8 @@ python3 <skill-dir>/scripts/collect_prs.py [--since YYYY-MM-DD]
 
 ## Step 4：写文档
 
-保存到 `<skill-dir>/outputs/weekly_progress_<since>_<today>.md`（同名文件已存在时先确认是否覆盖），
+保存到与 `prs.json` 同一目录的 `<skill-dir>/outputs/<since>_<today>/weekly_progress.md`（每次运行一个目录；
+同名文件已存在时先确认是否覆盖），
 格式如下：
 
 ```markdown

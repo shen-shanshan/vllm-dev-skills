@@ -59,7 +59,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--since", help="window start date YYYY-MM-DD (default: last week's Tuesday)")
     ap.add_argument("--author", default="@me", help="GitHub login (default: @me)")
-    ap.add_argument("--out", help="output JSON path (default: <skill>/outputs/prs_<since>_<today>.json)")
+    ap.add_argument("--out", help="output JSON path (default: <skill>/outputs/<since>_<today>/prs.json)")
     args = ap.parse_args()
 
     now = dt.datetime.now().astimezone()
@@ -117,7 +117,7 @@ def main():
     prs.sort(key=lambda p: (p["repo"] != "vllm-project/vllm", p["repo"], p["created_at"]))
 
     out = Path(args.out) if args.out else (
-        SKILL_DIR / "outputs" / f"prs_{since.isoformat()}_{now.date().isoformat()}.json")
+        SKILL_DIR / "outputs" / f"{since.isoformat()}_{now.date().isoformat()}" / "prs.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
         "window_start": since.isoformat(),
