@@ -2,7 +2,7 @@
 
 [vLLM](https://github.com/vllm-project/vllm) 是目前最流行的大模型推理框架之一。作为一个高速迭代的大型开源项目，它的代码库庞大、模块繁多：读懂一个 Feature 的实现路径往往需要好几天，而找任务、搭环境、跑 Benchmark、写 PR 描述、做 Review 这些围绕代码的工作，占用的时间并不比写代码少。
 
-在参与 vLLM 社区开发的过程中，我把这些工作中可以沉淀的部分逐步做成了 Claude Code 的 Skill，放在 [vllm-dev-skills](https://github.com/shen-shanshan/vllm-dev-skills) 这个仓库中，并搭建了一个[项目网站](https://shen-shanshan.github.io/vllm-dev-skills/)，可以在线阅读工作流介绍和这些 Skill 生成的 vLLM 特性与模型技术文档。上一版介绍是按分类逐个讲 Skill 的；而现在仓库里已经有 21 个 vLLM 相关的 Skill，我的用法也变了：大部分 Skill 不再需要手动输入 `/Skill名称` 去触发，而是在开发过程中由 Agent 根据任务自动选用，Skill 之间也会互相调用。所以这一版换个角度，把这些 Skill 串成一条完整的工作流，介绍每个 Skill 在工作流中的位置和用法，顺带聊聊我对“什么时候该用 AI 自动化”以及“为什么要写技术博客”的一些想法。
+在参与 vLLM 社区开发的过程中，我把这些工作中可以沉淀的部分逐步做成了 Claude Code 的 Skill，放在 [vllm-dev-skills](https://github.com/shen-shanshan/vllm-dev-skills) 这个仓库中，并搭建了一个[项目网站](https://shen-shanshan.github.io/vllm-dev-skills/)，可以在线阅读工作流介绍和这些 Skill 生成的 vLLM 特性与模型技术文档。上一版介绍是按分类逐个讲 Skill 的；而现在仓库里已经有 22 个 vLLM 相关的 Skill，我的用法也变了：大部分 Skill 不再需要手动输入 `/Skill名称` 去触发，而是在开发过程中由 Agent 根据任务自动选用，Skill 之间也会互相调用。所以这一版换个角度，把这些 Skill 串成一条完整的工作流，介绍每个 Skill 在工作流中的位置和用法，顺带聊聊我对“什么时候该用 AI 自动化”以及“为什么要写技术博客”的一些想法。
 
 # 二、几点理念
 
@@ -32,7 +32,7 @@
 
 这张图按角色分为三部分：
 
-- **作为开发者**：从发现问题到撰写博客共 7 个阶段，红色箭头表示推进顺序，左侧蓝色箭头表示一个任务结束后进入下一轮；
+- **作为开发者**：从发现问题到汇报进展共 8 个阶段，红色箭头表示推进顺序，左侧蓝色箭头表示一个任务结束后进入下一轮；
 - **作为 vLLM Maintainer**：Review 社区 PR 时使用的 3 个 Skill；
 - **让工作流持续进化**：发现新的重复操作后，用 `skill-creator` 把它做成新的 Skill 加入工作流。
 
@@ -200,6 +200,16 @@ InferenceX Dashboard 上的 AgentX 结果是一条曲线：横轴是 P90 Interac
 
 教程开头还会补充读懂这些优化所需的基础知识，比如相关的 vLLM Feature、模型结构和硬件原理，并配有 Mermaid 图、表格和性能柱状图。和上面两个写博客的 Skill 不同，它的读者是我自己：目的不是对外分享，而是把 Agent 帮我做的事情真正变成我自己的知识，之后写博客时也可以直接拿它当素材。
 
+## 4.8 汇报进展
+
+**`vllm-weekly-progress-report`：生成周会的 PR 进展周报。**
+
+每周的工作组例会上，需要按固定表格汇报自己这一周在 vLLM 上的进展。以前每次都要先翻一遍 GitHub，找出这一周提过哪些 PR，再挨个回忆进展、卡点、性能数据和下一步计划，往往要花上半个小时。这件事每周重复一次，正好适合做成 Skill。
+
+开会前手动调用这个 Skill，它会先用脚本通过 `gh` 查询从上周二到此刻我创建的所有 PR：不限仓库（如 `vllm-project/vllm` 和 `Inferact/amd-kernels`），Draft、Open 和 Merged 都会统计，Closed 但没有合入的 PR 会被排除。然后结合每个 PR 的描述、Review 状态、CI 结果和最近的评论，以及 Agent 的 Memory 和任务文档，为每个 PR 起草一行英文表格，包括 Owner、PR Link、Progress this week、Current issue / blocker、Performance evidence 和 Next plan 六列，每格只写 1～2 句纯文本。其中性能数据只采用实测结果，离线模拟和估算一律不写。
+
+材料里找不到依据的格子，它不会自己编，而是按 PR 逐个问我，并给出几个候选答案；我也可以直接让某一格或某一列留空。最后，它会在表格之后用一小段英文总结本周的工作主线和当前进展，整份文档保存在 Skill 的 `outputs/` 目录下，会上直接打开即可。
+
 # 五、作为 vLLM Maintainer
 
 除了开发，我还会 Review 社区的 PR。这部分有 3 个 Skill：
@@ -256,11 +266,11 @@ done
 
 # 八、总结
 
-本文以工作流的视角重新介绍了 vllm-dev-skills：作为开发者，从发现问题、学习原理、设计方案、开发代码、测试验证、提交代码到撰写博客，每个阶段都有对应的 Skill，并且大多在开发过程中由 Agent 自动选用；作为 Maintainer，有面向 ROCm 和 ViT CUDA Graph 的 Review Skill；而当新的重复操作出现时，再用 `skill-creator` 把它补进工作流。这套 Skill 记录的是我个人的环境和习惯，更值得参考的是背后的思路：把重复的工作交给 AI，把判断留给自己，并让自己做的事情被看见。
+本文以工作流的视角重新介绍了 vllm-dev-skills：作为开发者，从发现问题、学习原理、设计方案、开发代码、测试验证、提交代码、撰写博客到汇报进展，每个阶段都有对应的 Skill，并且大多在开发过程中由 Agent 自动选用；作为 Maintainer，有面向 ROCm 和 ViT CUDA Graph 的 Review Skill；而当新的重复操作出现时，再用 `skill-creator` 把它补进工作流。这套 Skill 记录的是我个人的环境和习惯，更值得参考的是背后的思路：把重复的工作交给 AI，把判断留给自己，并让自己做的事情被看见。
 
 接下来，我会继续补充新的 Skill，并优化现有 Skill 的输出质量。
 
-最后顺带一提，本文也是先由我的 [`vllm-technical-blog-writer`](https://github.com/shen-shanshan/vllm-dev-skills/tree/master/skills/vllm-technical-blog-writer) Skill 根据我口述的要点生成初稿，再由我微调完成的，它本身就是这条工作流的最后一环。
+最后顺带一提，本文也是先由我的 [`vllm-technical-blog-writer`](https://github.com/shen-shanshan/vllm-dev-skills/tree/master/skills/vllm-technical-blog-writer) Skill 根据我口述的要点生成初稿，再由我微调完成的，它本身就是这条工作流中的一环。
 
 欢迎访问[项目网站](https://shen-shanshan.github.io/vllm-dev-skills/)在线阅读，也欢迎感兴趣的朋友 Star、Fork，或者提 Issue 和 PR 贡献新的 Skill！
 

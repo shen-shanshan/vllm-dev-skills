@@ -43,6 +43,7 @@
 | [vllm-technical-blog-writer](./skills/vllm-technical-blog-writer/SKILL.md) | 技术写作 | 按作者既有风格撰写或补全中文 vLLM 技术博客（标题统一为 `XXX｜XXX` 两段式；大纲中的标题和要点会被润色，除非另有说明，章节也可能调整），并按作者手绘 draw.io 风格绘制简洁的架构图、流程图和时序图；每篇文章都会同时生成可直接发知乎的 `zhihu.md` 和发微信公众号的 `weixin.md`。 | ⭐️⭐️⭐️⭐️⭐️ |
 | [vllm-official-blog-writer](./skills/vllm-official-blog-writer/SKILL.md) | 技术写作 | 模仿 [vLLM 官方博客](https://vllm.ai/blog) 的风格撰写或补全英文博客（特性深度解析、性能优化案例、新模型 Day-0 支持），先给结果再讲原理，数据只用实测值并注明条件；配图采用官方的浅色扁平示意图和 matplotlib 性能图，输出带 front matter 的 Jekyll post 和 `assets/figures/` 目录，可直接向 `vllm-project.github.io` 投稿。 | ⭐️⭐️⭐️ |
 | [vllm-perf-optimize-report-writer](./skills/vllm-perf-optimize-report-writer/SKILL.md) | 技术写作 | 把本次会话中用 agent 完成的一处或一系列 vLLM 性能优化写成通俗易懂、图文并茂的中文教程：逐个讲清 Motivation、实现方式和相对基线的实测收益，并补充所需的 vLLM 特性、模型结构和硬件原理等基础知识。 | ⭐️⭐️⭐️⭐️⭐️ |
+| [vllm-weekly-progress-report](./skills/vllm-weekly-progress-report/SKILL.md) | 工作汇报 | 用 `gh` 汇总从上周二到现在自己创建的所有 PR（任意仓库，包括 draft / open / merged），每个 PR 一行写进英文周报表格（Owner / PR Link / 本周进展 / 当前问题 / 性能数据 / 下一步计划），不确定的格子逐个询问，最后附一段本周工作总结，用于工作组周会汇报。 | ⭐️⭐️⭐️ |
 
 ## 🧭 AI-native 工作流
 
@@ -98,6 +99,10 @@
 - `vllm-technical-blog-writer`：每完成一个高质量的特性或优化后，写一篇技术博客进行分享，积累个人在业界的影响力。这个 skill 会学习你过往的写作风格和配图配色，生成有个人特色的文章。可以只给一个主题，也可以给一份带 `[Agent TODO]` 标记的 Markdown 草稿让它补全。新文章保存在 [`outputs/`](./skills/vllm-technical-blog-writer/outputs/) 下，并同时生成一份可直接粘贴到知乎的 `zhihu.md`（去掉标题行、各级标题升一级、图片改用 PNG），以及一份发微信公众号用的 `weixin.md`（图片换成占位符、正文链接改为纯文本网址列表）。
 - `vllm-official-blog-writer`：要在 vLLM 官方博客上发文时，写一篇英文博客。这个 skill 学习的是 [vllm.ai/blog](https://vllm.ai/blog) 的风格：开头先给结果和数字，再讲为什么慢、怎么改、收益多少、怎么用，最后致谢；配图模仿官方的浅色扁平示意图和性能曲线。支持特性深度解析、性能优化案例、新模型 Day-0 支持三类文章，也可以把中文或英文草稿补全成英文博客。输出可直接投稿的 Jekyll post（`YYYY-MM-DD-<slug>.md` + `assets/figures/`），保存在 [`outputs/`](./skills/vllm-official-blog-writer/outputs/) 下，文末不带 AI 生成声明。示例：*“把我们在 MI355X 上对 DSv4.1-Flash 做的 AgentX 优化写成一篇 vLLM 官方博客，作者写 AMD。”*
 - `vllm-perf-optimize-report-writer`：和 agent 一起做完一处或一系列性能优化后，把它们写成一份给自己看的中文教程，真正搞懂每个优化背后的原理。教程基于会话历史以及磁盘上的代码 diff、benchmark 日志和 trace，逐个讲清 Motivation（解决什么问题）、怎么实现、相对基线的实测收益，并补充必要的 vLLM 特性、模型结构和硬件原理等基础知识，配有 Mermaid 图、表格和性能柱状图。默认保存到 [`outputs/`](./skills/vllm-perf-optimize-report-writer/outputs/)（带图片等附件时单独建目录），也可以指定目录。示例：*“关于本次会话中 A/B/C/D 四处针对 DSv4.1-Flash DSpark 的性能优化，请你为我总结一份中文 markdown 教程，放到 vllm-work-files/docs 下一个单独的目录中。”*
+
+**8. 汇报进展**
+
+- `vllm-weekly-progress-report`：每周开工作组周会前由你手动调用。它用 `gh` 查询从上周二到现在你创建的所有 PR（任意仓库，draft / open / merged 都统计，closed 未合并的不算），结合 PR 描述、review、CI、评论以及 memory 和任务文档，每个 PR 一行起草英文表格（Owner / PR Link / Progress this week / Current issue / blocker / Performance evidence / Next plan，每格 1-2 句纯文本，性能数据只写实测值）。拿不准的格子会逐个问你，你也可以直接让某一格留空；最后附一段英文的本周总结，保存在 [`outputs/`](./skills/vllm-weekly-progress-report/outputs/) 下。示例：*“帮我写本周组会汇报的工作周报。”*
 
 ### 🧑‍⚖️ 作为 vLLM Maintainer
 

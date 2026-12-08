@@ -1,0 +1,689 @@
+{
+  "window_start": "2026-12-01",
+  "window_end": "2026-12-08T09:50+00:00",
+  "skipped_closed_unmerged": [
+    "vllm-project/vllm#71210 [Stacked on #69097][ROCm][Bugfix][DSv4.1] amd_kernels prefill warm-up: walk the GEMM sizes largest first"
+  ],
+  "prs": [
+    {
+      "repo": "vllm-project/vllm",
+      "number": 70981,
+      "title": "[ROCm][Docker] Install amd-kernels v20261201.00+f59db57 in the vllm-openai image",
+      "url": "https://github.com/vllm-project/vllm/pull/70981",
+      "status": "Merged",
+      "created_at": "2026-12-01T06:24:17Z",
+      "merged_at": "2026-12-02T01:58:53Z",
+      "updated_at": "2026-12-02T01:58:53Z",
+      "base": "main",
+      "head": "rocm-amd-kernels-v20261201",
+      "labels": [
+        "rocm",
+        "ci/build"
+      ],
+      "size": "+4/-0 in 1 files",
+      "review_decision": "APPROVED",
+      "reviews": [
+        {
+          "author": "claude",
+          "state": "COMMENTED"
+        },
+        {
+          "author": "micah-wil",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "SKIPPED": 6,
+        "SUCCESS": 238,
+        "CANCELLED": 3
+      },
+      "commits": [
+        {
+          "date": "2026-12-01T06:23:10Z",
+          "headline": "[ROCm][Docker] Install amd-kernels v20261201.00+f59db57 in the vllm-o…"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-01T06:28:04Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-01T06:28:23Z",
+          "body": "✅ Triggered [Buildkite CI #106811](https://buildkite.com/vllm/ci/builds/106811) for commit `f8e7f799557c`."
+        }
+      ],
+      "body": "## Overview\n\nInstall [amd-kernels](https://github.com/Inferact/amd-kernels) at tag `v20261201.00+f59db57` in the ROCm `vllm-openai` image. This is the package the open `amd_kernels` route PRs call on gfx950 (#67850 MiniMax-M3.1, #69097 DeepSeek-V4.1-Flash DEP8, #69172 Kimi-K3.1); today each of them carries its own Dockerfile pin, at different commits.\n\n## Claims\n\n- The ROCm `vllm-openai` image ships `amd-kernels` `20261201.0+f59db57` (Inferact/amd-kernels@f59db57, which merges Inferact/amd-kernels#18).\n- The stack's torch, AITER and FlyDSL stay as they are (`--no-deps`; amd-kernels declares no dependencies anyway).\n- No behavior change on main: nothing in `vllm/` imports `amd_kernels` yet, so the package stays unused until the route PRs land.\n\n## Validation\n\nThe tag resolves and installs with the exact command the Dockerfile runs:\n\n```console\n$ pip install --no-cache-dir --no-deps --target tgt \\\n    \"amd-kernels @ git+https://github.com/Inferact/amd-kernels.git@v20261201.00+f59db57\"\n$ grep ^Version tgt/amd_kernels-*.dist-info/METADATA\nVersion: 20261201.0+f59db57\n```\n\n`pre-commit run --files docker/Dockerfile.rocm` passes. I have not built the full image locally; the ROCm image build in CI covers it.\n\n## Details\n\n- **Why a tag pin.** amd-kernels is pure Python and not on PyPI, so the image pins a git tag (`AMD_KERNELS_TAG`), the same way the stack pins AITER with `AITER_BRANCH`. The tags follow `v<YYYYMMDD>.<NN>+<sha7>`, from the repository's tag-main workflow.\n- **FlyDSL.** amd-kernels needs FlyDSL >= 0.5.0 and does not install it. The stack's AITER `v0.1.29.post1` (`docker/Dockerfile.rocm_base`, #67959) pins `flydsl==0.5.0`, and the stack installs AITER's wheel with its dependencies, so the requirement is met. #69442 (AITER v0.1.30, FlyDSL 0.5.3) would still meet it.\n- **Where.** The install goes in the `vllm-openai` stage only, after vLLM itself, so a version bump only rebuilds that last layer.\n\n---\n\n<details>\n<summary> Pull Request Checklist </summary>\n\n- [x] I used vLLM's `/pr-checklist` skill. (Mandatory for agents, optional for humans).\n- [x] AI assistance was used during the creation of this PR.\n\n- [x] **Design Fit:** Minimizes impact on core components, reuses existing functionality, and justifies added complexity.\n- [x] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.\n- [x] **Code Quality and Style:** Keeps code and comments clear and concise, and updates relevant documentation and examples.\n- [x] **Pull Request Contents:** Includes a brief summary and relevant links, supports claims with evidence, explains root causes and implementation trade-offs, and follows the contributing guide.\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    },
+    {
+      "repo": "vllm-project/vllm",
+      "number": 71043,
+      "title": "[ROCm][Perf][DSv4.1] Synchronous EPLB: chunked migration and prefill-only balancing",
+      "url": "https://github.com/vllm-project/vllm/pull/71043",
+      "status": "Draft",
+      "created_at": "2026-12-01T11:10:51Z",
+      "merged_at": null,
+      "updated_at": "2026-12-08T03:40:39Z",
+      "base": "main",
+      "head": "rocm-dsv41-online-eplb",
+      "labels": [
+        "documentation",
+        "rocm",
+        "speculative-decoding",
+        "needs-rebase",
+        "ci/build",
+        "deepseek",
+        "kv-connector",
+        "mrv2",
+        "dflash",
+        "minimax",
+        "nixl"
+      ],
+      "size": "+394/-11 in 10 files",
+      "review_decision": "",
+      "reviews": [],
+      "checks": {
+        "SKIPPED": 3,
+        "SUCCESS": 9
+      },
+      "commits": [
+        {
+          "date": "2026-12-07T09:37:55Z",
+          "headline": "[EPLB] Migrate synchronous rearrangements in chunks of layers"
+        },
+        {
+          "date": "2026-12-07T10:01:35Z",
+          "headline": "[EPLB] Add prefill_only to balance prefill load"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "mergify",
+          "date": "2026-12-01T11:11:31Z",
+          "body": "Documentation preview: https://vllm--71043.org.readthedocs.build/en/71043/"
+        },
+        {
+          "author": "mergify",
+          "date": "2026-12-01T11:18:10Z",
+          "body": "This pull request has merge conflicts that must be resolved before it can be\nmerged. Please rebase the PR, @shen-shanshan.\n\nhttps://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/syncing-a-fork"
+        },
+        {
+          "author": "mergify",
+          "date": "2026-12-08T03:40:38Z",
+          "body": "This pull request has merge conflicts that must be resolved before it can be\nmerged. Please rebase the PR, @shen-shanshan.\n\nhttps://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/syncing-a-fork"
+        }
+      ],
+      "body": "## Overview\n\nAdd two opt-in options to synchronous EPLB (`--enable-eplb` with `use_async=false`):\n- `eplb_config.layers_per_chunk`: migrate a rearrangement a few MoE layers per step instead of all layers in one step.\n- `eplb_config.prefill_only`: balance prefill load: record, count steps and place layers by prefill.\n\nWith them, the DeepSeek-V4.1-Flash DEP8 deployment on the amd_kernels fused EP8 route can balance experts online with no placement file and no redundant experts (`num_redundant_experts=0`). EPLB itself already runs on that route on main (#70258, #69415): MegaMoE maps the routers' logical ids to EPLB's physical slots before the fused kernel, which reads the MegaMoE weight tensors that EPLB migrates in place.\n\nRebased onto main; no longer stacked. #69097 was closed after its routes landed in #69415, and #70258 / #70343 are merged. The commit that loaded the #69097 static plan as EPLB's starting placement is dropped: the static plan is not on main, and #72383 adds that starting placement separately. This PR is two commits and is independent of #72383.\n\n## Claims\n\n- `layers_per_chunk=4` spreads a rearrangement of the 40 MoE layers over 10 steps; after the first chunk, each chunk stalls the step for 0.03 s.\n- `prefill_only` adds no collective: the DP batch sync agrees whether any rank has prefill in the same all-reduce.\n- No accuracy change: GSM8K 0.9325 / 0.9340 (strict / flexible) with live rearrangements, vs 0.9257 with EPLB off.\n- Performance: TBD.\n- Opt-in only: without the new options, EPLB behaves as before. Both options are rejected with async EPLB or elastic EP.\n\n## Validation\n\n**Unit tests** (commit `32182f332d`, MI355X): `pytest tests/distributed/test_eplb_utils.py tests/distributed/test_eplb_algo.py tests/v1/worker/test_gpu_dp_utils.py tests/models/test_deepseek_v4_aiter_mega_moe.py tests/models/deepseek_v41/amd/test_eplb_layer_end.py` → `90 passed, 1 skipped in 122.45s`.\n- New: chunked migration (one chunk per step, interval restarts after the last commit), `prefill_only` recording and step counting, placement limited to `eplb_layer_end`, both options rejected with async EPLB, `DPSyncState.any_prefill`, DeepSeek-V4.1 `eplb_layer_end`.\n\n**Accuracy** (run before the rebase, on commit `7653216250`, with no `expert_perm`, so the dropped static-plan code was not exercised): 8×MI355X, DeepSeek-V4.1-Flash DEP8, SemiAnalysisAI/InferenceX#5195 recipe (all amd_kernels routes, prefill delayer #65655) with `--enable-eplb --eplb-config '{\"num_redundant_experts\":0,\"use_async\":false,\"communicator\":\"torch_nccl\",\"layers_per_chunk\":4,\"prefill_only\":true,\"window_size\":50,\"step_interval\":100}'`. The short window makes rearrangements land during the eval. GSM8K 8-shot, 1319 questions:\n\n| EPLB | strict-match | flexible-extract | rearrangements |\n|---|---|---|---|\n| off | 0.9257 ± 0.0072 | 0.9257 ± 0.0072 | — |\n| this PR | 0.9325 ± 0.0069 | 0.9340 ± 0.0068 | 2, each in 5 chunks of 4 layers (layers 0-19) |\n\n**Performance**: TBD (AgentX, 3600 s).\n\n## Details\n\n**`layers_per_chunk`.** A synchronous rearrangement migrates and commits all layers inside one step, and every EP rank waits for it. With `layers_per_chunk`, the rearrangement step migrates and commits the first chunk, and each following step migrates one more. Every rank steps, dummy steps included, so the chunks stay in lockstep. No new rearrangement starts while chunks are pending, and the next interval starts after the last commit, as with async EPLB. Profile runs and elastic EP keep the single-step migration.\n\n**`prefill_only`.**\n- The load window records only steps whose batch schedules prefill tokens on this rank. A step can mix prefill and decode, but its prefill tokens far outnumber its decode tokens.\n- The rearrangement interval and chunked migration advance only on steps where some EP rank schedules prefill. The DP batch sync gains a `has_prefill` row and returns `DPSyncState.any_prefill`, identical on every rank. Without DP, the local flag is the group's.\n- Only the MoE layers before the model's `eplb_layer_end` are placed; later layers keep their placement. DeepSeek-V4.1 reports it under decoder SWA bounded replay: the last KV-source layer and the layers after it run only each prefill's last `window` rows, so their prefill load does not represent the layer's load.\n\n---\n\n<details>\n<summary> Pull Request Checklist </summary>\n\n- [ ] I used vLLM's `/pr-checklist` skill. (Mandatory for agents, optional for humans).\n- [x] AI assistance was used during the creation of this PR.\n\n- [x] **Design Fit:** Minimizes impact on core components, reuses existing functionality, and justifies added complexity.\n- [x] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.\n- [x] **Code Quality and Style:** Keeps code and comments clear and concise, and updates relevant documentation and examples.\n- [x] **Pull Request Contents:** Includes a brief summary and relevant links, supports claims with evidence, explains root causes and implementation trade-offs, and follows the contributing guide.\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    },
+    {
+      "repo": "vllm-project/vllm",
+      "number": 71249,
+      "title": "[ROCm][Bugfix] Keep the amd-kernels serving transient free without the extensible KV cache",
+      "url": "https://github.com/vllm-project/vllm/pull/71249",
+      "status": "Open",
+      "created_at": "2026-12-02T07:44:46Z",
+      "merged_at": null,
+      "updated_at": "2026-12-08T03:15:18Z",
+      "base": "main",
+      "head": "rocm-amd-kernels-kv-transient-floor",
+      "labels": [
+        "bug",
+        "documentation",
+        "rocm",
+        "deepseek"
+      ],
+      "size": "+110/-1 in 9 files",
+      "review_decision": "REVIEW_REQUIRED",
+      "reviews": [
+        {
+          "author": "Fangzhou-Ai",
+          "state": "COMMENTED"
+        },
+        {
+          "author": "claude",
+          "state": "COMMENTED"
+        }
+      ],
+      "checks": {
+        "SKIPPED": 3,
+        "SUCCESS": 349,
+        "FAILURE": 6
+      },
+      "commits": [
+        {
+          "date": "2026-12-08T02:38:44Z",
+          "headline": "[ROCm][Core] Keep the amd_kernels serving transient free without the …"
+        },
+        {
+          "date": "2026-12-08T02:44:28Z",
+          "headline": "Merge branch 'main' into rocm-amd-kernels-kv-transient-floor"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "mergify",
+          "date": "2026-12-07T02:53:09Z",
+          "body": "This pull request has merge conflicts that must be resolved before it can be\nmerged. Please rebase the PR, @shen-shanshan.\n\nhttps://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/syncing-a-fork"
+        },
+        {
+          "author": "mergify",
+          "date": "2026-12-07T09:23:04Z",
+          "body": "Documentation preview: https://vllm--71249.org.readthedocs.build/en/71249/"
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-07T10:33:23Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-07T10:33:44Z",
+          "body": "✅ Triggered [Buildkite CI #108672](https://buildkite.com/vllm/ci/builds/108672) for commit `8030497ae775`."
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-08T02:44:11Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-08T02:44:36Z",
+          "body": "✅ Triggered [Buildkite CI #108944](https://buildkite.com/vllm/ci/builds/108944) for commit `62a1be71167a`.\n\nℹ️ This PR is 3 commits behind upstream `main`. Merged upstream `main` into this branch as `62a1be71167a` before starting CI. Pull the branch before pushing more changes."
+        }
+      ],
+      "body": "## Overview\n\nModels with `amd_kernels` routes on need more torch memory growth while serving than the profile run measures: their kernels' workspaces and outputs are larger than the stock path's. The extensible KV cache measures that growth in its sizing warmup, after the kernels are warmed up, and keeps it free. Without it, the KV cache is sized from the profile run before warmup, so that headroom is lost. The extensible KV cache is off whenever a KV connector registers the cache (on ROCm: NIXL, Mooncake, MoRIIO, UMBP), and on DeepSeek-V4.1 DEP8 with UMBP offloading the KV cache took the headroom and a rank failed to allocate an attention output while serving (`hipErrorLaunchOutOfResources`).\n\nThis PR adds a platform floor for the transient headroom that the profile-based sizing keeps:\n- `Platform.kv_cache_transient_reserve_bytes(vllm_config)`, 0 by default, so other platforms are unchanged.\n- On ROCm, `amd_kernels_routes.serving_transient_bytes`: the largest `serving_transient_gib` a model with routes on declares (`AmdKernelsRoutes(..., serving_transient_gib=)`), or `kernel_config.amd_kernels.serving_transient_gib` when set. It is 0 unless `amd_kernels` imports on gfx950 and some model has a route on.\n- Profile-based sizing (extensible KV cache off) takes the shortfall of the profiled transient peak below the floor from the KV cache. The extensible sizing is unchanged: it measures the growth after warmup, so a floor there would only shrink the KV cache.\n- DeepSeek-V4.1 declares `serving_transient_gib=20.0` on its routes, and `docs/features/amd_kernels.md` lists the new key.\n\n## Claims\n\n- No change on any platform but ROCm, and on ROCm none without `amd_kernels` on gfx950 or with no route on.\n- With routes on and the extensible KV cache off (e.g. UMBP), the KV cache sizing keeps the declared floor free.\n- No change to the extensible KV cache sizing, so KV cache capacity without a KV connector is unchanged.\n- `serving_transient_gib` is a memory setting and stays out of the compile hash (like `disabled_routes` and `prefill_warmup`).\n\n## Validation\n\n**Unit tests** (MI355X, rebased on main c8fb7d12fc): `pytest tests/model_executor/test_amd_kernels_routes.py tests/models/deepseek_v41/amd/test_amd_kernels_routes.py tests/v1/worker/test_gpu_worker.py` → `76 passed`.\n- New: `test_serving_transient_floor` (0 without the package, only models with routes on count, the largest declared value, the config override, not in the compile hash) and `test_platform_transient_floor` (0 on the base platform, ROCm delegates to `serving_transient_bytes`). `test_cudagraph_memory_profile_runs_only_when_applied` pins the platform floor to 0, since its fake config has no `kernel_config`.\n\n**E2E**: 8×MI355X, DeepSeek-V4.1-Flash DEP8 (SemiAnalysisAI/InferenceX#5195 recipe, all amd_kernels routes, online EPLB with no redundant experts) with UMBP standalone KV offloading (512 GiB DRAM, which turns the extensible KV cache off), `--gpu-memory-utilization 0.72`, AgentX c512. Measured on the DeepSeek-V4.1 amd_kernels branch with the same platform hook returning its 20 GiB `serving_transient_gib`:\n\n| | KV cache memory | AgentX |\n|---|---|---|\n| without the floor | 98.77 GiB | a rank failed to allocate an attention output in serving (`hipErrorLaunchOutOfResources`, `HSA_STATUS_ERROR_OUT_OF_RESOURCES`), engine down |\n| with the floor | 89.53 GiB (log: keeps 20.0 GiB, the profile run peaked at 10.76 GiB) | 1230 s, 22,029 requests, 1 error, no allocation failure |\n\n## Details\n\nThe floor is a lower bound on the headroom, not an addition: the profile-based sizing now keeps `max(profiled transient peak, floor)`, so a model whose profile run measured more headroom than its floor keeps its measurement. The extensible sizing keeps `max(transient_peak, torch_reserve_growth_bytes)` measured after warmup, which already covers the routes' serving growth, so the floor is not applied there.\n\n---\n\n<details>\n<summary> Pull Request Checklist </summary>\n\n- [ ] I used vLLM's `/pr-checklist` skill. (Mandatory for agents, optional for humans).\n- [x] AI assistance was used during the creation of this PR.\n\n- [x] **Design Fit:** Minimizes impact on core components, reuses existing functionality, and justifies added complexity.\n- [x] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.\n- [x] **Code Quality and Style:** Keeps code and comments clear and concise, and updates relevant documentation and examples.\n- [x] **Pull Request Contents:** Includes a brief summary and relevant links, supports claims with evidence, explains root causes and implementation trade-offs, and follows the contributing guide.\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    },
+    {
+      "repo": "vllm-project/vllm",
+      "number": 71525,
+      "title": "[ROCm][Perf][DSv4.1] Use MHCPostOp for the DSpark draft's last post-mix",
+      "url": "https://github.com/vllm-project/vllm/pull/71525",
+      "status": "Merged",
+      "created_at": "2026-12-03T08:14:14Z",
+      "merged_at": "2026-12-04T01:54:20Z",
+      "updated_at": "2026-12-04T02:13:16Z",
+      "base": "main",
+      "head": "rocm-dsv41-dspark-mhc-post",
+      "labels": [
+        "rocm",
+        "deepseek",
+        "dflash"
+      ],
+      "size": "+29/-4 in 3 files",
+      "review_decision": "APPROVED",
+      "reviews": [
+        {
+          "author": "claude",
+          "state": "COMMENTED"
+        },
+        {
+          "author": "Fangzhou-Ai",
+          "state": "APPROVED"
+        },
+        {
+          "author": "okorzh-amd",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "SKIPPED": 5,
+        "SUCCESS": 59
+      },
+      "commits": [
+        {
+          "date": "2026-12-03T07:57:22Z",
+          "headline": "[ROCm][Perf][DSv4.1] Use MHCPostOp for the DSpark draft's last post-mix"
+        },
+        {
+          "date": "2026-12-03T08:32:52Z",
+          "headline": "Merge branch 'main' into rocm-dsv41-dspark-mhc-post"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-03T08:32:59Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-03T08:33:19Z",
+          "body": "✅ Triggered [Buildkite CI #107676](https://buildkite.com/vllm/ci/builds/107676) for commit `88be58d85076`."
+        }
+      ],
+      "body": "<!-- markdownlint-disable -->\n\n### Motivation\n\nOn ROCm, the DeepSeek-V4.1 DSpark draft (`vllm/models/deepseek_v41/amd/dspark.py`) applies its last layer's post-mix with `mhc_post_torch`, an fp32 `einsum` reference. The target model at the same point (`DeepseekV4Model.forward`), and the NVIDIA draft (`mhc_post_tilelang`), use a fused op.\n\nThe torch path costs 6 launches per draft step: two bf16→fp32 copies, an fp32 GEMM, a multiply, an add and an fp32→bf16 copy.\n\nIn a DeepSeek-V4.1-Flash DEP8 DSpark profile on MI355X, the draft tail is 9 kernels and 63.7 us per decode step. The tail is the post-mix plus `hc_collapse_triton`, the gather and the final RMSNorm. One AITER `mhc_post` launch does the same post-mix in 5.7 us.\n\nNot a duplicate. Open PRs on the mHC tail are scoped elsewhere:\n- #69017 changes the target model's step-end tail only, behind an opt-in flag and an unreleased AITER kernel.\n- #69097's `mhc_tail` route is target-only.\n- Neither touches the draft's post-mix.\n\n### Modifications\n\n- `vllm/models/deepseek_v41/amd/dspark.py`: `DSparkDeepseekV4Model.forward` calls `self.layers[-1].mhc_post` (the decoder layer's existing `MHCPostOp`) instead of `mhc_post_torch`. `MHCPostOp.forward_hip` runs AITER's `mhc_post` when AITER mHC is available; otherwise it falls back to TileLang, then to the same torch reference. Platforms without AITER keep their current numerics path.\n- `tests/kernels/mhc/test_mhc_kernels.py`: `test_mhc_post_rocm_aiter` checks the ROCm AITER post-mix against `mhc_post_ref` at the draft's row counts (1/5/160/640 rows, hidden 5120, tolerance 1 bf16 ulp). Before this PR, nothing tested the AITER post-mix against a reference. It runs in the existing AMD `kernels/mhc` step.\n- `tests/models/test_dsv41_mono_decode.py`: the draft-forward case now stubs the last layer's `mhc_post` instead of the removed module-level `mhc_post_torch`. It still asserts the deferred K2 flush comes before the post-mix.\n\n### Result\n\n- **Draft tail per decode step: 63.7 → 20.9 us (−42.8 us), 9 → 4 kernels.** Torch profiler, 38-39 decode steps on each of the 8 DEP8 ranks, median over ranks (per-rank range 62.2-64.4 us on main, 19.9-21.4 us on this PR).\n- **Post-mix alone** (graph replay, 20 inputs, median of 5 alternating rounds, MI355X): 41.4 → 4.4 us at 160 rows (9.5x), and 6.8-10.8x at 5-640 rows. Only 0.0035 % of elements differ from `mhc_post_torch`, each by 1 bf16 ulp.\n- **Accuracy and acceptance unchanged:**\n  - GSM8K 8-shot (1319 questions, flexible-extract): 0.9310 / 0.9287 / 0.9181 on main vs 0.9249 / 0.9249 / 0.9280 on this PR; the mean is 0.9259 on both. Strict-match: 0.9295 / 0.9287 / 0.9158 vs 0.9242 / 0.9257 / 0.9272.\n  - Mean acceptance length on GSM8K: 3.449 / 3.439 on main vs 3.445 / 3.437 on this PR.\n- **End-to-end throughput:** no measurable change. The saving is 42.8 us of a ~20 ms decode step (~0.2 %), below the ±2.5 % run-to-run spread of the serving benchmark. Output tok/s without profiler: 21174 / 22214 / 21825 on main vs 21724 / 21387 / 21729 on this PR.\n\n**Decode profile with all four DSpark changes** (the draft MoE fused EP8 kernel of Inferact/amd-kernels#32, and #71560, #71581, #71525 including this PR) on the same serving branch, against that branch without them; AgentX c512 trace replay, 166 / 164 decode steps, us per decode step at the same batch (setup in Details):\n\n| per decode step (us) | without | with all four | change |\n|---|---:|---:|---:|\n| draft tail (this PR) | 50.4 | 17.6 | −32.8 |\n| DSpark draft total | 1711.0 | 1229.8 | −481.2 |\n| whole decode step GPU work | 16425.3 | 15895.8 | −529.5 |\n\nAll four together: DSpark draft 1711.0 → 1229.8 us per decode step (−28.1 %); whole decode step GPU work 16425.3 → 15895.8 us (−3.2 %); target model graph 14130.7 vs 14184.7 us (unchanged).\n\n**AgentX c512, 3600 s, with all four DSpark changes** (same serving branch and node, without vs with the four changes, one run each):\n\n| | without | with all four | change |\n|---|---:|---:|---:|\n| Requests/s | 20.25 | 20.50 | +1.2 % |\n| Total tok/s/GPU | 355,434 | 361,270 | +1.6 % |\n| Output tok/s/GPU | 2601.9 | 2638.1 | +1.4 % |\n| Interactivity p50 / p90 (tok/s/user) | 149.9 / 127.0 | 156.6 / 134.1 | +4.5 % / +5.6 % |\n| TPOT p50 / p90 (ms) | 6.67 / 7.87 | 6.38 / 7.46 | −4.3 % / −5.2 % |\n| TTFT p50 / p90 (s) | 1.51 / 4.82 | 1.50 / 4.35 | −0.7 % / −9.8 % |\n\nTests, on this PR at 9388e3a895 and on main at 62c5e884da (MI355X, ROCm 10, torch 2.13.0+rocm10.0.0):\n\n```\npytest tests/kernels/mhc/test_mhc_kernels.py tests/models/test_dsv41_mono_decode.py -q\n# this PR: 383 passed, 140 skipped, 1058 warnings in 172.08s (0:02:52)\n# main:    379 passed, 140 skipped, 1058 warnings in 181.40s (0:03:01)   (the 4 new cases are the difference)\npytest tests/kernels/mhc/test_mhc_kernels.py -k mhc_post_rocm_aiter -q\n# this PR: 4 passed, 420 deselected, 20 warnings in 5.99s\n```\n\nThe new test fails when the comb mix is passed transposed. `pre-commit run` passes on the changed files.\n\n---\n\n### Details\n\n<details>\n<summary>Serving setup and commands</summary>\n\n- Hardware and model: 8 x MI355X, DeepSeek-V4.1-Flash, DEP8 (`--data-parallel-size 8 --enable-expert-parallel`), the InferenceX DEP8 AgentX recipe.\n- DSpark config: `--speculative-config '{\"method\":\"dspark\",\"num_speculative_tokens\":5,\"draft_sample_method\":\"probabilistic\",\"rejection_sample_method\":\"block\",\"enable_adaptive_verification\":false}'`, i.e. real rejection sampling.\n- Other flags: `--kv-cache-dtype fp8_e4m3 --block-size 128 --moe-backend aiter_mega_moe --all2all-backend mori --max-num-seqs 128 --max-num-batched-tokens 32768`, with `VLLM_ROCM_USE_AITER=1`.\n- Branches: the A/B ran on a ROCm DeepSeek-V4.1 serving branch whose `amd/dspark.py` tail is identical to main's; the PR arm is that branch with this commit cherry-picked. Two rounds; the first arm of each round is main.\n- GSM8K: `lm_eval --model local-completions --tasks gsm8k --num_fewshot 8 --limit 1319` against the server (`num_concurrent=64`).\n- Throughput: `vllm bench serve --dataset-name random --random-input-len 2048 --random-output-len 1024 --num-prompts 1024 --max-concurrency 256 --ignore-eos`. This is 32 requests and 160 draft rows per rank.\n- Profile: `--profiler-config` (torch, 40 iterations) captured 25 s into the benchmark. The \"draft tail\" is the draft graph's kernels between the last layer's routed+shared add and the draft lm_head GEMM.\n- One GPU of the test node gives slightly non-deterministic results on its own: two identical runs differ by up to 1 bf16 ulp, on main as well. This adds noise to the GSM8K repeats on both arms.\n\nDraft tail kernels per step (rank median):\n\n| | main | this PR |\n|---|---|---|\n| post-mix | `Cijk_..._S_B` 14.0 + 2x bf16→fp32 copy 11.2 + mul 10.6 + add 7.0 + fp32→bf16 copy 5.7 | AITER `mhc_post_kernel` 5.7 |\n| collapse / gather / norm (unchanged) | 4.9 + 5.1 + 5.1 | 4.9 + 5.0 + 5.3 |\n| total | 63.7 us | 20.9 us |\n\n- Decode profile with all four DSpark changes: 8 x MI355X DEP8, AgentX c512 trace replay (agentx-fast, 1200 s) through vllm-router, cross-DP prefill hold, no EPLB, `\"rejection_sample_method\":\"synthetic\",\"synthetic_acceptance_length\":3.51`. Three 60-step torch profiler windows at 600 / 690 / 780 s into the replay per arm. Decode-only steps; graph kernels take the min over the 8 ranks, eager kernels the median. Each part is fitted linearly on the largest rank's decode request count with one slope for both arms and read at 26 requests (the arms averaged 28.7 and 24.8).\n- AgentX c512 3600 s: the InferenceX DEP8 c512 recipe of SemiAnalysisAI/InferenceX#5323 (vllm-router consistent_hash, cross-DP prefill hold with weight 0.16 and max-wait 1.0 s, no EPLB, `expert_plan_S49`), synthetic rejection at acceptance length 3.51 as InferenceX injects it for throughput runs, `agentx-harness==1.0.14`, full warm-up. The arm without the four changes is within 3 % of that recipe's CI run (355,434 vs about 358.3K total tok/s/GPU, p90 interactivity 127.0 vs 130.6).\n\n</details>\n\n---\n\n<details>\n<summary> Pull Request Checklist <\n...[truncated]"
+    },
+    {
+      "repo": "vllm-project/vllm",
+      "number": 71560,
+      "title": "[ROCm][Perf][DSv4.1] Build the SWA decode metadata in one or two launches at any batch size on gfx950",
+      "url": "https://github.com/vllm-project/vllm/pull/71560",
+      "status": "Merged",
+      "created_at": "2026-12-03T10:28:20Z",
+      "merged_at": "2026-12-04T01:56:45Z",
+      "updated_at": "2026-12-04T03:40:59Z",
+      "base": "main",
+      "head": "rocm-dsv41-swa-decode-meta",
+      "labels": [
+        "rocm",
+        "deepseek"
+      ],
+      "size": "+267/-78 in 6 files",
+      "review_decision": "APPROVED",
+      "reviews": [
+        {
+          "author": "Fangzhou-Ai",
+          "state": "COMMENTED"
+        },
+        {
+          "author": "claude",
+          "state": "COMMENTED"
+        },
+        {
+          "author": "okorzh-amd",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "SKIPPED": 6,
+        "SUCCESS": 66
+      },
+      "commits": [
+        {
+          "date": "2026-12-03T15:15:46Z",
+          "headline": "[ROCm][Perf][DSv4.1] Build the SWA decode metadata in one or two laun…"
+        },
+        {
+          "date": "2026-12-03T15:24:49Z",
+          "headline": "Merge branch 'main' into rocm-dsv41-swa-decode-meta"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-03T12:11:29Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-03T12:11:49Z",
+          "body": "✅ Triggered [Buildkite CI #107743](https://buildkite.com/vllm/ci/builds/107743) for commit `1f9926abe65c`."
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-03T15:24:57Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-03T15:25:31Z",
+          "body": "✅ Triggered [Buildkite CI #107808](https://buildkite.com/vllm/ci/builds/107808) for commit `4c2290cd6762`."
+        }
+      ],
+      "body": "<!-- markdownlint-disable -->\n\n### Motivation\n\nOn ROCm, `DeepseekV41ROCMAiterSparseSWAMetadataBuilder` builds each SWA KV cache group's decode metadata with 8 small launches:\n- `torch.ge` for `is_valid_token`;\n- the zero fill of `decode_swa_lens`;\n- the window kernel;\n- the ragged row count, `cumsum` and compaction;\n- 2 copies into the graph buffers.\n\n`swa_decode_meta` (#63885) replaces them with one launch, but only with `--monokernel` and only up to 32 rows, because a single program holds the whole batch. DEP-style serving (no `--monokernel`, 100-200 decode rows per rank) never reaches it.\n\nThe DSpark draft has a second cost. Its builder sets `supports_draft_decode_metadata_update = False`, because the in-place update did not refresh the ROCm ragged indices and indptr. So the 3 draft groups are rebuilt eagerly, with 8 launches each, before every draft graph replay.\n\nOn DeepSeek-V4.1-Flash DEP8 with DSpark on MI355X, a decode step spends 313 us in eager target-side metadata (50 launches) and 149 us in eager draft-side metadata (33 launches), under the torch profiler.\n\nNot a duplicate:\n- #64253 fuses the same-spec SWA groups for NVIDIA's model state;\n- #70132 is MRV2's cross-group reuse;\n- #63182 dedups `prepare_dflash_inputs`;\n- #57756 changes the ROCm sparse top-k path.\n\nNone of these touches the ROCm SWA decode metadata or the draft's opt-out.\n\n### Modifications\n\nEverything below applies on gfx950. gfx942 keeps the current behaviour: one program for up to 32 rows with `--monokernel`, and the eager draft metadata build. It has not been tested on gfx942 here.\n\n- `vllm/models/deepseek_v41/amd/ops/swa_decode_meta.py`:\n  - **Up to 8 rows**: one program as before.\n  - **Larger batches**: 2-row programs write the dense metadata and each row's ragged count (`_decode_swa_meta_kernel`). A second launch (`_decode_swa_ragged_kernel`) then writes the ragged entries and indptr; each program sums the counts of the rows before its own.\n  - **Scope**: used for every decode batch, with or without `--monokernel`, at any row count.\n  - **New `update()`**: refreshes graph-captured draft metadata in place, with the same launches.\n- `vllm/models/deepseek_v41/amd/rocm.py`: the builder allocates the per-row count buffer, implements `update_draft_decode_metadata` with `swa_decode_meta.update`, and sets `supports_draft_decode_metadata_update = _ON_GFX950` instead of `False`.\n\n  With the opt-out gone on gfx950, the DSpark draft FULL graph records the update, and replays skip the eager build.\n- Tests:\n  - `test_dsv41_gfx942_decode_meta.py` compares the launches bit for bit with the 8 vLLM ops, now also on batches of up to 128 requests (768 rows);\n  - `test_dspark_noncausal_draft_decode_update_matches_build` also runs the ROCm builder and checks the ragged form;\n  - the gate test in `test_dsv41_mono_decode.py` covers the gfx950 rule and the unchanged gfx942 / `--monokernel` rule.\n\n### Result\n\n**Per SWA group, MI355X graph replay** (20 distinct batches, median of 5 rounds; each output checked bit for bit against the 8 launches before timing):\n\n| rows | causal: 8 launches / this PR (us) | DSpark draft block rows | non-causal: 8 launches / this PR (us) |\n|---:|---|---:|---|\n| 6 | 15.8 / 4.0 | 5 | 15.6 / 4.3 |\n| 36 | 15.8 / 5.3 | 30 | 16.4 / 5.5 |\n| 132 | 15.9 / 5.4 | 110 | 16.5 / 5.7 |\n| 198 | 16.9 / 5.5 | 165 | 16.4 / 5.8 |\n| 768 | 17.2 / 5.6 | 640 | 17.2 / 6.0 |\n\nOn gfx950 with `--monokernel`, batches of up to 8 rows keep the one program (4.0-4.3 us). At 9-32 rows the two launches take 5.2-5.5 us; the one program took 5.0-8.1 us there.\n\n**DeepSeek-V4.1-Flash DEP8 with DSpark on MI355X**, torch profiler, decode steps of all 8 ranks, rank median:\n\n| per decode step | main | this PR |\n|---|---:|---:|\n| eager target-side prepare | 312.8 us, 50 launches | 222.9 us, 26 launches |\n| eager draft-side prepare | 149.1 us, 33 launches | 30.8 us, 8 launches |\n| draft graph (now also refreshes the metadata) | 1990.9 us | 2051.5 us |\n| sum | 2452.8 us | 2305.2 us |\n\n- **Accuracy unchanged:**\n  - GSM8K 8-shot (1319, flexible / strict): main 0.9212 / 0.9204 and 0.9219 / 0.9219; this PR 0.9166 / 0.9166 and 0.9272 / 0.9272. Run-to-run spread on main was 0.918-0.931 across earlier runs.\n  - Acceptance length on GSM8K: 3.433 on main vs 3.440 on this PR.\n- **Final commit, rerun on its own (cbfdc934fb, same server and client):** GSM8K 0.9318 / 0.9242, acceptance length 3.446. Per decode step: eager target-side prepare 169.0 us (26 launches), eager draft-side prepare 29.9 us (8 launches), draft graph 1961.7 us. The A/B above ran on the previous revision, which had the same gfx950 code path.\n- **Throughput:**\n  - `vllm bench serve` output throughput: 20818 / 21449 tok/s on main vs 21143 / 21873 tok/s on this PR.\n  - Median TPOT: 9.61 / 9.49 ms on main vs 9.60 / 9.39 ms on this PR.\n  - The gain is within the ±2.5 % run-to-run spread of this benchmark.\n\n**Decode profile with all four DSpark changes** (the draft MoE fused EP8 kernel of Inferact/amd-kernels#32, and #71560, #71581, #71525 including this PR) on the same serving branch, against that branch without them; AgentX c512 trace replay, 166 / 164 decode steps, us per decode step at the same batch (setup in Details):\n\n| per decode step (us) | without | with all four | change |\n|---|---:|---:|---:|\n| eager draft-side prepare (this PR) | 156.6 | 44.9 | −111.7 |\n| SWA decode metadata inside the draft graph (this PR) | 0 | 38.5 | +38.5 |\n| eager target-side prepare (this PR) | 238.0 | 135.2 | −102.8 |\n| DSpark draft total | 1711.0 | 1229.8 | −481.2 |\n| whole decode step GPU work | 16425.3 | 15895.8 | −529.5 |\n\nAll four together: DSpark draft 1711.0 → 1229.8 us per decode step (−28.1 %); whole decode step GPU work 16425.3 → 15895.8 us (−3.2 %); target model graph 14130.7 vs 14184.7 us (unchanged).\n\n**AgentX c512, 3600 s, with all four DSpark changes** (same serving branch and node, without vs with the four changes, one run each):\n\n| | without | with all four | change |\n|---|---:|---:|---:|\n| Requests/s | 20.25 | 20.50 | +1.2 % |\n| Total tok/s/GPU | 355,434 | 361,270 | +1.6 % |\n| Output tok/s/GPU | 2601.9 | 2638.1 | +1.4 % |\n| Interactivity p50 / p90 (tok/s/user) | 149.9 / 127.0 | 156.6 / 134.1 | +4.5 % / +5.6 % |\n| TPOT p50 / p90 (ms) | 6.67 / 7.87 | 6.38 / 7.46 | −4.3 % / −5.2 % |\n| TTFT p50 / p90 (s) | 1.51 / 4.82 | 1.50 / 4.35 | −0.7 % / −9.8 % |\n\nTests (MI355X, ROCm 10, torch 2.13.0+rocm10.0.0), on this PR at cbfdc934fb and on main at 07224f2fcd:\n\n```\npytest tests/kernels/models/amd/test_dsv41_gfx942_decode_meta.py tests/models/test_dsv41_mono_decode.py \\\n  tests/v1/attention/test_deepseek_v4_swa_visible.py tests/v1/attention/test_deepseek_v4_rocm_adaptive.py \\\n  tests/kernels/attention/test_rocm_triton_attn_dsv4.py tests/models/test_deepseek_v41_amd_replay_forward.py -q\n# this PR: 297 passed, 20 warnings in 126.32s (0:02:06)\n# main:    293 passed, 62 warnings in 127.76s (0:02:07)   (new: 2 large-batch cases, the ROCm update case, and one more gate case)\n```\n\nWith main's `rocm.py`, the ROCm case of `test_dspark_noncausal_draft_decode_update_matches_build` fails on the stale ragged indptr (`Mismatched elements: 12 / 13`). `pre-commit run` passes on the changed files.\n\n---\n\n### Details\n\n<details>\n<summary>Serving setup and commands</summary>\n\n- Hardware and model: 8 x MI355X, DeepSeek-V4.1-Flash, DEP8 (`--data-parallel-size 8 --enable-expert-parallel`).\n- DSpark config: `--speculative-config '{\"method\":\"dspark\",\"num_speculative_tokens\":5,\"draft_sample_method\":\"probabilistic\",\"rejection_sample_method\":\"block\",\"enable_adaptive_verification\":false}'`.\n- Other flags: `--kv-cache-dtype fp8_e4m3 --block-size 128 --moe-backend aiter_mega_moe --all2all-backend mori --max-num-seqs 128 --max-num-batched-tokens 32768`, with `VLLM_ROCM_USE_AITER=1`.\n- Branches: the A/B ran on a ROCm DeepSeek-V4.1 serving branch with this commit cherry-picked. The files this PR touches are the same there apart from model-specific routes.\n- GSM8K: `lm_eval --model local-completions\n...[truncated]"
+    },
+    {
+      "repo": "vllm-project/vllm",
+      "number": 71581,
+      "title": "[ROCm][Perf][DSv4.1] DSpark context KV: one stacked WKV GEMM and a KV-only insert",
+      "url": "https://github.com/vllm-project/vllm/pull/71581",
+      "status": "Merged",
+      "created_at": "2026-12-03T11:56:30Z",
+      "merged_at": "2026-12-04T15:56:22Z",
+      "updated_at": "2026-12-04T15:56:22Z",
+      "base": "main",
+      "head": "rocm-dsv41-dspark-context-kv",
+      "labels": [
+        "rocm",
+        "ci/build",
+        "deepseek",
+        "dflash"
+      ],
+      "size": "+168/-137 in 7 files",
+      "review_decision": "APPROVED",
+      "reviews": [
+        {
+          "author": "claude",
+          "state": "COMMENTED"
+        },
+        {
+          "author": "Fangzhou-Ai",
+          "state": "APPROVED"
+        },
+        {
+          "author": "micah-wil",
+          "state": "APPROVED"
+        },
+        {
+          "author": "okorzh-amd",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "SKIPPED": 5,
+        "SUCCESS": 107
+      },
+      "commits": [
+        {
+          "date": "2026-12-03T15:15:41Z",
+          "headline": "[ROCm][Perf][DSv4.1] DSpark context KV: one stacked WKV GEMM and a KV…"
+        },
+        {
+          "date": "2026-12-03T15:24:50Z",
+          "headline": "Merge branch 'main' into rocm-dsv41-dspark-context-kv"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-03T15:24:57Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-03T15:25:27Z",
+          "body": "✅ Triggered [Buildkite CI #107807](https://buildkite.com/vllm/ci/builds/107807) for commit `6578252b6844`."
+        }
+      ],
+      "body": "<!-- markdownlint-disable -->\n\n### Motivation\n\nEach DSpark draft step on ROCm stores the context KV of the 3 draft layers, in `DSparkDeepseekV4Model.precompute_and_store_context_kv` of `vllm/models/deepseek_v41/amd/dspark.py`. Per layer it does two wasteful things:\n- **GEMM**: runs the layer's full `wq_a|wkv` GEMM on the shared `main_x` (1792 output columns), then drops the `q_lora_rank` columns.\n- **Insert**: inserts the KV with the fused Q+KV ops on a zero-filled dummy query (`[tokens, 64, 512]` bf16, plus its fp8 output), then discards the query.\n\nThe NVIDIA model already stacks the three WKV projections (#54674, #63063) and inserts KV only with `fused_deepseek_v4_kv_rope_insert` (#56441).\n\nThis PR brings both to the ROCm DeepSeek-V4.1 DSpark model. It combines and supersedes, with their authors (co-authors of the commit):\n- the DeepSeek-V4.1 part of #68865 (the stacked WKV projection);\n- #60076 (the KV-only insert).\n\nNot included from #68865: the DeepSeek-V4 ROCm model and the `rocm_block32_gemm` tier for the stacked shape; the served gfx950 path here runs AITER's GEMM. #66283 (KV-only insert for V4/V4.1 on both platforms) and #63182 (draft-prepare fast paths) overlap the insert part.\n\n### Modifications\n\n- `vllm/models/deepseek_v41/amd/dspark.py`:\n  - `context_wkv_proj`, a replicated `MergedColumnParallelLinear` with one `head_dim` shard per draft layer, computes the context KV of all draft layers in one GEMM. Each `mtp.{i}.attn.wkv` weight and scale also loads into shard `i`; the per-layer `fused_wqa_wkv` loads as before.\n  - `_insert_context_kv` calls `fused_deepseek_v4_kv_rope_insert`.\n- `vllm/models/deepseek_v4/common/spec_decode.py`: `duplicate_context_wkv_weights` and `context_wkv_quant_config` move here from the NVIDIA DSpark model, so the ROCm model does not import it. The two NVIDIA DSpark models import them from here; NVIDIA behaviour is unchanged.\n- Tests:\n  - `tests/models/test_dspark_mla.py`: the stacked-projection loading and forward tests also run the ROCm DeepSeek-V4.1 model (ROCm only);\n  - `tests/kernels/test_compressor_kv_cache.py`: `test_dspark_context_kv_matches_query_insert` also runs the ROCm model's `_insert_context_kv` (byte-exact against the query insert, 4 cache records, eager and graph replay);\n  - `test_dspark_mla.py` is added to `:amd: (MI355) Basic Models (Other)`; it previously ran only in the CPU job, which skips the ROCm cases.\n\nCost: the stacked weight is a second copy of the draft WKV, 3 x 512 x 5120 fp8 values (7.5 MiB) per rank.\n\n### Result\n\n**KV insert alone** (3 draft layers, MI355X, graph replay, median of 5 rounds, per-tensor fp8 SWA cache as in DEP serving; both write the same cache bytes):\n\n| context rows | dummy query + Q+KV op (us) | KV-only op (us) |\n|---:|---:|---:|\n| 32 | 23.7 | 8.2 |\n| 130 | 39.8 | 8.4 |\n| 200 | 53.4 | 8.5 |\n| 640 | 90.5 | 8.4 |\n| 2048 | 231.6 | 8.6 |\n\n**DeepSeek-V4.1-Flash DEP8 with DSpark on MI355X**, torch profiler, 39 decode steps:\n\n| per decode step | main | this PR |\n|---|---:|---:|\n| context-KV part of the draft graph (rank median) | 176.1 us, 26 kernels | 104.3 us, 16 kernels |\n| WKV GEMMs (rank 0) | 3 x `bmm_a8w8` 28.7 us | 1 x FlyDSL 6.3 us |\n| dummy-query fills (rank 0) | 6 launches, 31.8 us | none |\n| insert kernels (rank 0) | 21.4 us | 14.0 us |\n| draft graph (rank median) | 1949.9 us | 1845.8 us |\n\n- **Accuracy unchanged:**\n  - GSM8K 8-shot (1319, flexible / strict): main 0.9348 / 0.9340 and 0.9219 / 0.9219; this PR 0.9318 / 0.9303 and 0.9242 / 0.9234.\n  - Acceptance length on GSM8K: 3.442 on both.\n- **Throughput:** `vllm bench serve` output throughput 20901 / 21284 tok/s on main vs 21205 / 21299 tok/s on this PR. The gain is within the run-to-run spread of this benchmark.\n\n**Decode profile with all four DSpark changes** (the draft MoE fused EP8 kernel of Inferact/amd-kernels#32, and #71560, #71581, #71525 including this PR) on the same serving branch, against that branch without them; AgentX c512 trace replay, 166 / 164 decode steps, us per decode step at the same batch (setup in Details):\n\n| per decode step (us) | without | with all four | change |\n|---|---:|---:|---:|\n| context-KV part of the draft graph (this PR) | 160.7 | 95.9 | −64.8 |\n| DSpark draft total | 1711.0 | 1229.8 | −481.2 |\n| whole decode step GPU work | 16425.3 | 15895.8 | −529.5 |\n\nAll four together: DSpark draft 1711.0 → 1229.8 us per decode step (−28.1 %); whole decode step GPU work 16425.3 → 15895.8 us (−3.2 %); target model graph 14130.7 vs 14184.7 us (unchanged).\n\n**AgentX c512, 3600 s, with all four DSpark changes** (same serving branch and node, without vs with the four changes, one run each):\n\n| | without | with all four | change |\n|---|---:|---:|---:|\n| Requests/s | 20.25 | 20.50 | +1.2 % |\n| Total tok/s/GPU | 355,434 | 361,270 | +1.6 % |\n| Output tok/s/GPU | 2601.9 | 2638.1 | +1.4 % |\n| Interactivity p50 / p90 (tok/s/user) | 149.9 / 127.0 | 156.6 / 134.1 | +4.5 % / +5.6 % |\n| TPOT p50 / p90 (ms) | 6.67 / 7.87 | 6.38 / 7.46 | −4.3 % / −5.2 % |\n| TTFT p50 / p90 (s) | 1.51 / 4.82 | 1.50 / 4.35 | −0.7 % / −9.8 % |\n\nTests (MI355X, ROCm 10, torch 2.13.0+rocm10.0.0), on this PR at 65e5aaf1b4 and on main at 0e8c5f622f:\n\n```\npytest tests/models/test_dspark_mla.py tests/models/test_deepseek_dspark_packed_mapping.py \\\n  tests/kernels/test_compressor_kv_cache.py -q\n# this PR: 233 passed, 88 skipped, 71 warnings in 131.58s (0:02:11)\n# main:    199 passed, 88 skipped, 17 warnings in 106.10s (0:01:46)   (the 34 new cases are the ROCm model's)\npytest tests/models/test_dspark_mla.py \"tests/kernels/test_compressor_kv_cache.py::test_dspark_context_kv_matches_query_insert\" -k amd -q\n# this PR:                   34 passed, 63 deselected, 17 warnings in 15.26s\n# main's amd/dspark.py:      34 failed, 63 deselected, 17 warnings in 17.82s\n```\n\n`pre-commit run` passes on the changed files.\n\n---\n\n### Details\n\n<details>\n<summary>Serving setup and commands</summary>\n\n- Hardware and model: 8 x MI355X, DeepSeek-V4.1-Flash, DEP8 (`--data-parallel-size 8 --enable-expert-parallel`).\n- DSpark config: `--speculative-config '{\"method\":\"dspark\",\"num_speculative_tokens\":5,\"draft_sample_method\":\"probabilistic\",\"rejection_sample_method\":\"block\",\"enable_adaptive_verification\":false}'`.\n- Other flags: `--kv-cache-dtype fp8_e4m3 --block-size 128 --moe-backend aiter_mega_moe --all2all-backend mori --max-num-seqs 128 --max-num-batched-tokens 32768`, with `VLLM_ROCM_USE_AITER=1`.\n- Branches: the A/B ran on a ROCm DeepSeek-V4.1 serving branch with this commit cherry-picked. The ROCm DSpark model there differs only in model-specific kernel routes.\n- GSM8K: `lm_eval --model local-completions --tasks gsm8k --num_fewshot 8 --limit 1319` (`num_concurrent=64`).\n- Throughput: `vllm bench serve --dataset-name random --random-input-len 2048 --random-output-len 1024 --num-prompts 1024 --max-concurrency 256 --ignore-eos`.\n- Profile: `--profiler-config` (torch, 40 iterations) captured 25 s into the benchmark. The context-KV part is the draft graph's kernels before its first mHC kernel.\n\n- Decode profile with all four DSpark changes: 8 x MI355X DEP8, AgentX c512 trace replay (agentx-fast, 1200 s) through vllm-router, cross-DP prefill hold, no EPLB, `\"rejection_sample_method\":\"synthetic\",\"synthetic_acceptance_length\":3.51`. Three 60-step torch profiler windows at 600 / 690 / 780 s into the replay per arm. Decode-only steps; graph kernels take the min over the 8 ranks, eager kernels the median. Each part is fitted linearly on the largest rank's decode request count with one slope for both arms and read at 26 requests (the arms averaged 28.7 and 24.8).\n- AgentX c512 3600 s: the InferenceX DEP8 c512 recipe of SemiAnalysisAI/InferenceX#5323 (vllm-router consistent_hash, cross-DP prefill hold with weight 0.16 and max-wait 1.0 s, no EPLB, `expert_plan_S49`), synthetic rejection at acceptance length 3.51 as InferenceX injects it for throughput runs, `agentx-harness==1.0.14`, full warm-up. The arm without the four changes is within 3 % of that recipe's CI\n...[truncated]"
+    },
+    {
+      "repo": "vllm-project/vllm",
+      "number": 72383,
+      "title": "[ROCm][Perf][DSv4.1] Support EPLB initial placement for static mode and add expert placement plan for DeepSeek-V4.1-Flash",
+      "url": "https://github.com/vllm-project/vllm/pull/72383",
+      "status": "Open",
+      "created_at": "2026-12-07T07:58:21Z",
+      "merged_at": null,
+      "updated_at": "2026-12-08T03:20:33Z",
+      "base": "main",
+      "head": "rocm-dsv41-eplb-initial-placement",
+      "labels": [
+        "documentation",
+        "rocm",
+        "speculative-decoding",
+        "ci/build",
+        "deepseek",
+        "mrv2",
+        "dflash"
+      ],
+      "size": "+1802/-58 in 24 files",
+      "review_decision": "",
+      "reviews": [
+        {
+          "author": "Fangzhou-Ai",
+          "state": "COMMENTED"
+        },
+        {
+          "author": "claude",
+          "state": "COMMENTED"
+        }
+      ],
+      "checks": {
+        "SKIPPED": 6,
+        "SUCCESS": 9
+      },
+      "commits": [
+        {
+          "date": "2026-12-07T16:04:31Z",
+          "headline": "[ROCm][EPLB][DSv4.1] EPLB initial placement and static mode; DeepSeek…"
+        },
+        {
+          "date": "2026-12-07T16:04:31Z",
+          "headline": "[EPLB] Assert the async worker's communicator is set"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "mergify",
+          "date": "2026-12-07T07:58:57Z",
+          "body": "Documentation preview: https://vllm--72383.org.readthedocs.build/en/72383/"
+        }
+      ],
+      "body": "<!-- markdownlint-disable -->\n## Overview\n\nEPLB can now start from a given expert placement and, optionally, keep it for the whole run:\n\n- `EPLBConfig.initial_placement`: a plan (`.npz`) with the logical expert of every physical slot per MoE layer. The model loads its experts in that placement and EPLB builds its maps from it (`initial_physical_to_logical_map()` on the model). A model that cannot load a given placement rejects the option at startup; a draft model without EPLB drops it.\n- `EPLBConfig.rebalance`: `false` keeps the initial placement for the whole run (a static placement): no load recording, no communicator or transfer buffer, no rearrangement. `true` (default) is today's behaviour; with a plan it is dynamic EPLB starting from the plan.\n\nFirst user: DeepSeek-V4.1-Flash on ROCm with the AITER MegaMoE experts (DEP8):\n\n- The MegaMoE experts load in the plan; EPLB's existing mapping (`eplb_map_and_record`) sends each route to one of its expert's replicas.\n- AITER keys its tuned `v41_flash_ep8` MegaMoE profile on 48 experts per rank; for 49 (one replica slot per rank, with a plan or with plain EPLB redundancy) the same profile is registered at startup until the pinned AITER has it (ROCm/aiter#8453).\n- Shipped plan `vllm/models/deepseek_v41/amd/configs/expert_plan_S49.npz` (49 slots per rank on EP8, fitted on the routed-expert load of an agentic coding workload), the planner that makes plans (`python -m vllm.models.deepseek_v41.amd.expert_placement_plan`), and opt-in counting of the routed-expert load that feeds it (`VLLM_DSV41_EXPERT_COUNTS=<dir>`).\n\n```bash\n--enable-eplb --eplb-config '{\"initial_placement\":\"expert_plan_S49.npz\",\"rebalance\":false,\"num_redundant_experts\":8}'\n```\n\n## Claims\n\n- No behaviour change without the new options: both default to today's behaviour.\n- With the S = 49 plan, a MegaMoE layer computes the same result as with the default placement (cosine >= 0.9999995 on 8 x MI355X, eager and graph replay), and runs AITER's tuned EP8 MegaMoE profile.\n- GSM8K unchanged: strict-match 0.9750 with the static plan vs 0.9735 with the default placement.\n- AgentX c512, 3600 s (DEP8, 8 x MI355X): the static plan raises total throughput by 2.7% and p90 interactivity by 9.9% over the default placement, with p90 TTFT 7.6% and p50 TPOT 5.8% lower.\n\n## Validation\n\n**Unit tests**\n- `tests/distributed/test_eplb_utils.py` (CPU): EplbState builds its maps from a model's initial placement; rejects a bad one or a plan for a model that does not load it; `rebalance=False` allocates no communicator or buffer and never records or rearranges; the plan loader's checks (EP size, slot count with the `num_redundant_experts` to set, missing layer, expert ids, bare-name lookup).\n- `tests/test_config.py`, `tests/v1/worker/test_dspark_utils.py`: `initial_placement` requires EPLB; a draft without EPLB drops the target's plan.\n- `tests/models/deepseek_v41/amd/test_expert_placement.py` (one MI355X for the counting test): the shipped plan fits every backbone layer; the MegaMoE loader puts every logical expert into the slots the plan gives it; the model reports the loaded placement; AITER profile registration; on the measured counts EPLB's replica hash brings the simulated per-step rank imbalance under 1.08; **the planner reproduces the shipped plan bit for bit from the committed counts**; planner rules; counting opt-in (also through the VL wrapper); counts under CUDA graph replay and eager steps equal a bincount of the routed ids, split by step kind, with pre-capture traffic dropped.\n\n```bash\nVLLM_ROCM_USE_AITER=1 pytest -q tests/models/deepseek_v41/amd/test_expert_placement.py tests/distributed/test_eplb_utils.py\n# regression set (tests/models/deepseek_v41/amd/, EPLB utils, MegaMoE, DSpark utils), on MI355X, at 28e7eb63c5:\n194 passed, 2 skipped\n# tests/test_config.py (ray tests deselected; ray not installed), at 03443bb0db:\n733 passed; 4 failed, unrelated (3 need gated HF model downloads, 1 ROCm fusion-pass default)\n```\n\n**8 GPUs** (`tests/models/deepseek_v41/amd/eplb_placement_gpu8.py`, torchrun, not in CI): one MegaMoE layer loaded with the default placement and with the S = 49 plan through the vLLM experts class, EPLB maps built from the plan, 1-4096 rows including few local rows under a large DP-group maximum, eager and CUDA graph replay; layers 2, 20, 39: all cases cosine >= 0.9999995 (bitwise where the routes land on the same ranks; replicas change the summation order), graph replay equals eager, `v41_flash_ep8_e49` profile in use: `ALL OK`.\n\n**End to end** (8 x MI355X, DEP8, DSpark 5 tokens, `--moe-backend aiter_mega_moe`, `--enable-eplb`, `rebalance: false`):\n- Startup on every rank: `EPLB initial placement .../expert_plan_S49.npz sha256=e2161fa8bc0b7a33: world 8`, `MegaMoE: AITER profile v41_flash_ep8 registered for 49 experts per rank`.\n- GSM8K (InferenceX `infx/evals/gsm8k.yaml`, 5-shot, chat template, all 1319, `num_concurrent=1024`):\n\n| | strict-match | flexible-extract |\n|---|---|---|\n| S = 49 static plan | 0.9750 ± 0.0043 | 0.9742 ± 0.0044 |\n| default placement (`num_redundant_experts` 0) | 0.9735 ± 0.0044 | 0.9727 ± 0.0045 |\n\n## Performance\n\nAgentX c512, 3600 s, full warm-up, on 8 x MI355X, with the InferenceX DEP8 recipe of [SemiAnalysisAI/InferenceX#5323](https://github.com/SemiAnalysisAI/InferenceX/pull/5323) (`override_dep8_c512`: TP1 x DP8 + EP8, mori, `aiter_mega_moe`, fp8 KV cache, cross-DP prefill hold 0.16 / 1.0, DSpark 5 tokens with synthetic acceptance length 3.51, vllm-router consistent hash, agentx-harness 1.0.14), `--kernel-config '{\"amd_kernels\":{\"enabled\":true}}'`. Both arms ran on the same node, one run each:\n\n- default placement: this PR's merge base on main (`ea1e6f65f2`), no EPLB (48 experts per rank).\n- static plan: this PR (`28e7eb63c5`), `--enable-eplb --eplb-config '{\"initial_placement\":\"expert_plan_S49.npz\",\"rebalance\":false,\"num_redundant_experts\":8}'`.\n\n| AgentX c512, 3600 s | Requests/s | Total tok/s/GPU | Output tok/s/GPU | TTFT p50 / p90 (s) | Interactivity p50 / p90 | E2E-norm interactivity p50 / p90 | TPOT p50 / p90 (ms) |\n|---|---:|---:|---:|---:|---:|---:|---:|\n| default placement | 19.85 | 346,172 | 2550.8 | 1.69 / 5.04 | 141.0 / 115.1 | 87.8 / 34.4 | 7.09 / 8.69 |\n| static plan | 20.25 | 355,441 | 2600.9 | 1.51 / 4.65 | 149.7 / 126.5 | 96.1 / 37.2 | 6.68 / 7.91 |\n| change | +2.0% | **+2.7%** | +2.0% | -10.9% / -7.6% | +6.2% / **+9.9%** | +9.4% / +8.2% | -5.8% / -9.0% |\n\n## Details\n\n**Other backends.** The new `EPLBConfig` fields default to today's behaviour; EplbState only changes when a model returns an initial placement or `rebalance` is false. Only the AITER MegaMoE experts load a plan (`initial_physical_to_logical_map()` on the DeepSeek-V4.1 ROCm model); any other model rejects `initial_placement`.\n\n**Not in this PR.** The DSpark draft's layers (the plan's `draft_*` arrays): on ROCm the DSpark draft does not register with EPLB yet.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    },
+    {
+      "repo": "vllm-project/vllm",
+      "number": 72408,
+      "title": "[ROCm][CI] Trim the amd-kernels route tests for DeepSeek-V4.1-Flash and run them in CI",
+      "url": "https://github.com/vllm-project/vllm/pull/72408",
+      "status": "Open",
+      "created_at": "2026-12-07T09:03:56Z",
+      "merged_at": null,
+      "updated_at": "2026-12-08T09:26:35Z",
+      "base": "main",
+      "head": "rocm-amd-kernels-routes-tests-trim",
+      "labels": [
+        "rocm",
+        "ci/build",
+        "deepseek"
+      ],
+      "size": "+475/-629 in 6 files",
+      "review_decision": "",
+      "reviews": [
+        {
+          "author": "claude",
+          "state": "COMMENTED"
+        },
+        {
+          "author": "stefankoncarevic",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "SKIPPED": 3,
+        "SUCCESS": 234,
+        "FAILURE": 6
+      },
+      "commits": [
+        {
+          "date": "2026-12-08T07:43:23Z",
+          "headline": "[ROCm][CI] Trim the DeepSeek-V4.1 amd_kernels route tests"
+        },
+        {
+          "date": "2026-12-08T07:43:23Z",
+          "headline": "[ROCm][CI] Run the amd_kernels route tests in upstream CI and the tes…"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-07T10:33:12Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-07T10:33:34Z",
+          "body": "✅ Triggered [Buildkite CI #108671](https://buildkite.com/vllm/ci/builds/108671) for commit `76bc0e652df6`."
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-07T13:46:18Z",
+          "body": "> Could the host tests also run in the upstream CI? The command only changes in `.buildkite/test-amd.yaml`. The AMD mirror of `DeepSeek V4 MoE Integration` in `.buildkite/test_areas/kernels.yaml` doesn't run them, and its `source_file_dependencies` don't include:\n> \n> * `tests/models/deepseek_v41/amd/`\n> * `vllm/models/deepseek_v41/amd/`\n> * `vllm/model_executor/amd_kernels_routes.py`\n> \n> The `post_load` import failure fixed in [#72441](https://github.com/vllm-project/vllm/pull/72441) only showed up in the `test-amd.yaml` runs, so upstream CI never caught it. Since `test-amd.yaml` is being folded into `test_areas/`, adding the same command and paths there would keep this coverage.\n\nThanks for your feedback. I will take a look and update this PR later."
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-08T06:45:01Z",
+          "body": "> Could the host tests also run in the upstream CI?\r\n\r\nDone in fd3f38ae91: the `(MI355) DeepSeek V4 MoE Integration` mirror in `test_areas/kernels.yaml` now runs `tests/models/deepseek_v41/amd/test_amd_kernels_routes.py` and lists `tests/models/deepseek_v41/amd/`, `vllm/models/deepseek_v41/amd/` and `vllm/model_executor/amd_kernels_routes.py`; `test-amd.yaml` got the `amd_kernels_routes.py` path as well.\r\n\r\n> Could amd-kernels also be installed in the test image, so these tests actually run in CI?\r\n\r\namd-kernels now has its own stage in `Dockerfile.rocm`, copied into both `vllm-openai` and `test` (one pin), so the GPU tests run in CI instead of skipping. Locally the current pin (`v20261207.03`) needs FlyDSL >= 0.5.5, which AITER v0.1.31.post1 already pins; with that, all route tests pass on MI355X (273 s with a cold JIT cache)."
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-08T07:48:49Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-08T07:49:10Z",
+          "body": "✅ Triggered [Buildkite CI #109026](https://buildkite.com/vllm/ci/builds/109026) for commit `e69d703c0dda`."
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-08T09:26:14Z",
+          "body": "/ci retry"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-08T09:26:35Z",
+          "body": "✅ Queued 6 failed job(s) for retry in [Buildkite CI #109026](https://buildkite.com/vllm/ci/builds/109026)."
+        }
+      ],
+      "body": "<!-- markdownlint-disable -->\n\n### Motivation\n\nFollow-up to #69415, whose review asked for leaner CI tests (\"some of them look a bit excessive\", \"make sure we are following the minimalist style\"). The DeepSeek-V4.1 amd_kernels route tests were spread over two files and two CI commands (58 cases, 802 lines across the three test files), many of them repeating the same path at several row counts inside one route's range, restating constant tables, or reaching into private state.\n\nThe tests also barely ran in CI: the command only lived in `.buildkite/test-amd.yaml`, the upstream `test_areas` mirror of the same MI355 step neither ran them nor listed their source paths (the `post_load` import failure fixed in #72441 was only caught by `test-amd.yaml`), and amd-kernels was installed only in the `vllm-openai` image, not the test image, so every GPU test skipped.\n\n### Modifications\n\n- `tests/models/deepseek_v41/amd/`: merge `test_amd_kernels_routes_gpu.py` into `test_amd_kernels_routes.py`. The GPU tests now skip in their module fixture (gfx950 + amd_kernels op entries + AITER) instead of a module-wide mark, so the host tests run in the same file.\n- Row counts: test each route only on both sides of its range — router `[1, 1024, 1025]`, shared expert `[16, 192, 193]` (swiglu plan / stock plan / off), mHC seam `[16, 384, 385]`, wo_a+wo_b chain `[768, 769]`, grouped wo_a `[16, 1024]`.\n- Merge the three dense MXFP8 GEMM tests (wq_a on bf16 rows, indexer wq_b and wq_b on `norm_dual` codes) into one parametrized test. The old wq_a variant only compared when the route happened to serve, so it could pass without exercising it; each case now asserts whether the route serves.\n- Graph replay: one `_check_replay` helper (captured once, replayed on new inputs written in place, bitwise equal to an eager call), called from the router, shared-expert and wo_a+wo_b numerics tests, replacing two standalone replay tests and an inline capture.\n- Drop tests that restate constants or private state: `test_prerequisites` (the `needs` table; `resolve()` is covered in `tests/model_executor/`), `test_shared_expert_plan` (row thresholds, covered by the GPU boundary cases), `test_mhc_step_plan_is_consumed_once` (`__new__` + private `_step`), `test_prefill_warmup_sizes` (a literal `272`), `test_mhc_wo_b_chain_rows` (amd-kernels' blocker range), the second (epilogue) reference of the wo_a+wo_b chain test (covered by the grouped wo_a test), and the decoder-replay case of the aux-hidden-state deferral test.\n- `tests/model_executor/test_amd_kernels_routes.py`: drop `test_covered`; the warm-up switch's compile-hash check moves into `test_config_parses_and_hashes`.\n- `.buildkite/test-amd.yaml`: one command, `VLLM_ROCM_USE_AITER=1 pytest -v -s tests/models/deepseek_v41/amd/test_amd_kernels_routes.py`, and `vllm/model_executor/amd_kernels_routes.py` added to its source paths.\n- `.buildkite/test_areas/kernels.yaml`: the same command and source paths (`tests/models/deepseek_v41/amd/`, `vllm/models/deepseek_v41/amd/`, `vllm/model_executor/amd_kernels_routes.py`) in the AMD mirror `(MI355) DeepSeek V4 MoE Integration`.\n- `docker/Dockerfile.rocm`: amd-kernels (pure Python) moves to its own per-commit stage, copied into both `vllm-openai` and `test`, so the GPU tests run in CI instead of skipping; the pin stays in one place and is unchanged (`v20261207.03+84f1871`). With amd-kernels present the routes are on in the test image too, as they are in the served image.\n\nNo change outside `tests/`, the CI steps and the ROCm Dockerfile.\n\n### Result\n\n- 58 → 30 cases, 802 → 639 test lines, two CI commands → one per step.\n- With the image's pins (amd-kernels `v20261207.03+84f1871`, FlyDSL 0.5.5 as required by AITER v0.1.31.post1), all route tests pass on MI355X (locally with AITER 0.1.29.post1; the image's v0.1.31.post1 is exercised by this PR's CI): 24 + 6 passed in 273 s with a cold FlyDSL JIT cache (as in a fresh CI container), 58 s warm for the DeepSeek-V4.1 file. The MI355 step currently takes about 1.4 min against its 20 min timeout. amd-kernels `v20261207.03` fails to compile with FlyDSL 0.5.0 (`MLIRError: ... #rocdl.matrix_format<fp8_e4m3>`), so the test image must keep FlyDSL >= 0.5.5.\n- Earlier, with the same test files (then commit 6842afc8b8, now 9d08045859 after the rebase) and amd-kernels `v20261203.00+f439e0c`, the 12 numerics + replay cases passed 5 runs in a row. Without AITER the GPU tests skip and the host tests still run.\n\n```\n# amd-kernels v20261207.03+84f1871, FlyDSL 0.5.5, same test files as e69d703c0d\n$ VLLM_ROCM_USE_AITER=1 pytest -q tests/models/deepseek_v41/amd/test_amd_kernels_routes.py tests/model_executor/test_amd_kernels_routes.py\n30 passed, 34 warnings in 272.78s (0:04:32)\n$ VLLM_ROCM_USE_AITER=1 pytest -q tests/models/deepseek_v41/amd/test_amd_kernels_routes.py   # warm JIT cache\n24 passed, 28 warnings in 57.62s\n\n# amd-kernels v20261203.00+f439e0c, FlyDSL 0.5.0, same test files as 9d08045859\n$ VLLM_ROCM_USE_AITER=1 pytest -q tests/models/deepseek_v41/amd/test_amd_kernels_routes.py\n24 passed, 22 warnings in 68.59s (0:01:08)\n\n$ VLLM_ROCM_USE_AITER=0 pytest -q tests/models/deepseek_v41/amd/test_amd_kernels_routes.py\n4 passed, 20 skipped, 17 warnings in 0.55s\n\n$ pytest -q tests/model_executor/test_amd_kernels_routes.py\n6 passed, 17 warnings in 1.86s\n\n# before: the same test files as on main d83ffa9bd3\n$ pytest -q tests/model_executor/test_amd_kernels_routes.py tests/models/deepseek_v41/amd/test_amd_kernels_routes.py\n16 passed, 17 warnings in 5.98s\n$ VLLM_ROCM_USE_AITER=1 pytest -q tests/models/deepseek_v41/amd/test_amd_kernels_routes_gpu.py\n42 passed, 22 warnings in 77.38s (0:01:17)\n```\n\n---\n\n<details>\n<summary> Pull Request Checklist </summary>\n\n- [x] I used vLLM's `/pr-checklist` skill. (Mandatory for agents, optional for humans).\n- [x] AI assistance was used during the creation of this PR.\n\n- [x] **Design Fit:** Minimizes impact on core components, reuses existing functionality, and justifies added complexity.\n- [x] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.\n- [x] **Code Quality and Style:** Keeps code and comments clear and concise, and updates relevant documentation and examples.\n- [x] **Pull Request Contents:** Includes a brief summary and relevant links, supports claims with evidence, explains root causes and implementation trade-offs, and follows the contributing guide.\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    },
+    {
+      "repo": "Inferact/amd-kernels",
+      "number": 28,
+      "title": "[Bugfix] Run an entry's warm-up sizes largest first to avoid OOM",
+      "url": "https://github.com/Inferact/amd-kernels/pull/28",
+      "status": "Merged",
+      "created_at": "2026-12-02T04:23:50Z",
+      "merged_at": "2026-12-02T10:58:59Z",
+      "updated_at": "2026-12-02T10:59:00Z",
+      "base": "main",
+      "head": "warm-up-largest-first",
+      "labels": [],
+      "size": "+43/-1 in 2 files",
+      "review_decision": "APPROVED",
+      "reviews": [
+        {
+          "author": "Fangzhou-Ai",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "CANCELLED": 2,
+        "SUCCESS": 2
+      },
+      "commits": [
+        {
+          "date": "2026-12-02T04:21:25Z",
+          "headline": "warm_up: run an entry's warm-up sizes largest first"
+        }
+      ],
+      "recent_comments": [],
+      "body": "## Overview\n\n`_warm` runs an entry at each of its warm-up sizes in the order `sizes(mode)` returns them, usually smallest first, and frees the torch cache once at the end. Every call allocates its own buffers, and each is larger than any block the caching allocator already holds, so it maps a new segment and the cache grows by the sum of all sizes. Running the sizes largest first lets every later size reuse the first size's blocks.\n\nThe same pattern in vLLM's DeepSeek-V4.1 prefill GEMM warm-up (272 sizes, outputs up to 2 GiB) grew the cache to 180 GiB on a DEP8 rank and caused random startup OOMs (fixed on the vLLM side in vllm-project/vllm#71210). The entries here are small: on a DeepSeek-V4.1-Flash DEP8 startup with ba58826, the largest growth of one entry's warm-up was 0.96 GiB (`gemm/bf16_n129280_k5120`). This change keeps entries with more or larger prefill sizes from reaching that point.\n\n## Changes\n\n- `_warm` sorts the sizes largest first. The recording pass, the worker queue, the per-size load pass and the final compile-only pass all follow this order. The set of sizes is unchanged.\n- `tests/test_warm_up_order.py`: an entry that allocates `(n, 8192)` at 64 sizes; the cache must grow by less than 2x its largest buffer (8.1 GiB, 16x the limit, smallest first).\n\n## Validation\n\nMI355X: `pytest tests/test_warm_up_order.py tests/test_entry_convention.py tests/attention/mla_decode_common/test_warm_up.py tests/attention/compressor_insert_d512_idx128_rot64/test_entry_warm_up.py` → `41 passed in 43.27s`.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    },
+    {
+      "repo": "Inferact/amd-kernels",
+      "number": 32,
+      "title": "[Kernel][DSv4.1] Fused EP8 MoE for the 128-expert top-3 DSpark draft layers",
+      "url": "https://github.com/Inferact/amd-kernels/pull/32",
+      "status": "Merged",
+      "created_at": "2026-12-03T06:34:15Z",
+      "merged_at": "2026-12-03T23:43:46Z",
+      "updated_at": "2026-12-04T02:13:23Z",
+      "base": "main",
+      "head": "fused-ep-h5120-i2304-e16-top3",
+      "labels": [],
+      "size": "+1926/-2 in 14 files",
+      "review_decision": "APPROVED",
+      "reviews": [
+        {
+          "author": "Fangzhou-Ai",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "CANCELLED": 2,
+        "SUCCESS": 2
+      },
+      "commits": [
+        {
+          "date": "2026-12-03T06:32:46Z",
+          "headline": "moe: fused EP8 MoE for the 128-expert top-3 draft layers"
+        }
+      ],
+      "recent_comments": [],
+      "body": "## Overview\n\nThe DeepSeek-V4.1-Flash DSpark draft has 3 MoE layers with 128 experts and top-3 routing (16 experts per rank on DEP8). `amd_kernels.moe.expert_parallel` covered only the target layers' key `(8, 5120, 2304, 6)`. vLLM therefore logs `amd_kernels fused_ep8 off for model.layers.4x.ffn.experts: expert_parallel: no shape package for (8, 5120, 2304, 3)` and runs the draft layers on AITER MegaMoEV2's staged path: prepare, stage 1, stage 2 and combine, four launches per layer.\n\nIn a DEP8 c512 decode profile, those three layers take 583 us per step after removing cross-rank wait. That is the largest DSpark cost in the step.\n\nThis PR adds `moe/fused_ep_mxfp4_h5120_i2304_e16_top3_ranks8` and routes `(8, 5120, 2304, 3)` to it. It is the shape variant of the top-6 fused EP kernel (rule 5), with the same protocol and tile bodies, `E = 16` and `TOPK = 3`. vLLM picks it up with no change: `akr_experts.post_load` already tries the draft model's MegaMoE layers.\n\n## Changes\n\n- New `amd_kernels/moe/fused_ep_mxfp4_h5120_i2304_e16_top3_ranks8` (`kernel.py`, `host.py`, `reference.py`, README), copied from the top-6 package:\n  - `E, TOPK = 16, 3`;\n  - the kernel name carries `top3`;\n  - the 64-row tier serves up to 640 tokens instead of 448 (sweep below).\n- `mxfp4_experts_common/host.py`: `_FUSED_EP` gains `(8, 5120, 2304, 3)`.\n- Tests: `tests/moe/fused_ep_mxfp4_h5120_i2304_e16_top3_ranks8`, and the vLLM call `expert_parallel_blocker(8, 5120, 2304, 3, 16, 1024)` in `tests/test_op_entries.py`. The 8-GPU target is in `tools/ci/targets.tsv`.\n- Benchmarks: `benchmark_experts.py` and `benchmark_timeline.py` for the new shape.\n\n## Performance\n\n8 x MI355X, one MoE layer, bf16 rows in, graph replay of 40 distinct inputs, us per call (max over ranks), median of A B B A rounds. The baseline is AITER MegaMoEV2 built as vLLM builds it for the draft layers (`max_tok_per_rank` = `next_power_of_2(max_num_batched_tokens)` = 32768; the fixed-slot runtime does not apply to this plan). Both sides get the same weights, rows and routes.\n\nThe draft runs 5 rows per request, so c512 (about 22-33 requests per rank) serves 110-165 rows per rank.\n\n| T per rank | 5 | 40 | 80 | 160 | 320 | 640 | 1024 |\n|---|---|---|---|---|---|---|---|\n| MegaMoEV2, uniform | 156.8 | 194.1 | 205.0 | 227.4 | 258.8 | 323.9 | 384.3 |\n| this PR, uniform | 58.1 | 76.6 | 85.3 | 96.5 | 118.7 | 191.0 | 292.2 |\n| speedup | 2.70x | 2.53x | 2.40x | 2.36x | 2.18x | 1.70x | 1.32x |\n| MegaMoEV2, zipf 1.2 | 154.9 | 202.7 | 248.7 | 311.3 | 403.8 | 534.9 | 729.1 |\n| this PR, zipf 1.2 | 52.7 | 82.9 | 101.8 | 136.0 | 202.0 | 360.9 | 552.4 |\n| speedup | 2.94x | 2.44x | 2.44x | 2.29x | 2.00x | 1.48x | 1.32x |\n| MegaMoEV2, all routes on rank 0 | 177.3 | 244.2 | 334.7 | 504.6 | 620.7 | 968.8 | 1440.2 |\n| this PR, all routes on rank 0 | 65.3 | 123.6 | 149.6 | 250.0 | 447.2 | 827.8 | 1267.6 |\n| speedup | 2.72x | 1.98x | 2.24x | 2.02x | 1.39x | 1.17x | 1.14x |\n\n### Tier sweep (us, same setup, 20 inputs)\n\n| T | 32-row tier (uniform / zipf / hot) | 64-row tier | 128-row tier |\n|---|---|---|---|\n| 160 | 97.7 / 144.2 / 318.0 | 97.5 / 137.0 / 252.5 | 130.3 / 166.9 / 250.1 |\n| 320 | 147.1 / 237.2 / 586.9 | 119.7 / 203.3 / 449.9 | 152.0 / 243.0 / 433.2 |\n| 640 | 228.4 / 433.3 / 1116.9 | 191.9 / 363.4 / 827.6 | 204.5 / 379.3 / 813.6 |\n| 1024 | 327.1 / 681.9 / 1618.1 | 280.5 / 566.0 / 1285.4 | 292.6 / 557.5 / 1271.8 |\n\nThe 64-row tier wins at 160-640 except all-on-one-rank routing from 320 tokens (1-4 % behind), so it now serves up to 640 tokens. At 1024 the two are within 4 %, and the 128-row tier stays. Variants of the 32- and 64-row tiers (16-column pairs, GEMM2 columns, ring depth, prefetch, uncached weights) were within 1 % or slower.\n\n## Serving decode profile\n\n**Decode profile with all four DSpark changes** (this PR, and the vLLM PRs vllm-project/vllm#71560, vllm-project/vllm#71581 and vllm-project/vllm#71525: SWA decode metadata, context KV, draft post-mix) on the same serving branch, against that branch without them; AgentX c512 trace replay, 166 / 164 decode steps, us per decode step at the same batch (setup below):\n\n| per decode step (us) | without | with all four | change |\n|---|---:|---:|---:|\n| draft MoE: router + dispatch + experts + combine, 3 layers (this PR) | 607.3 | 307.8 | −299.5 |\n| DSpark draft total | 1711.0 | 1229.8 | −481.2 |\n| whole decode step GPU work | 16425.3 | 15895.8 | −529.5 |\n\nAll four together: DSpark draft 1711.0 → 1229.8 us per decode step (−28.1 %); whole decode step GPU work 16425.3 → 15895.8 us (−3.2 %); target model graph 14130.7 vs 14184.7 us (unchanged).\n\n**AgentX c512, 3600 s, with all four DSpark changes** (same serving branch and node, without vs with the four changes, one run each):\n\n| | without | with all four | change |\n|---|---:|---:|---:|\n| Requests/s | 20.25 | 20.50 | +1.2 % |\n| Total tok/s/GPU | 355,434 | 361,270 | +1.6 % |\n| Output tok/s/GPU | 2601.9 | 2638.1 | +1.4 % |\n| Interactivity p50 / p90 (tok/s/user) | 149.9 / 127.0 | 156.6 / 134.1 | +4.5 % / +5.6 % |\n| TPOT p50 / p90 (ms) | 6.67 / 7.87 | 6.38 / 7.46 | −4.3 % / −5.2 % |\n| TTFT p50 / p90 (s) | 1.51 / 4.82 | 1.50 / 4.35 | −0.7 % / −9.8 % |\n\nSetup: 8 x MI355X DEP8, AgentX c512 trace replay (agentx-fast, 1200 s) through vllm-router, cross-DP prefill hold, no EPLB, `\"rejection_sample_method\":\"synthetic\",\"synthetic_acceptance_length\":3.51`. Three 60-step torch profiler windows at 600 / 690 / 780 s into the replay per arm. Decode-only steps; graph kernels take the min over the 8 ranks, eager kernels the median. Each part is fitted linearly on the largest rank's decode request count with one slope for both arms and read at 26 requests (the arms averaged 28.7 and 24.8).\n\nAgentX c512 3600 s: the InferenceX DEP8 c512 recipe of SemiAnalysisAI/InferenceX#5323 (vllm-router consistent_hash, cross-DP prefill hold with weight 0.16 and max-wait 1.0 s, no EPLB, `expert_plan_S49`), synthetic rejection at acceptance length 3.51 as InferenceX injects it for throughput runs, `agentx-harness==1.0.14`, full warm-up. The arm without the four changes is within 3 % of that recipe's CI run (355,434 vs about 358.3K total tok/s/GPU, p90 interactivity 127.0 vs 130.6).\n\n## Validation\n\nMI355X x 8:\n- `pytest tests/test_op_entries.py tests/test_entry_convention.py tests/test_op_entries_prepare.py` → `133 passed`.\n- `pytest tests/moe/fused_ep_mxfp4_h5120_i2304_e16_top3_ranks8`:\n  - With the routes to rank 2's experts moved to rank 3 → `2 passed`. This covers reference cosine, two runs, a run after other tokens, graph replay with new inputs, and no compile after warm-up.\n  - Unmodified, the reference checks pass, but the bitwise checks fail. The output only differs in slots whose expert is on GPU 2.\n- GPU 2 of this node is faulty. The single-GPU `tests/moe/mxfp4_h5120_i2304_e48_top6` and `tests/moe/mxfp4_h5120_i2304_e16_top3` pass 127/127 on GPUs 0, 1 and 3-7, and fail 54/127 on GPU 2 (two runs of the same call differ). The top-6 fused EP test on main fails the same way on this node. Please run the 8-GPU target in CI on a healthy node.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    },
+    {
+      "repo": "Inferact/amd-kernels",
+      "number": 35,
+      "title": "[Docs] Op entries guide and adding a kernel",
+      "url": "https://github.com/Inferact/amd-kernels/pull/35",
+      "status": "Merged",
+      "created_at": "2026-12-05T03:23:24Z",
+      "merged_at": "2026-12-07T04:50:22Z",
+      "updated_at": "2026-12-07T04:50:22Z",
+      "base": "main",
+      "head": "docs-op-entries",
+      "labels": [],
+      "size": "+233/-0 in 3 files",
+      "review_decision": "",
+      "reviews": [],
+      "checks": {
+        "CANCELLED": 2,
+        "SUCCESS": 2
+      },
+      "commits": [
+        {
+          "date": "2026-12-05T03:22:16Z",
+          "headline": "docs: op entries guide and adding a kernel (English and Chinese)"
+        },
+        {
+          "date": "2026-12-06T12:11:01Z",
+          "headline": "docs: drop the Chinese translation of the op entries guide"
+        }
+      ],
+      "recent_comments": [],
+      "body": "## Overview\n\nA guide to the op-entry contract (issue #11, the convention of #18) for people adding a kernel or calling one:\n\n- `docs/op_entries.md`: the category / family / shape-package layers; what an entry provides (`<op>`,\n  `<op>_blocker`, `<op>_shapes`, `prepare_<op>`); `Routes` and `Rows`; the blocker rules; `Prepared` handles; how a\n  caller uses an entry (load-time `prepare_*`, per-call `blocker`, lazy import, static row counts, collectives decided\n  the same on every rank); step lists for adding a shape to an existing op and for adding a new op; a checklist and FAQ.\n- `README.md` and `amd_kernels/README.md` (\"Op entries\") link to it.\n\nThe pages state the rules and link to the code (`routes.py`, `tests/test_entry_convention.py`, the\n`clamp_silu_mul_mxfp8` family as the worked example) instead of copying signatures, shape tables or row ranges, so\nthey do not go stale when kernels change. vLLM's side of the integration is left to vLLM's docs, linked from the page\n(`docs/features/amd_kernels.md`, added by vllm-project/vllm#69415).\n\n## Validation\n\n- Every relative link resolves to a file in this branch.\n- The three Mermaid diagrams render with `@mermaid-js/mermaid-cli`.\n- The host-only test command the guide gives runs as written:\n\n```bash\nHIP_VISIBLE_DEVICES= python3 -m pytest -q tests/test_entry_convention.py tests/test_op_entries.py tests/test_op_entries_prepare.py\n133 passed\n```\n\nDocs only; no code changes.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    },
+    {
+      "repo": "Inferact/amd-kernels",
+      "number": 36,
+      "title": "[Agents] add-kernel skill: the workflow for adding a kernel or an op entry",
+      "url": "https://github.com/Inferact/amd-kernels/pull/36",
+      "status": "Merged",
+      "created_at": "2026-12-05T03:37:52Z",
+      "merged_at": "2026-12-07T04:50:57Z",
+      "updated_at": "2026-12-07T04:50:57Z",
+      "base": "main",
+      "head": "agent-skill-add-kernel",
+      "labels": [],
+      "size": "+118/-0 in 3 files",
+      "review_decision": "",
+      "reviews": [],
+      "checks": {
+        "CANCELLED": 2,
+        "SUCCESS": 2
+      },
+      "commits": [
+        {
+          "date": "2026-12-05T03:37:39Z",
+          "headline": "agents: add-kernel skill for adding a kernel or an op entry"
+        }
+      ],
+      "recent_comments": [],
+      "body": "## Overview\n\nAn agent skill for adding a kernel to amd-kernels, so that an agent asked to \"add a kernel / support a new shape / add\nan op entry\" follows this repository's process:\n\n- `.agents/skills/add-kernel/SKILL.md`: the order of work with a gate after each step:\n  1. decide the case (a new shape package for an existing op, or a new `*_common` family; whether it needs\n     `prepare_<op>`, `Rows`, attribution) and confirm it with the user;\n  2. `reference.py` and the contract test first;\n  3. the FlyDSL kernel and its host with `warm_up.entry`, tested on the served shapes, padding rows, graph replay and\n     warm-up;\n  4. the entry: a `Routes` line (existing op) or a new family re-exported from its category, gated by the host-only\n     convention tests;\n  5. a graph-replay benchmark, then `Rows`; the agent stops and asks for the measurement instead of writing numbers;\n  6. the package README and the index line;\n  7. a PR checklist, and a short \"do not\" list.\n- `.claude/skills/add-kernel`: a symlink to it, so Claude Code discovers the skill (the same layout vLLM uses:\n  skills in `.agents/skills/`, linked from `.claude/skills/`).\n- `AGENTS.md`: one line pointing every agent to the skill.\n\nThe skill links the rules (README \"Kernel rules\", `AGENTS.md`, `docs/op_entries.md`) and the smallest complete example\n(`activation/clamp_silu_mul_mxfp8_i2304` and its family, tests and benchmark) instead of restating them, so there is\none place to change a rule.\n\n**Depends on #35**, which adds `docs/op_entries.md`; until it merges, that one link in the skill does not resolve.\n\n## Validation\n\n- Every other relative link in the skill resolves, and the example package, family, tests, benchmark and the\n  `test_warmup_no_compile_after` test it names exist.\n- The host-only command the skill gives runs as written:\n\n```bash\nHIP_VISIBLE_DEVICES= python3 -m pytest -q tests/test_entry_convention.py tests/test_op_entries.py tests/test_op_entries_prepare.py\n133 passed\n```\n\nAgent instructions only; no code changes.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    },
+    {
+      "repo": "Inferact/amd-kernels",
+      "number": 41,
+      "title": "[Refactor] Remove outdated op-entry names and call forms kept for previous vLLM bridge PRs",
+      "url": "https://github.com/Inferact/amd-kernels/pull/41",
+      "status": "Open",
+      "created_at": "2026-12-08T08:37:12Z",
+      "merged_at": null,
+      "updated_at": "2026-12-08T08:57:35Z",
+      "base": "main",
+      "head": "remove-previous-entry-names",
+      "labels": [],
+      "size": "+135/-517 in 77 files",
+      "review_decision": "",
+      "reviews": [],
+      "checks": {
+        "QUEUED": 2,
+        "SUCCESS": 1
+      },
+      "commits": [
+        {
+          "date": "2026-12-08T08:20:06Z",
+          "headline": "Remove the previous op-entry names and call forms (#18 compatibility)"
+        }
+      ],
+      "recent_comments": [],
+      "body": "## Overview\n\n#18 moved every op entry onto one convention and kept the previous names and call forms for one tag so that the vLLM branches of the time kept working: `routes.renamed` aliases for the old names (warning once) and `routes.previous_form` wrappers that let a blocker still answer its old integer / reduced call form. vLLM main now calls amd_kernels only through the new names and forms (vllm-project/vllm#69415, pinned to `v20261203.00+f439e0c`), so this PR removes the compatibility layer, as #18 announced (\"The previous names go away in the next tag\").\n\n## Changes\n\n- `routes.py`: remove `renamed`, `previous_form`, `arity` and `_warn_once`.\n- Families: remove the 48 aliases (45 `*_unsupported_reason`, `router_sigmoid_bias_topk_weight_reason`, `mxfp8_postmix_blocker`, `mxfp4_indexer_blocker`) and their re-exports, and the 14 `@previous_form` decorators with the helpers only they used (`_ints`, `_integer_form`, `_weight_form`, `_na_form`, `_requests_form`). The blocker bodies are unchanged.\n- `q_rope_mxfp4_quant_blocker` takes `(q, positions, cos_sin_cache)` only (its previous `(q, cos_sin_cache)` form was handled inline).\n- Tests: drop the alias tests; `tests/test_op_entries.py` and `tests/test_op_entries_prepare.py` call the blockers in their op-argument form (load-time checks through `prepare_mxfp4_indexer_topk`, `prepare_mxfp4_expert_weights` and `bf16_gemm_weight_blocker`); `tests/test_entry_convention.py::test_no_previous_names` checks that no family exports a `*_unsupported_reason` name.\n- `amd_kernels/README.md`: drop the note on previous names; the KDA verify README names `kda_verify_rmsnorm_blocker`.\n\n## Callers\n\n- vLLM main: no previous name and no previous call form (the 14 blockers that had one are called with their op arguments, e.g. `bf16_gemm_f32_bf16_blocker(x, w, None, out_b)`, `mhc_post_pre_rmsnorm_blocker(rows, aux_mean=...)`).\n- Open vLLM PRs that use amd_kernels (#67850, #68553, #71505, #71891, #71957, #72023, #72446, #72621): none uses a previous name or form.\n- vllm-project/vllm#69172 (Kimi-K3.1, last updated before #18) still uses 44 `*_unsupported_reason` names. Each was a pure alias, so the update is a rename to `*_blocker` (and `router_sigmoid_bias_topk_weight_reason` -> `router_sigmoid_bias_topk_weight_blocker`) when that PR moves its amd_kernels pin past this change.\n\n## Validation\n\nMI355X, vLLM ROCm nightly container. The full run used the container's FlyDSL 0.5.0; after upgrading it to 0.5.5 (the floor of #39) every test that had failed on main or here was run again on both.\n\n- Host only: `HIP_VISIBLE_DEVICES= pytest tests/test_entry_convention.py tests/test_op_entries.py tests/test_op_entries_prepare.py` -> 133 passed.\n- Every `*_common` family, the entry tests, `kda_verify_rmsnorm_h12_d128` and `sparse_mla_decode_fp8kv_h64_d512_rot64` on one GPU, FlyDSL 0.5.0: main 2127 passed / 115 failed / 12 skipped (2254 tests); this PR 2095 passed / 113 failed / 12 skipped (2220 tests, 34 alias tests removed). The failures were FlyDSL 0.5.0 compile errors on the new ROCDL syntax (`sparse_mla_decode_fp8kv_h64_d512_rot64`, MXFP8 GEMM folder entries, `bf16_skinny_common`) plus `gemm/mxfp8_common/test_shared_expert_rows.py::test_fp64_entries_graph` (below).\n- The 123 tests that failed on either side, again with FlyDSL 0.5.5: main 119 passed / 4 failed, this PR 122 passed / 1 failed; every remaining failure is `test_fp64_entries_graph`.\n- `test_fp64_entries_graph` is flaky on main as well: the profiler capture of the second call misses the GEMM kernel (empty list, or only the quant kernel), so `_ran(...)` is False for a different subset on every run. Whole file (90 tests) twice with FlyDSL 0.5.5: main 10 and 12 failed, this PR 8 and 18 failed.\n- vLLM main's `tests/models/deepseek_v41/amd/test_amd_kernels_routes.py` and `tests/model_executor/test_amd_kernels_routes.py` with this revision on `PYTHONPATH`: with FlyDSL 0.5.0, same result as main (19 passed, the same 11 failed on the compile errors); the 11 again with FlyDSL 0.5.5: 11 passed on main and here. With main, `-W error:amd_kernels:DeprecationWarning` raises nothing, i.e. vLLM main calls no previous name or form.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    }
+  ]
+}

@@ -56,6 +56,9 @@ STAGES: list[tuple[str, str, list[Skill]]] = [
         ("vllm-official-blog-writer", "post for the vLLM blog", "写 vLLM 官方英文博客", False),
         ("vllm-perf-optimize-report-writer", "teach-back perf tutorial", "复盘优化写成教程", False),
     ]),
+    ("8 Report", "8 汇报进展", [
+        ("vllm-weekly-progress-report", "weekly PR progress table", "周会 PR 进展周报", False),
+    ]),
 ]
 
 MAINTAINER: tuple[str, str, list[Skill]] = ("Review", "审核 PR", [
