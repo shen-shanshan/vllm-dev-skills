@@ -2,7 +2,7 @@
 
 vLLM 是目前最流行的大模型推理框架之一。作为一个高速迭代的大型开源项目，它的代码库庞大、模块繁多：读懂一个 Feature 的实现路径往往需要好几天，而找任务、搭环境、跑 Benchmark、写 PR 描述、做 Review 这些围绕代码的工作，占用的时间并不比写代码少。
 
-在参与 vLLM 社区开发的过程中，我把这些工作中可以沉淀的部分逐步做成了 Claude Code 的 Skill，放在 vllm-dev-skills 这个仓库中，并搭建了一个项目网站，可以在线阅读工作流介绍和这些 Skill 生成的 vLLM 特性与模型技术文档。上一版介绍是按分类逐个讲 Skill 的；而现在仓库里已经有 20 个 vLLM 相关的 Skill，我的用法也变了：大部分 Skill 不再需要手动输入 `/Skill名称` 去触发，而是在开发过程中由 Agent 根据任务自动选用，Skill 之间也会互相调用。所以这一版换个角度，把这些 Skill 串成一条完整的工作流，介绍每个 Skill 在工作流中的位置和用法，顺带聊聊我对“什么时候该用 AI 自动化”以及“为什么要写技术博客”的一些想法。
+在参与 vLLM 社区开发的过程中，我把这些工作中可以沉淀的部分逐步做成了 Claude Code 的 Skill，放在 vllm-dev-skills 这个仓库中，并搭建了一个项目网站，可以在线阅读工作流介绍和这些 Skill 生成的 vLLM 特性与模型技术文档。上一版介绍是按分类逐个讲 Skill 的；而现在仓库里已经有 21 个 vLLM 相关的 Skill，我的用法也变了：大部分 Skill 不再需要手动输入 `/Skill名称` 去触发，而是在开发过程中由 Agent 根据任务自动选用，Skill 之间也会互相调用。所以这一版换个角度，把这些 Skill 串成一条完整的工作流，介绍每个 Skill 在工作流中的位置和用法，顺带聊聊我对“什么时候该用 AI 自动化”以及“为什么要写技术博客”的一些想法。
 
 > - vLLM：https://github.com/vllm-project/vllm
 > - vllm-dev-skills：https://github.com/shen-shanshan/vllm-dev-skills
@@ -40,7 +40,7 @@ image
 - **作为 vLLM Maintainer**：Review 社区 PR 时使用的 3 个 Skill；
 - **让工作流持续进化**：发现新的重复操作后，用 `skill-creator` 把它做成新的 Skill 加入工作流。
 
-图中浅绿色的是 AMD/ROCm 专用的 Skill，浅蓝色的是通用 Skill；虚线表示自动调用：`vllm-rocm-code-dev` 写完代码后会自动调用 `vllm-pr-desc-generator`，`infx-bench-script-generator` 生成测试脚本后、开跑之前会自动调用 `infx-config-alignment`。
+图中浅绿色的是 AMD/ROCm 专用的 Skill，浅蓝色的是通用 Skill；虚线表示自动调用：`vllm-rocm-code-dev` 写完代码后会自动调用 `vllm-pr-desc-generator`，`infx-bench-script-generator` 生成测试脚本后、开跑之前会自动调用 `infx-bench-config-alignment`。
 
 使用时，只需要用自然语言描述当前要做的事情，Agent 会根据每个 Skill 的描述自动选用合适的 Skill。比如说一句“我刚进入 vLLM ROCm Nightly 容器，帮我初始化开发环境”，就会触发 `vllm-rocm-env-prepare`。只有想强制指定某个 Skill 时，才需要在末尾加上 `/Skill名称`。
 
@@ -142,7 +142,7 @@ InferenceX 的 Benchmark Recipe 默认通过 Slurm 来调度。如果只想在�
 
 输出样例：dsv4_vllm_mi355x-fp4-mtp_agentic_override_dep8_c64。
 
-**`infx-config-alignment`：开跑前对齐 CI 配置。**
+**`infx-bench-config-alignment`：开跑前对齐 CI 配置。**
 
 在本地跑 InferenceX 测试，往往是为了和某个 CI 结果比较：要么验证自己的优化相对 CI 基线有没有收益，要么和其它推理引擎的 CI 数据对比。这时最怕的是本地和 CI 除了要测的改动之外，还有别的配置不一致。我就踩过一次坑：本地基线没有设置 Synthetic 接受长度 3.51，用的还是 `agentx-harness` 1.0.12，p90 Interactivity 跑出 112，而 CI 是 130.6，差了十几个百分点；把配置对齐之后，本地结果和 CI 的差距缩小到 3% 以内。
 
@@ -157,6 +157,17 @@ InferenceX 的 Benchmark Recipe 默认通过 Slurm 来调度。如果只想在�
 7. 对比对象的数据：使用对方 CI 跑出来的数据，而不是对方 PR 描述中的本地参考值。
 
 核对结果会整理成一张对照表，除了本次要测的改动和无法对齐的部分，其余差异都要先修正；我确认之后，Agent 才会开始跑测试。在图中，它和 `infx-bench-script-generator` 之间的虚线表示：生成脚本之后、开跑之前，会自动进行这一步检查。
+
+**`infx-curve-data-collector`：汇总 AgentX 曲线数据。**
+
+InferenceX Dashboard 上的 AgentX 结果是一条曲线：横轴是 P90 Interactivity（tok/s/user），纵轴默认是 Total Tokens per $1 TCO（tok/$），每个并发点对应曲线上的一个点。本地跑完一组并发点之后，想把自己的结果画成同样的曲线，和 CI 或其它推理引擎放在一起对比，就要从每个并发点的结果 JSON 里把这两个数取出来。麻烦在于本地结果 JSON 里根本没有 tok/$ 这一项，它是 Dashboard 现算的；而 JSON 里现成的 `intvty.p90` 也不能直接用，因为旧版 Harness 输出的是 `P90(1/ITL)`，百分位的方向是反的。
+
+所以跑完一个或一组并发点的 AgentX 测试后，我会手动调用这个 Skill，告诉它这条曲线的 Line ID 和 Line Name。它会找到本次测试的所有结果 JSON，按 Dashboard 的算法计算两个指标，并把它们写进一个四列（Line ID、Line Name、Y、X）的 CSV 文件，每个并发点一行：
+
+1. Y：单卡总吞吐 × 3600 / 每芯片小时成本，成本默认使用 Dashboard 的 Owning at Large Hyperscaler Volume 档位（MI355X 为 $1.5），也可以切换到 3 年租赁档位；
+2. X：`1 / P90(full-response ITL)`，和 Dashboard 入库时的处理方式一致。
+
+同时它会打印一张核对表，提示同一个并发点有多份结果（混入了别的运行）、测试时长不足 3600 秒（如 1200 秒的筛选运行）这类问题，避免把不该进曲线的点画进去。
 
 **`vllm-benchmark-result-analysis`：对比改动前后的结果。**
 

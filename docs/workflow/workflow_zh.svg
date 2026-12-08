@@ -83,12 +83,15 @@
   <text x="630" y="456" class="c">infx-bench-script-generator</text>
   <text x="630" y="474" class="c">生成 InferenceX 测试脚本</text>
   <rect x="780" y="440" width="260" height="50" class="n-rocm" rx="6"/>
-  <text x="910" y="456" class="c">infx-config-alignment</text>
+  <text x="910" y="456" class="c">infx-bench-config-alignment</text>
   <text x="910" y="474" class="c">开跑前对齐 CI 配置</text>
   <rect x="80" y="510" width="980" height="70" class="ct-row"/>
-  <rect x="220" y="520" width="260" height="50" class="n-skill" rx="6"/>
-  <text x="350" y="536" class="c">vllm-benchmark-result-analysis</text>
-  <text x="350" y="554" class="c">对比改动前后的结果</text>
+  <rect x="220" y="520" width="260" height="50" class="n-rocm" rx="6"/>
+  <text x="350" y="536" class="c">infx-curve-data-collector</text>
+  <text x="350" y="554" class="c">汇总 AgentX 曲线数据</text>
+  <rect x="500" y="520" width="260" height="50" class="n-skill" rx="6"/>
+  <text x="630" y="536" class="c">vllm-benchmark-result-analysis</text>
+  <text x="630" y="554" class="c">对比改动前后的结果</text>
   <rect x="80" y="590" width="980" height="70" class="ct-row"/>
   <rect x="100" y="600" width="100" height="50" class="n-key"/>
   <text x="150" y="625" class="c w">6 提交代码</text>

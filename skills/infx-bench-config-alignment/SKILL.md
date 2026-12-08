@@ -1,5 +1,5 @@
 ---
-name: infx-config-alignment
+name: infx-bench-config-alignment
 description: >
   Before any local InferenceX benchmark run (especially AgentX / agentic runs) that will be
   compared with an InferenceX CI result, diff the local setup against that CI config item by

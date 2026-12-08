@@ -44,7 +44,8 @@ STAGES: list[tuple[str, str, list[Skill]]] = [
     ("5 Test", "5 测试验证", [
         ("vllm-test-generator", "unit tests for the change", "为改动生成 UT", False),
         ("infx-bench-script-generator", "InferenceX bench scripts", "生成 InferenceX 测试脚本", True),
-        ("infx-config-alignment", "align with InferenceX CI", "开跑前对齐 CI 配置", True),
+        ("infx-bench-config-alignment", "align with InferenceX CI", "开跑前对齐 CI 配置", True),
+        ("infx-curve-data-collector", "AgentX results to curve CSV", "汇总 AgentX 曲线数据", True),
         ("vllm-benchmark-result-analysis", "before / after comparison", "对比改动前后的结果", False),
     ]),
     ("6 Submit", "6 提交代码", [
@@ -230,8 +231,8 @@ def build(lang: str) -> str:
     svg.path(f"M{sx + NODE_W},{s_y} H{gutter} V{e_y} H{dx + NODE_W}", "e-auto")
     svg.text((dx + NODE_W + gutter) // 2, e_y - 12, t["auto"])
 
-    # Dashed edge: infx-bench-script-generator -> infx-config-alignment (checked before every run)
-    (ax, ay), (bx, _) = pos["infx-bench-script-generator"], pos["infx-config-alignment"]
+    # Dashed edge: infx-bench-script-generator -> infx-bench-config-alignment (checked before every run)
+    (ax, ay), (bx, _) = pos["infx-bench-script-generator"], pos["infx-bench-config-alignment"]
     svg.path(f"M{ax + NODE_W},{ay + NODE_H // 2} H{bx}", "e-auto")
 
     # Maintainer section
