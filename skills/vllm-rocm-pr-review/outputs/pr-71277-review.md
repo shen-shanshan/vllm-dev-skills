@@ -3,7 +3,7 @@ pr: 71277
 repo: vllm-project/vllm
 head_sha: ad1ccb9fd428f297bdc6cb75de6675ede8511e1c
 verdict: needs-work
-reviewed_at: 2026-12-07T03:08:44Z
+reviewed_at: 2026-12-08T03:09:05Z
 skill: vllm-rocm-pr-review
 ---
 
@@ -101,7 +101,7 @@ sequenceDiagram
 ## 5. 评论区讨论亮点 (Discussion Highlights)
 
 - 目前没有实质性的人工 review 评论：只有 github-actions 欢迎信息、作者自己触发的 `/ci run` / `/ci retry`，以及 claude[bot] 的"fork PR 不自动 review"提示。
-- CI（Buildkite #108034，head `ad1ccb9fd4`）：307 pass / 4 fail / 1 skipping。失败项为 `(H100) Fusion E2E TP2 Quick`、`(H100) V1 Attention`、`Check every test ran` 以及汇总的 `buildkite/ci/pr`；AMD MI300/MI355 的作业全部通过。失败原因见 §7 的 CI 备注。
+- CI（Buildkite #108034，head `ad1ccb9fd4`）：2026-12-07 作者 `/ci retry` 之后，两个 H100 作业（`Fusion E2E TP2 Quick`、`V1 Attention`）重跑通过，说明是偶发失败；目前只剩 `Check every test ran` 和汇总的 `buildkite/ci/pr` 失败。AMD MI300/MI355 的作业全部通过。见 §7 的 CI 备注。
 
 ## 6. 风险与潜在问题 (Risk Analysis)
 
@@ -152,10 +152,10 @@ sequenceDiagram
 - **问题**: `rocm_aiter_moe.py:630-637` 在开关开启时用 `self.moe_config.hidden_dim == K * 2` 判断输入是否为 packed FP4，而不是依据 prepare 的实际决定。目前这个判断是对的：ROCm 上 `moe_runner._maybe_pad_hidden_states` 总会把激活 pad 到 `hidden_dim`（`skip_forward_padding` 只对 CUDA 的 FlashInfer TRT-LLM MXFP4 生效），BF16 路径的 K 永远等于 `hidden_dim`。但这是跨文件的隐式约定。
 - **行动**: 建议作者加一行注释说明这个约定（ROCm 激活总是 pad 到 `hidden_dim`），或者由 prepare 把"本次是否 packed"显式传给 experts。
 
-**📝【CI】3 个失败作业需要归因** `[推测]`
+**📝【CI】`Check every test ran` 仍然失败** `[推测]`
 
-- **问题**: `(H100) Fusion E2E TP2 Quick`、`(H100) V1 Attention`、`Check every test ran` 失败。本 PR 的新分支都受 `current_platform.is_rocm()` 与开关门控，CUDA 上唯一的变化是 `naive_dp_ep.py` 多了一个模块级 import，因此两个 H100 失败大概率与本 PR 无关。Buildkite 日志无法公开读取，`Check every test ran` 是否和新增测试文件的 CI 归属有关，无法静态确认。
-- **行动**: 建议 review 时追问作者：这 3 个作业在同一时间窗口的 main 上是否也失败，以及 `Check every test ran` 的具体报错。
+- **问题**: retry 之后两个 H100 作业已通过（偶发失败，与本 PR 无关），只剩 `Check every test ran` 失败（重跑后仍失败，耗时约 1 分半，说明是确定性失败）。这个检查通常确认每个测试文件都至少被一个 CI step 覆盖，而前面 ⚠️【测试】已经指出新增的 GPU 测试文件没有被任何 AMD CI step 引用，两者很可能是同一个原因。Buildkite 日志无法公开读取，无法静态确认。
+- **行动**: 建议作者查看这一步的报错；如果确实是新测试文件没有 CI 归属，把它加进 `(MI355 DPX) FP4 and INT4 MoE Kernels` step 就能一并解决。
 
 ## 8. 结论 (Verdict)
 
