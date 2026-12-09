@@ -1,9 +1,9 @@
 ---
 pr: 71278
 repo: vllm-project/vllm
-head_sha: bc7dfed6f87368930873bf242805a6c4b6eecffa
+head_sha: c153995c34dfd9bf222d1e9199855e8af4f101c3
 verdict: needs-work
-reviewed_at: 2026-12-07T03:05:35Z
+reviewed_at: 2026-12-09T09:54:11Z
 skill: vllm-rocm-pr-review
 ---
 
@@ -11,10 +11,12 @@ skill: vllm-rocm-pr-review
 
 > **Author**: @llying-001 | **State**: OPEN | **Date**: 2026-12-02
 > **Branch**: `llying/rocm-moe-mxfp4-dispatch-pack-main` → `main` | **Labels**: rocm, ready, verified
-> **Changes**: +952 -9 lines across 9 files | **ROCm 相关性**: 完全相关（AITER MXFP4 MoE + naive DP 派发，仅 ROCm gfx950 生效）
+> **Changes**: +1094 -9 lines across 11 files | **ROCm 相关性**: 完全相关（AITER MXFP4 MoE + naive DP 派发，仅 ROCm gfx950 生效）
 > 本报告分两部分：§1–6 为 PR 详细总结，§7–8 为 ROCm review 意见。
 >
-> **范围说明**：本 PR 叠在尚未合入的 #71277（MXFP4 naive DP dispatch，提交 `052aa3fb65`）之上，diff 包含 #71277 的全部改动。作者要求只 review 最后的提交（`7053d30f4c` + mypy 修复 `817d3a8668`）。本报告的 findings 聚焦这两个提交（打包 kernel、`dispatch_packed`、新 env var、`prepare()` 中的打包分支），#71277 部分只作为上下文描述。
+> **复审说明**：上次 review 的 head 是 `bc7dfed6f8`（2026-12-07，结论 needs-work）。之后作者在 12-09 把 #71277 的新提交 `f42c2849d7` 合并进来（`c153995c34`）。这个提交回应 #71277 上的 review：在 `test_naive_dp_ep_mxfp4_dispatch.py` 中新增两个对照 AITER 的 GPU 测试，并把该文件加进 AMD CI 的 MI355 FP4/INT4 MoE step。打包相关代码（`mxfp4_dispatch_pack.py`、`naive_dp_ep.py`、`all2all.py`、`envs.py`、`_aiter_ops.py`）和打包测试与上次逐行相同，上次的意见全部保留，行号不变；测试意见补充了 CI 覆盖的情况。
+>
+> **范围说明**：本 PR 叠在尚未合入的 #71277（MXFP4 naive DP dispatch，提交 `052aa3fb65`）之上，diff 包含 #71277 的全部改动。作者要求只 review 打包相关的提交（`7053d30f4c` + mypy 修复 `817d3a8668`）；12-09 合并进来的 `f42c2849d7` 属于 #71277。本报告的 findings 聚焦这两个提交（打包 kernel、`dispatch_packed`、新 env var、`prepare()` 中的打包分支），#71277 部分只作为上下文描述。
 
 ---
 
@@ -43,7 +45,8 @@ skill: vllm-rocm-pr-review
 | `fused_moe/experts/rocm_aiter_moe.py` (+50 -5) | `use_mxfp4_dispatch()` token 区间 (128, 2048]、`quantize_mxfp4_for_dispatch()`、workspace 形状识别 packed FP4 输入 | #71277 |
 | `fused_moe/modular_kernel.py` (+9) | 当 experts 为 `AiterExperts` 时设置 `prepare_finalize.mxfp4_dispatch = True` | #71277 |
 | `tests/kernels/moe/test_naive_dp_ep_mxfp4_dispatch_pack.py`（新增 234 行） | 布局 offset、拒绝条件、mock 集合通信下打包与非打包 `prepare()` 逐字节一致、GPU 上 pack/unpack kernel 与 torch 参考实现对比 | 本 PR |
-| `tests/kernels/moe/test_naive_dp_ep_mxfp4_dispatch.py`（新增 242 行） | #71277 的测试 | #71277 |
+| `tests/kernels/moe/test_naive_dp_ep_mxfp4_dispatch.py`（新增 380 行） | #71277 的测试；12-09 新增两个 gfx950 + AITER 测试：dispatch 发送的 MXFP4 字节与 AITER `fused_dynamic_mxfp4_quant_moe_sort` 在 M=160/256/512、block_m=32/64/128 下逐字节相同；AITER MXFP4 W4A4 fused MoE 对 BF16 输入与预量化输入的输出差在两次 BF16 运行的抖动范围内（257 专家、top 9、hidden 6144） | #71277 |
+| `.buildkite/test-amd.yaml`、`.buildkite/test_areas/kernels.yaml`（各 +2） | 在 `(MI355 DPX) FP4 and INT4 MoE Kernels` step（`optional: true`）中运行上述 #71277 测试文件 | #71277 |
 
 ### 3.2 架构 / 流程图
 
@@ -97,7 +100,8 @@ graph LR
 ## 5. 评论区讨论亮点 (Discussion Highlights)
 
 - 目前没有人工 reviewer 的实质评论或 review。Claude bot 因 fork PR 跳过，Devin、CodeRabbit 均未执行 review。
-- 作者两次触发 `/ci run`：第一次 build #107673 有 8 个 job 失败后 retry；最新 build #108031（head `bc7dfed6f8`）全部通过，包括 `(MI300 DPX) MoE Kernels`（`.buildkite/test-amd.yaml` 中运行整个 `tests/kernels/moe`，覆盖了本 PR 新增的测试）以及多项 MI355 分布式和 MoE job。
+- **12-09 更新**：`f42c2849d7` 的提交信息写明是回应 review（来自 #71277），把 #71277 的正确性论证从“先量化再 gather 与 gather 后量化字节相同”推进到“与 AITER fused MoE 内部量化逐字节相同，且端到端 MoE 输出一致”。本 PR 自身没有新的评论或 review。当前 head 上只能看到 GitHub 的轻量检查（4 通过、2 跳过），还没有 Buildkite 结果。
+- 作者两次触发 `/ci run`：第一次 build #107673 有 8 个 job 失败后 retry；build #108031（上一个 head `bc7dfed6f8`）全部通过，包括 `(MI300 DPX) MoE Kernels`（`.buildkite/test-amd.yaml` 中运行整个 `tests/kernels/moe`，覆盖了本 PR 新增的测试）以及多项 MI355 分布式和 MoE job。
 - PR 描述 Details 中，作者主动指出：如果 #69616 先合入，打包路径也需要补上 fused shared-expert id 本地化（见 §7 第二条）。
 - PR 末尾带 "Generated with Claude Code"，并声明使用了 AI 辅助。描述解释了机制（每次 custom AG 一次跨 GPU 同步），不是只列动作，AI 代码风险没有因此升高，但打包分支的覆盖面仍需重点审查。
 
@@ -151,10 +155,10 @@ graph LR
 - **影响**: 新增约 250 行 Triton 代码加一个用户可见开关，换来约 1% 的 decode 收益，而且两层开关叠加后，用户难以判断何时该打开。maintainer 通常不接受永久性的 feature flag。
 - **行动**: 建议作者把行为挂到现有的 `FP4_DISPATCH` 开关下，按上一条在 AITER AG 生效时自动打包，从而不再需要新开关；或者在 PR 中注明这是临时开关并给出移除计划。另外建议补充原始 benchmark 输出或 step 时间提取脚本，以及至少一组整体吞吐或 p90 交互性指标，并在 #71125 合入后重测。
 
-**📝【测试】缺少端到端精度验证，没有覆盖 EP 配置** `[已验证]`
+**📝【测试】缺少端到端精度验证，没有覆盖 EP 配置；打包测试不在新加的 MI355 CI step 中** `[已验证]`
 
-- **问题**: 单测覆盖了 pack/unpack 字节往返（GPU）和 mock 集合通信下的 `prepare()` 等价性，CI 的 `(MI300 DPX) MoE Kernels` 也已运行并通过。但真实 AITER custom AG 传输打包后的 BF16 view，只在作者的 GLM benchmark 中跑过，没有 GSM8K 之类的精度结果；验证命令里也没有 `--enable-expert-parallel`。
-- **行动**: 建议作者在 GLM-5.2-MXFP4 上补一组 `PACK=0/1` 的 GSM8K 对比（理论上应完全一致），并至少跑一次 DP+EP 配置的 smoke 测试。
+- **问题**: 单测覆盖了 pack/unpack 字节往返（GPU）和 mock 集合通信下的 `prepare()` 等价性，`(MI300 DPX) MoE Kernels` 在上一个 head 上也已运行并通过。但真实 AITER custom AG 传输打包后的 BF16 view，只在作者的 GLM benchmark 中跑过，没有 GSM8K 之类的精度结果；验证命令里也没有 `--enable-expert-parallel`。另外，12-09 新增的 CI 改动只把 #71277 的 `test_naive_dp_ep_mxfp4_dispatch.py` 加进 `(MI355 DPX) FP4 and INT4 MoE Kernels` step，本 PR 的 `test_naive_dp_ep_mxfp4_dispatch_pack.py` 没有加入，该 step 的 `source_file_dependencies` 也不含 `vllm/distributed/device_communicators/`，改动 `all2all.py` 的 `dispatch_packed` 不会触发它。打包测试目前只随 `(MI300 DPX) MoE Kernels` 跑整个 `tests/kernels/moe`，在 gfx942 上运行；两个 step 都是 `optional: true`。
+- **行动**: 建议作者在 GLM-5.2-MXFP4 上补一组 `PACK=0/1` 的 GSM8K 对比（理论上应完全一致），并至少跑一次 DP+EP 配置的 smoke 测试；同时把打包测试文件加进 MI355 step 的命令和依赖，并在依赖中加上 `vllm/distributed/device_communicators/all2all.py`，让 gfx950 上真正启用 FP4 dispatch 的路径也有 CI 覆盖。
 
 **📝【可维护性】多种情况下静默回退** `[已验证]`
 
@@ -170,7 +174,7 @@ graph LR
 
 **⚠️ NEEDS WORK**
 
-打包和拆包都是逐字节拷贝，布局只由 shape/dtype 决定，各 rank 走同一路径，单测与 AMD CI（MI300 MoE Kernels 及 MI355 分布式 job）全部通过，没有发现必须阻塞的正确性问题。但目前打包不区分本次 gather 走 AITER 还是 RCCL，提前 return 会让 #69616 这类公共后处理漏掉打包路径，派发又绕过了 communicator 分层；再加上收益只有约 1% 且依赖未合入的 #71125，建议先处理这几点再合入。
+打包和拆包都是逐字节拷贝，布局只由 shape/dtype 决定，各 rank 走同一路径，单测与 AMD CI（上一个 head 上的 MI300 MoE Kernels 及 MI355 分布式 job）全部通过；12-09 合并进来的 #71277 测试进一步确认了 dispatch 发送的字节与 AITER 内部量化一致。没有发现必须阻塞的正确性问题。但目前打包不区分本次 gather 走 AITER 还是 RCCL，提前 return 会让 #69616 这类公共后处理漏掉打包路径，派发又绕过了 communicator 分层；再加上收益只有约 1% 且依赖未合入的 #71125，建议先处理这几点再合入。
 
 ## 9. 英文 Review 评论 (Copy-Paste English Comments)
 
@@ -201,5 +205,5 @@ This adds a second user-facing flag that only matters when `VLLM_ROCM_USE_AITER_
 ## 10. 英文总结评论 (Overall Review Summary)
 
 ```text
-Thanks for this. Packing the MXFP4 dispatch into one buffer is a clean idea: the pack/unpack kernels are byte-exact, the layout depends only on shapes and dtypes so all ranks agree, and AMD CI passes. Before merging, I think three things need changing: pack only when the gather actually uses the AITER custom all-gather, since through RCCL it is pure overhead; replace only the collective instead of returning early from prepare(), so post-dispatch fixes like #69616 also apply; and call it through the group coordinator rather than the concrete manager. Changes requested for now.
+Thanks for this. Packing the MXFP4 dispatch into one buffer is a clean idea: the pack/unpack kernels are byte-exact, the layout depends only on shapes and dtypes so all ranks agree, and AMD CI passed on the previous head. Before merging, I think three things need changing: pack only when the gather actually uses the AITER custom all-gather, since through RCCL it is pure overhead; replace only the collective instead of returning early from prepare(), so post-dispatch fixes like #69616 also apply; and call it through the group coordinator rather than the concrete manager. Changes requested for now.
 ```
