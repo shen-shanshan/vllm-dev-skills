@@ -223,7 +223,7 @@ InferenceX Dashboard 上的 AgentX 结果是一条曲线：横轴是 P90 Interac
 
 每周的工作组例会上，需要按固定表格汇报自己这一周在 vLLM 上的进展。以前每次都要先翻一遍 GitHub，找出这一周提过哪些 PR，再挨个回忆进展、卡点、性能数据和下一步计划，往往要花上半个小时。这件事每周重复一次，正好适合做成 Skill。
 
-开会前手动调用这个 Skill，它会先用脚本通过 `gh` 查询从上周二到此刻我创建的所有 PR：不限仓库（如 `vllm-project/vllm` 和 `Inferact/amd-kernels`），Draft、Open 和 Merged 都会统计，Closed 但没有合入的 PR 会被排除。然后结合每个 PR 的描述、Review 状态、CI 结果和最近的评论，以及 Agent 的 Memory 和任务文档，为每个 PR 起草一行英文表格，包括 Owner、PR Link、Progress this week、Current issue / blocker、Performance evidence 和 Next plan 六列，每格只写 1～2 句纯文本。其中性能数据只采用实测结果，离线模拟和估算一律不写。
+开会前手动调用这个 Skill，它会先用脚本通过 `gh` 查询从上周二到此刻我创建的所有 PR：不限仓库（如 `vllm-project/vllm` 和 `Inferact/amd-kernels`），Draft、Open 和 Merged 都会统计，Closed 但没有合入的 PR 会被排除；更早创建、到现在仍处于 Open 的 PR 也会一并列出，保证进行中的工作不会漏报。然后结合每个 PR 的描述、Review 状态、CI 结果和最近的评论，以及 Agent 的 Memory 和任务文档，为每个 PR 起草一行英文表格，包括 Owner、PR Link、Progress this week、Current issue / blocker、Performance evidence 和 Next plan 六列，每格只写 1～2 句纯文本。其中性能数据只采用实测结果，离线模拟和估算一律不写。
 
 材料里找不到依据的格子，它不会自己编，而是按 PR 逐个问我，并给出几个候选答案；我也可以直接让某一格或某一列留空。最后，它会在表格之后用一小段英文总结本周的工作主线和当前进展，整份文档保存在 Skill 的 `outputs/` 目录下，会上直接打开即可。
 

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Collect the PRs the current gh user created since last week's Tuesday.
+"""Collect the PRs for the weekly report of the current gh user.
 
-Searches every repository (``gh search prs --author @me``), keeps draft / open /
-merged PRs (closed-unmerged PRs are dropped), and fetches the details needed to
-draft the weekly report: body, review state, CI summary, recent comments and
-commits. Writes one JSON file and prints a short overview.
+Searches every repository (``gh search prs --author @me``) for two sets of PRs:
+the PRs created since last week's Tuesday (draft / open / merged are kept,
+closed-unmerged ones are dropped), plus every PR that is still open now even if
+it was created earlier ("carried over"). Fetches the details needed to draft the
+weekly report: body, review state, CI summary, recent comments and commits.
+Writes one JSON file and prints a short overview.
 
 Usage:
     python3 collect_prs.py [--since YYYY-MM-DD] [--author LOGIN] [--out PATH]
@@ -65,10 +67,20 @@ def main():
     now = dt.datetime.now().astimezone()
     since = dt.date.fromisoformat(args.since) if args.since else last_week_tuesday(now.date())
 
+    fields = "repository,number,title,url,state,isDraft,createdAt"
     found = gh_json([
         "search", "prs", "--author", args.author, "--created", f">={since.isoformat()}",
-        "--limit", "200", "--json", "repository,number,title,url,state,isDraft,createdAt",
+        "--limit", "200", "--json", fields,
     ])
+    # Still-open PRs (draft included) created before the window are carried over.
+    seen = {pr["url"] for pr in found}
+    found += [
+        pr for pr in gh_json([
+            "search", "prs", "--author", args.author, "--state", "open",
+            "--limit", "200", "--json", fields,
+        ])
+        if pr["url"] not in seen
+    ]
 
     prs, skipped = [], []
     for pr in found:
@@ -88,6 +100,7 @@ def main():
             "title": pr["title"],
             "url": pr["url"],
             "status": status,
+            "carried_over": pr["createdAt"][:10] < since.isoformat(),
             "created_at": pr["createdAt"],
             "merged_at": view.get("mergedAt"),
             "updated_at": view.get("updatedAt"),
@@ -127,9 +140,12 @@ def main():
     }, indent=2, ensure_ascii=False))
 
     print(f"Window: {since.isoformat()} -> {now.isoformat(timespec='minutes')}")
-    print(f"{len(prs)} PRs kept, {len(skipped)} closed-unmerged skipped")
+    carried = sum(p["carried_over"] for p in prs)
+    print(f"{len(prs)} PRs kept ({len(prs) - carried} created in window, {carried} carried over), "
+          f"{len(skipped)} closed-unmerged skipped")
     for p in prs:
-        print(f"  [{p['status']:<6}] {p['repo']}#{p['number']}  {p['title']}")
+        mark = "  (carried over)" if p["carried_over"] else ""
+        print(f"  [{p['status']:<6}] {p['repo']}#{p['number']}  {p['title']}{mark}")
     for s in skipped:
         print(f"  [skip  ] {s}")
     print(f"Details: {out}")

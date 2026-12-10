@@ -43,7 +43,7 @@
 | [vllm-technical-blog-writer](./skills/vllm-technical-blog-writer/SKILL.md) | 技术写作 | 按作者既有风格撰写或补全中文 vLLM 技术博客（标题统一为 `XXX｜XXX` 两段式；大纲中的标题和要点会被润色，除非另有说明，章节也可能调整），并按作者手绘 draw.io 风格绘制简洁的架构图、流程图和时序图；每篇文章都会同时生成可直接发知乎的 `zhihu.md` 和发微信公众号的 `weixin.md`。 | ⭐️⭐️⭐️⭐️⭐️ |
 | [vllm-official-blog-writer](./skills/vllm-official-blog-writer/SKILL.md) | 技术写作 | 模仿 [vLLM 官方博客](https://vllm.ai/blog) 的风格撰写或补全英文博客（特性深度解析、性能优化案例、新模型 Day-0 支持），先给结果再讲原理，数据只用实测值并注明条件；配图采用官方的浅色扁平示意图和 matplotlib 性能图，输出带 front matter 的 Jekyll post 和 `assets/figures/` 目录，可直接向 `vllm-project.github.io` 投稿。 | ⭐️⭐️⭐️ |
 | [vllm-perf-optimize-report-writer](./skills/vllm-perf-optimize-report-writer/SKILL.md) | 技术写作 | 把本次会话中用 agent 完成的一处或一系列 vLLM 性能优化写成通俗易懂、图文并茂的中文教程：逐个讲清 Motivation、实现方式和相对基线的实测收益，并补充所需的 vLLM 特性、模型结构和硬件原理等基础知识。 | ⭐️⭐️⭐️⭐️⭐️ |
-| [vllm-weekly-progress-report](./skills/vllm-weekly-progress-report/SKILL.md) | 工作汇报 | 用 `gh` 汇总从上周二到现在自己创建的所有 PR（任意仓库，包括 draft / open / merged），每个 PR 一行写进英文周报表格（Owner / PR Link / 本周进展 / 当前问题 / 性能数据 / 下一步计划），不确定的格子逐个询问，最后附一段本周工作总结，用于工作组周会汇报。 | ⭐️⭐️⭐️ |
+| [vllm-weekly-progress-report](./skills/vllm-weekly-progress-report/SKILL.md) | 工作汇报 | 用 `gh` 汇总从上周二到现在自己创建的所有 PR（任意仓库，包括 draft / open / merged），以及更早创建但仍 open 的 PR，每个 PR 一行写进英文周报表格（Owner / PR Link / 本周进展 / 当前问题 / 性能数据 / 下一步计划），不确定的格子逐个询问，最后附一段本周工作总结，用于工作组周会汇报。 | ⭐️⭐️⭐️ |
 
 ## 🧭 AI-native 工作流
 

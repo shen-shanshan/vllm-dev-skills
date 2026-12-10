@@ -3,8 +3,8 @@ name: vllm-weekly-progress-report
 description: >
   Write the user's weekly vLLM progress report for the work-group meeting: query with gh every PR
   the user created (in any repository, e.g. vllm-project/vllm and Inferact/amd-kernels) from last
-  week's Tuesday up to now, keep draft / open / merged PRs (closed-unmerged ones are dropped), and
-  put them one per row into an English Markdown table with the columns Owner (always "Shen,
+  week's Tuesday up to now, keep draft / open / merged PRs (closed-unmerged ones are dropped), plus
+  every PR still open now even if it was created earlier, and put them one per row into an English Markdown table with the columns Owner (always "Shen,
   Shanshan") / PR Link / Progress this week / Current issue / blocker / Performance evidence /
   Next plan, each cell 1-2 plain-text sentences; uncertain cells are asked one by one (the user may
   say to leave a cell blank); ends with a short English summary of the week. Saved to this skill's
@@ -27,6 +27,8 @@ python3 <skill-dir>/scripts/collect_prs.py [--since YYYY-MM-DD]
   到此刻；用户指定了别的起点时用 `--since`。
 - 用 `gh search prs --author @me --created ">=<since>"` 搜索**所有仓库**，保留 Draft / Open /
   Merged，丢弃 closed 未合并的 PR（脚本会列出被丢弃的 PR，在回复中顺带告知用户）。
+- 另外用 `gh search prs --author @me --state open` 补上**到此刻仍 open（含 draft）但创建于窗口之前**
+  的 PR，JSON 中标记为 `"carried_over": true`，终端概览中带 `(carried over)`。
 - 每个 PR 的详情（body、review、CI 汇总、最近评论、commits、改动规模）写入
   本次运行的目录 `outputs/<since>_<today>/prs.json`，终端只打印概览（最后一行给出路径）。
 - 排序：`vllm-project/vllm` 在前，其余仓库在后；同一仓库内按创建时间升序。
@@ -45,7 +47,7 @@ python3 <skill-dir>/scripts/collect_prs.py [--since YYYY-MM-DD]
 |---|---|---|
 | Owner | 固定为 `Shen, Shanshan` | — |
 | PR Link | PR 的完整 URL（纯文本） | JSON `url` |
-| Progress this week | 本周做了什么 + 当前状态，例如 "Created and merged on Dec 2 after review." | 状态、创建/合并时间、commits、review |
+| Progress this week | 本周做了什么 + 当前状态，例如 "Created and merged on Dec 2 after review."；carried-over PR 只写窗口内的进展（rebase、处理 review、补测试等），窗口内没有动静就写 "No update this week; still open." | 状态、创建/合并时间、commits、review |
 | Current issue / blocker | 尚未解决的问题、等待的 review / 依赖 PR / CI 失败；没有就写 `None` | review 状态、评论、CI 汇总、memory |
 | Performance evidence | **只写实测数据**（PR 描述或用户提供的 benchmark 结果，带条件，如 "AgentX c512: +2.7% throughput"）；不写离线模拟或估算 | PR body 的 Validation / 结果表 |
 | Next plan | 下一步，例如等待合并、处理 review、补充 benchmark、后续 PR | memory、任务文档、评论 |
@@ -88,7 +90,7 @@ python3 <skill-dir>/scripts/collect_prs.py [--since YYYY-MM-DD]
 ```markdown
 # Weekly Progress Report: <Mon D, YYYY> - <Mon D, YYYY>
 
-Owner: Shen, Shanshan. PRs created in this period: <N> (<a> merged, <b> open, <c> draft).
+Owner: Shen, Shanshan. PRs created in this period: <N> (<a> merged, <b> open, <c> draft). Still open from earlier weeks: <M>.
 
 | Owner | PR Link | Progress this week | Current issue / blocker | Performance evidence | Next plan |
 |---|---|---|---|---|---|
@@ -102,4 +104,6 @@ focus for next week.>
 ```
 
 - Summary 也只引用表格中已有的实测数据，不引入新的数字。
-- 完成后在中文回复中给出文件路径、PR 数量统计、被丢弃的 closed PR 以及仍留空的格子。
+- 表格行顺序与 `prs.json` 一致（carried-over PR 与本期新建的 PR 混排）；没有 carried-over PR 时
+  Owner 行的 "Still open from earlier weeks" 写 0。
+- 完成后在中文回复中给出文件路径、PR 数量统计（含 carried-over 数）、被丢弃的 closed PR 以及仍留空的格子。
