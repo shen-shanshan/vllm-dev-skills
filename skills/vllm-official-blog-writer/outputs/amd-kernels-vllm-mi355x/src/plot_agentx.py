@@ -3,7 +3,7 @@ amd_kernels routes on vs. off, one panel per model.
 
     python3 src/plot_agentx.py            # reads src/agentx_onoff.csv
 
-Writes assets/figures/2026-12-07-amd-kernels-vllm-mi355x/agentx-onoff.png once every
+Writes assets/figures/2026-12-10-amd-kernels-vllm-mi355x/agentx-onoff.png once every
 row of the CSV has both numbers; until then it lists the missing points.
 """
 
@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "scripts"))
 import blog_plot as bp  # noqa: E402
 
 CSV = os.path.join(HERE, "agentx_onoff.csv")
-OUT = os.path.join(HERE, "..", "assets", "figures", "2026-12-07-amd-kernels-vllm-mi355x", "agentx-onoff.png")
+OUT = os.path.join(HERE, "..", "assets", "figures", "2026-12-10-amd-kernels-vllm-mi355x", "agentx-onoff.png")
 MODELS = [("DeepSeek-V4.1-Flash", "DEP8 · 8× MI355X"), ("Kimi-K3.1-Pro", "TP8/DCP8 · 8× MI355X"),
           ("MiniMax-M3.1-Flash", "TP4 · 4× MI355X")]
 

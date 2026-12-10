@@ -11,3 +11,10 @@
 - Contributors: amd-kernels `git shortlog` + PR authors (#69415 Shanshan Shen, #69172 Fangzhou Ai, #67850 Taoyu Zhu, #69749 Seungrok Jung); affiliations from GitHub profiles / commit emails.
 
 To fill the AgentX numbers: run each recipe point with routes on and off (aligned with CI via infx-config-alignment), fill `agentx_onoff.csv`, run `python3 src/plot_agentx.py`, replace the Figure 4 TODO with the PNG, then fill the tables and the opening paragraph.
+
+# Update for the 2026-12-10 post (merged with the lead's draft, amd-kernels-vllm-blog.docx)
+
+- Figure 1 data: amd-kernels `ce97074` READMEs, `attention/sparse_mla_decode_fp8kv_h64_d512_rot64` (T 16-768, AITER Triton sparse_mla_fwd + cast/quant vs FlyDSL; 64 rows 20.7 -> 14.6 us) and `gemm/mxfp8_n1792_k5120` (fused wq_a + wkv; 16 rows 5.78 vs 7.01 us, 768 rows 22.53 vs 20.71 us, falls back at M 384 and 768). Plotted by `plot_reference.py`.
+- Figure 5 data: vllm#69097 description, AgentX 3600 s, 8x MI355X DEP8, synthetic AL 3.51, S49 plan + prefill delayer: c256 output 1,414.6 tok/s/GPU, P90 interactivity 194.8, P90 TTFT 3.66 s; c512 2,578.6 / 96.0 / 5.09; c1024 3,780.9 / 29.4 / 5.71.
+- Status on 2026-12-10: #69172 merged 2026-12-08 into `k31-amd-tracking` (not main); #67850 open; #72383 (EPLB initial placement, S49 plan) merged to main 2026-12-09, AgentX c512 +2.7% total throughput / +9.9% P90 interactivity vs default placement (routes on, one run each); main `AMD_KERNELS_TAG=v20261207.03+84f1871`; #72408 and #71249 open. InferenceX images for the three models unchanged at fc2ab04f7.
+- Route docs URL https://docs.vllm.ai/en/latest/features/amd_kernels/ returns 200.

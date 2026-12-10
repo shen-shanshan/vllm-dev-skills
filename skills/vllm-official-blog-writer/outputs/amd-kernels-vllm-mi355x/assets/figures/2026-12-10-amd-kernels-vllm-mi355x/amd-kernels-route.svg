@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="556" viewBox="0 0 1200 556" role="img" aria-labelledby="title desc">
+<title id="title">One route, from load time to every step</title>
+<desc id="desc">Left, load time, once per process: the route is on if the GPU is gfx950, amd_kernels imports and the route is not disabled; its prerequisites must be on; prepare_&lt;op&gt; must return a handle rather than a reason; warm-up then compiles every kernel variant before CUDA graph capture. Right, every step: the decision uses the static, padded row count, so a captured graph takes one branch; collective routes decide on the data-parallel group's largest row count; the handle's blocker either returns None, and the amd-kernels op runs, or a reason, and the stock kernel runs with the reason logged once.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#52677a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+  text { font-family: 'Segoe UI', Arial, Helvetica, 'DejaVu Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #16324b; font-size: 17px; }
+  .title { font-size: 29px; font-weight: 700; }
+  .subtitle { font-size: 19px; fill: #52677a; }
+  .panel-title { font-size: 23px; font-weight: 700; }
+  .node-title { font-size: 19px; font-weight: 700; }
+  .muted { fill: #52677a; }
+  .small { font-size: 15px; fill: #52677a; }
+  .code { font-family: Consolas, 'DejaVu Sans Mono', monospace; font-size: 15px; fill: #7a4b12; }
+  .panel { fill: #fbfcfd; stroke: #ccd8e0; stroke-width: 1.5; }
+  .band { fill: #f2f5f8; stroke: #ccd8e0; stroke-width: 1.5; }
+  .node { fill: #ffffff; stroke: #bdcbd6; stroke-width: 1.5; }
+  .node-blue { fill: #ffffff; stroke: #30a2ff; stroke-width: 1.5; }
+  .node-yellow { fill: #ffffff; stroke: #fdb515; stroke-width: 1.5; }
+  .node-key { fill: #e8f4ff; stroke: #30a2ff; stroke-width: 1.5; }
+  .node-dark { fill: #f2f5f8; stroke: #16324b; stroke-width: 1.5; }
+  .node-removed { fill: #f7f9fb; stroke: #bdcbd6; stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .chip-blue { fill: #e8f4ff; stroke: #30a2ff; stroke-width: 1.2; }
+  .chip-yellow { fill: #fff3ce; stroke: #fdb515; stroke-width: 1.2; }
+  .chip { fill: #f2f5f8; stroke: #ccd8e0; stroke-width: 1.2; }
+  .edge { fill: none; stroke: #52677a; stroke-width: 1.4; marker-end: url(#arrow); }
+  .edge-blue { fill: none; stroke: #30a2ff; stroke-width: 1.4; marker-end: url(#arrow); }
+  .edge-yellow { fill: none; stroke: #fdb515; stroke-width: 1.4; marker-end: url(#arrow); }
+</style>
+<rect width="1200" height="556" fill="#ffffff"/>
+<text x="24" y="36" class="title">One route, from load time to every step</text>
+<text x="24" y="67" class="subtitle">A "no" at load time keeps the stock kernel for the whole process; at run time, for that call</text>
+<rect x="24" y="90" width="560" height="444" rx="10" class="panel"/>
+<text x="42" y="122" class="panel-title">Load time · once per process</text>
+<rect x="42" y="140" width="524" height="72" rx="8" class="node"/>
+<text x="304.0" y="170.0" class="node-title" text-anchor="middle">Route on?</text>
+<text x="304.0" y="194.0" class="small" text-anchor="middle">gfx950 · amd_kernels imports · not disabled</text>
+<rect x="42" y="236" width="524" height="72" rx="8" class="node"/>
+<text x="304.0" y="266.0" class="node-title" text-anchor="middle">Prerequisites on?</text>
+<text x="304.0" y="290.0" class="small" text-anchor="middle">e.g. wq_b needs norm_dual's MXFP8 rows</text>
+<path d="M304 212 V234" class="edge"/>
+<text x="314" y="228" class="small" text-anchor="start">yes</text>
+<rect x="42" y="332" width="524" height="72" rx="8" class="node"/>
+<text x="304.0" y="362.0" class="node-title" text-anchor="middle">prepare_&lt;op&gt; gives a handle?</text>
+<text x="304.0" y="386.0" class="small" text-anchor="middle">or a reason: ROUTES.fail(route), logged</text>
+<path d="M304 308 V330" class="edge"/>
+<text x="314" y="324" class="small" text-anchor="start">yes</text>
+<rect x="42" y="428" width="524" height="72" rx="8" class="node-blue"/>
+<text x="304.0" y="458.0" class="node-title" text-anchor="middle">Warm-up compiles every variant</text>
+<text x="304.0" y="482.0" class="small" text-anchor="middle">before CUDA graph capture</text>
+<path d="M304 404 V426" class="edge"/>
+<text x="314" y="420" class="small" text-anchor="start">yes</text>
+<rect x="616" y="90" width="560" height="444" rx="10" class="panel"/>
+<text x="634" y="122" class="panel-title">Every step</text>
+<rect x="634" y="140" width="524" height="72" rx="8" class="node"/>
+<text x="896.0" y="170.0" class="node-title" text-anchor="middle">Static row count m</text>
+<text x="896.0" y="194.0" class="small" text-anchor="middle">padded batch size: a captured graph takes one branch</text>
+<rect x="634" y="236" width="524" height="72" rx="8" class="node"/>
+<text x="896.0" y="266.0" class="node-title" text-anchor="middle">Collective route? use the DP-group max m</text>
+<text x="896.0" y="290.0" class="small" text-anchor="middle">all EP ranks take the same branch (fused_ep8)</text>
+<path d="M896 212 V234" class="edge"/>
+<rect x="634" y="332" width="524" height="72" rx="8" class="node"/>
+<text x="896.0" y="362.0" class="node-title" text-anchor="middle">handle.blocker(x) is None?</text>
+<text x="896.0" y="386.0" class="small" text-anchor="middle">shape, dtype, and the Rows where it measured faster</text>
+<path d="M896 308 V330" class="edge"/>
+<rect x="634" y="444" width="254" height="72" rx="8" class="node-yellow"/>
+<text x="761.0" y="474.0" class="node-title" text-anchor="middle">amd-kernels op</text>
+<text x="761.0" y="498.0" class="small" text-anchor="middle">FlyDSL kernel</text>
+<rect x="904" y="444" width="254" height="72" rx="8" class="node"/>
+<text x="1031.0" y="474.0" class="node-title" text-anchor="middle">Stock kernel</text>
+<text x="1031.0" y="498.0" class="small" text-anchor="middle">reason logged once</text>
+<path d="M896 404 V420 H761 V442" class="edge"/>
+<text x="771" y="436" class="small" text-anchor="start">None</text>
+<path d="M896 420 H1031 V442" class="edge" stroke-dasharray="6 4"/>
+<text x="1041" y="436" class="small" text-anchor="start">a reason</text>
+</svg>

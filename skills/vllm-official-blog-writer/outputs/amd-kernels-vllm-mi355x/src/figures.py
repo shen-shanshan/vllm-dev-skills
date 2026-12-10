@@ -1,6 +1,6 @@
 """Diagrams for the amd-kernels post, in the vLLM blog figure style.
 
-    python3 src/figures.py   # writes assets/figures/2026-12-07-amd-kernels-vllm-mi355x/*.svg
+    python3 src/figures.py   # writes assets/figures/2026-12-10-amd-kernels-vllm-mi355x/*.svg
 """
 
 import os
@@ -8,7 +8,7 @@ import re
 from xml.sax.saxutils import escape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "assets", "figures", "2026-12-07-amd-kernels-vllm-mi355x")
+OUT = os.path.join(HERE, "..", "assets", "figures", "2026-12-10-amd-kernels-vllm-mi355x")
 TEMPLATE = os.path.join(HERE, "..", "..", "..", "assets", "diagram-template.svg")
 
 
