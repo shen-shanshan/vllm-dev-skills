@@ -42,7 +42,7 @@ vLLM never imports a kernel package. [amd-kernels#18](https://github.com/Inferac
 
 Each entry gives the caller three functions. `<op>_blocker(...)` takes the same arguments as the op and reads host metadata only (shapes, dtypes, strides), so it adds no GPU synchronization and is safe during graph capture. It returns `None` when a kernel serves the call *and* beats the path the caller would otherwise run, or the reason it does not. The second half matters: the row counts where each kernel measured faster than vLLM's stock path live in the library (`Rows`), so vLLM does not keep its own copy of those tables. `prepare_<op>(...)`, for ops that bind a weight or build state, takes the weight in the checkpoint's layout, moves it into the kernel's layout, builds workspaces and communicators, compiles every variant, and returns a `Prepared` handle or a reason. The op itself runs the kernel.
 
-![Three layers: vLLM model code with per-model routes and call sites; amd-kernels op entries with prepare, blocker and Routes table; FlyDSL shape packages; plus the stock fallback path and the kernel lifecycle from AITER to amd-kernels and back to AITER](/assets/figures/2026-12-07-amd-kernels-vllm-mi355x/amd-kernels-layers.svg)
+![Three layers: vLLM model code with per-model routes and call sites; amd-kernels op entries with prepare, blocker and Routes table; FlyDSL shape packages; plus the stock fallback path and the kernel lifecycle from AITER to amd-kernels and back to AITER](assets/figures/2026-12-07-amd-kernels-vllm-mi355x/amd-kernels-layers.svg)
 
 *Figure 1: How vLLM reaches an amd-kernels kernel. vLLM imports only the category module and asks the op entry; any call the entry declines runs vLLM's stock AITER, Triton or torch path. Right: a kernel moves back to AITER once its changes are merged upstream.*
 
@@ -72,7 +72,7 @@ Every decision is made where it is safe under CUDA graphs and data parallelism (
 - **Load time.** A route whose prerequisite is off, or whose `prepare_<op>` returns a reason, is taken out for the whole process with one warning (`amd_kernels route X disabled: <reason>`). Before graph capture, a warm-up runs every linear layer at the token buckets above the captured sizes plus a few prefill-sized steps (`prefill_warmup`, about 90 s of extra startup for DeepSeek-V4.1), so FlyDSL never compiles a variant while serving.
 - **Every step.** The blocker sees the static, padded row count, so a captured graph takes one branch. Routes that run collectives, such as the fused expert-parallel MoE, decide on the largest row count in the data-parallel group so all EP ranks take the same branch. A declined call runs the stock kernel and logs the reason once.
 
-![Load-time checks (route on, prerequisites on, prepare returns a handle, warm-up) and per-step checks (static row count, DP-group maximum for collective routes, blocker returns None) leading to the amd-kernels op or the stock kernel](/assets/figures/2026-12-07-amd-kernels-vllm-mi355x/amd-kernels-route.svg)
+![Load-time checks (route on, prerequisites on, prepare returns a handle, warm-up) and per-step checks (static row count, DP-group maximum for collective routes, blocker returns None) leading to the amd-kernels op or the stock kernel](assets/figures/2026-12-07-amd-kernels-vllm-mi355x/amd-kernels-route.svg)
 
 *Figure 2: One route from load time to every step. A "no" at load time keeps the stock kernel for the process; at run time, only for that call.*
 
@@ -91,7 +91,7 @@ The vLLM ROCm image installs the amd-kernels release this vLLM version was valid
 
 DeepSeek-V4.1-Flash is served with attention data parallelism and expert parallelism on eight GPUs (DEP8: `--data-parallel-size 8 --enable-expert-parallel --moe-backend aiter_mega_moe`). Its 21 routes cover nearly every kernel of a decode step: the attention projections and KV path, sparse MLA and its top-512 indexer, the mHC residual-stream seams, the router, shared and routed experts, the LM head, and the DSpark draft model. Several replace a chain of stock kernels with one launch, such as `kv_score`, which merges the compressor score and the indexer weight projection into one GEMM, or `mhc_wo_b`, which runs `wo_b` with the attention post-mix as its epilogue.
 
-![The 21 DeepSeek-V4.1-Flash routes grouped into attention, mHC, MoE, and LM head plus DSpark draft, each with the token rows it serves](/assets/figures/2026-12-07-amd-kernels-vllm-mi355x/dsv41-routes.svg)
+![The 21 DeepSeek-V4.1-Flash routes grouped into attention, mHC, MoE, and LM head plus DSpark draft, each with the token rows it serves](assets/figures/2026-12-07-amd-kernels-vllm-mi355x/dsv41-routes.svg)
 
 *Figure 3: Where the 21 routes run and the row counts each serves (from `docs/features/amd_kernels.md` for amd-kernels `v20261203.00+f439e0c`). Routes serve decode-sized steps of up to 1024 rows; prefill-sized steps keep the stock kernels.*
 

@@ -49,18 +49,19 @@ Use [scripts/blog_plot.py](../scripts/blog_plot.py) (`import blog_plot as bp`), 
 ## Markdown
 
 ```markdown
-![Output throughput vs. concurrency for the new and previous suffix decoding on Qwen2.5-7B and Qwen2.5-1.5B](/assets/figures/2026-12-10-my-post/throughput-speedup.png)
+![Output throughput vs. concurrency for the new and previous suffix decoding on Qwen2.5-7B and Qwen2.5-1.5B](assets/figures/2026-12-10-my-post/throughput-speedup.png)
 
 *Figure 2: Output throughput relative to no speculation. 1× H100, vLLM v0.34.0 vs. v0.33.0, ShareGPT prompts.*
 ```
 
+- Links are relative in the working copy (`check_post.py --submit` makes them `/assets/...` for Jekyll).
 - Alt text describes what the figure shows; the caption says how to read it and the conditions (hardware, versions, workload, source and date for external data).
 - Number figures in order (`Figure 1`, `Figure 2`) when there are three or more, and refer to them in the text ("Figure 2 shows …").
 - Use a `<figure>` / `<figcaption>` block instead when the caption needs links:
 
   ```html
   <figure>
-    <img src="/assets/figures/2026-12-10-my-post/agentx.png" alt="..." style="display: block; width: 100%; height: auto;">
+    <img src="assets/figures/2026-12-10-my-post/agentx.png" alt="..." style="display: block; width: 100%; height: auto;">
     <figcaption>Figure 1. ... Source: <a href="https://inferencex.semianalysis.com/...">SemiAnalysis InferenceX</a>, December 5, 2026 snapshot.</figcaption>
   </figure>
   ```

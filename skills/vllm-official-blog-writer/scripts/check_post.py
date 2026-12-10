@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
-"""Check a vLLM blog post before handing it over, and write preview.md.
+"""Check a vLLM blog post before handing it over; optionally build the submission copy.
 
-    python3 check_post.py outputs/<slug>/YYYY-MM-DD-<slug>.md [--blog-root DIR]
+    python3 check_post.py outputs/<slug>/YYYY-MM-DD-<slug>.md            # check the working copy
+    python3 check_post.py outputs/<slug>/YYYY-MM-DD-<slug>.md --submit   # + write outputs/<slug>/submit/
+    python3 check_post.py _posts/YYYY-MM-DD-<slug>.md --blog-root .      # a post inside the blog repo
 
 Errors (exit 1): bad file name, missing/invalid front matter, summary > 240
 characters, referenced figure or `image` missing, CJK characters, AI-generated
 disclaimers. Warnings: TODO placeholders, hard-wrapped prose, figure directory
 not matching the post stem, figures without alt text.
 
-Figure links of the form /assets/... are resolved against --blog-root (default:
-the post's directory, i.e. the outputs/<slug>/ layout). preview.md is the same
-post with those links made relative, so any Markdown viewer shows the figures.
+The working copy under outputs/ links figures relatively (assets/figures/<stem>/<file>), so any
+Markdown viewer shows them. Jekyll needs site paths, so --submit writes submit/_posts/<stem>.md with
+those links made absolute (/assets/figures/...) and copies the figures to submit/assets/figures/<stem>/;
+copy the contents of submit/ into the root of vllm-project.github.io. With --blog-root (a post already
+in the blog repo), body links must be absolute. The front matter `image` is always a site path.
 """
+
+import shutil
 
 import argparse
 import os
@@ -26,7 +32,7 @@ AI_RE = re.compile(
     r"|\bai[- ]generated\b|vllm-(official|technical)-blog-writer|本文由",
     re.IGNORECASE,
 )
-LINK_RE = re.compile(r"!\[([^\]]*)\]\((/assets/[^)\s]+)\)|\b(?:src|href)=\"(/assets/[^\"]+)\"")
+LINK_RE = re.compile(r"!\[([^\]]*)\]\(((?:\./|/)?assets/[^)\s]+)\)|\b(?:src|href)=\"((?:\./|/)?assets/[^\"]+)\"")
 REQUIRED = ("layout", "title", "author", "summary", "image", "tags")
 
 
@@ -65,8 +71,9 @@ def prose_lines(body):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("post")
-    ap.add_argument("--blog-root", help="directory that contains assets/ (default: post dir)")
-    ap.add_argument("--no-preview", action="store_true")
+    ap.add_argument("--blog-root", help="blog repo root, for a post already in vllm-project.github.io")
+    ap.add_argument("--submit", nargs="?", const="", metavar="DIR",
+                    help="write the Jekyll copy to DIR (default: <post dir>/submit)")
     args = ap.parse_args()
 
     path = os.path.abspath(args.post)
@@ -120,15 +127,22 @@ def main():
         if m.group(2) is not None and not alt.strip():
             warnings.append(f"figure without alt text: {url}")
     for _, url, where in figs:
-        if not url.startswith("/assets/"):
-            continue
-        f = os.path.join(root, re.split(r"[#?]", url.lstrip("/"))[0])
+        absolute = url.startswith("/")
+        if where == "body":
+            if args.blog_root and not absolute:
+                errors.append(f"{url}: posts in the blog repo link figures as /assets/figures/{stem}/<file>")
+            if not args.blog_root and absolute:
+                errors.append(f"{url}: the working copy links figures relatively, as assets/figures/{stem}/<file> "
+                              "(--submit makes them absolute)")
+        elif not absolute:
+            errors.append(f"{where}: {url} must be a site path, /assets/figures/{stem}/<file>")
+        f = os.path.join(root, re.split(r"[#?]", re.sub(r"^\.?/", "", url))[0])
         if not os.path.isfile(f):
             errors.append(f"{where}: missing file {url} (looked for {f})")
-        elif name and url.startswith("/assets/figures/") and f"/assets/figures/{stem}/" not in url:
-            warnings.append(f"{url} is not under /assets/figures/{stem}/")
-    if re.search(r"!\[[^\]]*\]\((?:\./|\.\./|images/)", body):
-        errors.append("relative image links found; use /assets/figures/<stem>/<file>")
+        elif name and "assets/figures/" in url and f"assets/figures/{stem}/" not in url:
+            warnings.append(f"{url} is not under assets/figures/{stem}/")
+    if re.search(r"!\[[^\]]*\]\((?:\.\./|images/)", body):
+        errors.append(f"image links must point into assets/figures/{stem}/")
 
     # Language and disclaimers
     for i, line in enumerate(text.splitlines(), 1):
@@ -156,13 +170,22 @@ def main():
     for e in dict.fromkeys(errors):
         print(f"ERROR {e}")
 
-    if not args.no_preview:
-        rel = os.path.relpath(root, post_dir)
-        prefix = "./" if rel == "." else rel + "/"
-        preview = re.sub(r"(\]\(|src=\"|href=\")/assets/", lambda m: m.group(1) + prefix + "assets/", text)
-        with open(os.path.join(post_dir, "preview.md"), "w", encoding="utf-8") as f:
-            f.write(preview)
-        print(f"wrote {os.path.join(post_dir, 'preview.md')}")
+    if args.submit is not None and not args.blog_root:
+        if errors:
+            print("submission copy not written: fix the errors first")
+        else:
+            out = os.path.abspath(args.submit or os.path.join(post_dir, "submit"))
+            jekyll = re.sub(r"(\]\(|src=\"|href=\")(?:\./)?assets/", lambda m: m.group(1) + "/assets/", text)
+            os.makedirs(os.path.join(out, "_posts"), exist_ok=True)
+            with open(os.path.join(out, "_posts", stem + ".md"), "w", encoding="utf-8") as f:
+                f.write(jekyll)
+            figs_src = os.path.join(post_dir, "assets", "figures", stem)
+            figs_dst = os.path.join(out, "assets", "figures", stem)
+            if os.path.isdir(figs_src):
+                shutil.rmtree(figs_dst, ignore_errors=True)
+                shutil.copytree(figs_src, figs_dst)
+            print(f"wrote {out}/_posts/{stem}.md and {out}/assets/figures/{stem}/ "
+                  "(copy both into the root of vllm-project.github.io)")
 
     print(f"{len(errors)} error(s), {len(set(warnings))} warning(s)")
     return 1 if errors else 0
