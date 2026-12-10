@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+<title id="title">The faster kernel depends on the batch</title>
+<desc id="desc">Two DeepSeek-V4.1-Flash operators on one MI355X, latency per call against token rows from 16 to 768. Left, sparse MLA decode with MXFP8 output: the amd-kernels FlyDSL kernel is faster at every row count, 20.7 versus 14.6 microseconds at 64 rows. Right, the fused wq_a plus wkv projection: FlyDSL is faster up to 512 rows, 5.78 versus 7.01 microseconds at 16 rows, but at 768 rows the stock AITER path takes 20.71 microseconds against 22.53, and the amd-kernels entry hands rows 384 to 768 back to the stock path.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#52677a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+  text { font-family: 'Segoe UI', Arial, Helvetica, 'DejaVu Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #16324b; font-size: 17px; }
+  .title { font-size: 29px; font-weight: 700; }
+  .subtitle { font-size: 19px; fill: #52677a; }
+  .panel-title { font-size: 23px; font-weight: 700; }
+  .node-title { font-size: 19px; font-weight: 700; }
+  .muted { fill: #52677a; }
+  .small { font-size: 15px; fill: #52677a; }
+  .code { font-family: Consolas, 'DejaVu Sans Mono', monospace; font-size: 15px; fill: #7a4b12; }
+  .panel { fill: #fbfcfd; stroke: #ccd8e0; stroke-width: 1.5; }
+  .band { fill: #f2f5f8; stroke: #ccd8e0; stroke-width: 1.5; }
+  .node { fill: #ffffff; stroke: #bdcbd6; stroke-width: 1.5; }
+  .node-blue { fill: #ffffff; stroke: #30a2ff; stroke-width: 1.5; }
+  .node-yellow { fill: #ffffff; stroke: #fdb515; stroke-width: 1.5; }
+  .node-key { fill: #e8f4ff; stroke: #30a2ff; stroke-width: 1.5; }
+  .node-dark { fill: #f2f5f8; stroke: #16324b; stroke-width: 1.5; }
+  .node-removed { fill: #f7f9fb; stroke: #bdcbd6; stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .chip-blue { fill: #e8f4ff; stroke: #30a2ff; stroke-width: 1.2; }
+  .chip-yellow { fill: #fff3ce; stroke: #fdb515; stroke-width: 1.2; }
+  .chip { fill: #f2f5f8; stroke: #ccd8e0; stroke-width: 1.2; }
+  .edge { fill: none; stroke: #52677a; stroke-width: 1.4; marker-end: url(#arrow); }
+  .edge-blue { fill: none; stroke: #30a2ff; stroke-width: 1.4; marker-end: url(#arrow); }
+  .edge-yellow { fill: none; stroke: #fdb515; stroke-width: 1.4; marker-end: url(#arrow); }
+</style>
+<rect width="1200" height="700" fill="#ffffff"/>
+<text x="24" y="36" class="title">The faster kernel depends on the batch</text>
+<text x="24" y="67" class="subtitle">DeepSeek-V4.1-Flash operators · one AMD Instinct MI355X · graph-replay latency per call</text>
+<rect x="24" y="92" width="22" height="22" rx="3" fill="#30a2ff"/>
+<text x="56" y="110" text-anchor="start">amd-kernels FlyDSL</text>
+<rect x="270" y="92" width="22" height="22" rx="3" fill="#16324b"/>
+<text x="302" y="110" text-anchor="start">stock path</text>
+<text x="1176" y="110" class="small" text-anchor="end">Lower is better</text>
+<rect x="24" y="132" width="566" height="476" rx="10" class="panel"/>
+<text x="42" y="164" class="panel-title">Sparse MLA decode + MXFP8 output</text>
+<path d="M94 538.0 H556" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="82" y="543.0" class="small" text-anchor="end">0</text>
+<path d="M94 459.5 H556" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="82" y="464.5" class="small" text-anchor="end">20</text>
+<path d="M94 381.0 H556" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="82" y="386.0" class="small" text-anchor="end">40</text>
+<path d="M94 302.5 H556" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="82" y="307.5" class="small" text-anchor="end">60</text>
+<path d="M94 224.0 H556" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="82" y="229.0" class="small" text-anchor="end">80</text>
+<text x="82" y="202" class="small" text-anchor="end">µs</text>
+<text x="94.0" y="564" class="small" text-anchor="middle">16</text>
+<text x="176.72213106898113" y="564" class="small" text-anchor="middle">32</text>
+<text x="259.44426213796226" y="564" class="small" text-anchor="middle">64</text>
+<text x="342.1663932069433" y="564" class="small" text-anchor="middle">128</text>
+<text x="424.88852427592445" y="564" class="small" text-anchor="middle">256</text>
+<text x="507.6106553449056" y="564" class="small" text-anchor="middle">512</text>
+<text x="556.0" y="564" class="small" text-anchor="middle">768</text>
+<text x="325.0" y="592" class="small" text-anchor="middle">Token rows per call</text>
+<polyline points="94.0,470.5 176.7,464.6 225.1,463.8 259.4,456.8 307.8,455.2 342.2,453.6 390.6,430.8 424.9,426.9 473.3,359.4 507.6,327.6 556.0,232.2" fill="none" stroke="#16324b" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="94.0" cy="470.5" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="176.7" cy="464.6" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="225.1" cy="463.8" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="259.4" cy="456.8" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="307.8" cy="455.2" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="342.2" cy="453.6" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="390.6" cy="430.8" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="424.9" cy="426.9" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="473.3" cy="359.4" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="507.6" cy="327.6" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="556.0" cy="232.2" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<polyline points="94.0,483.8 176.7,481.9 225.1,481.1 259.4,480.7 307.8,477.6 342.2,476.4 390.6,449.3 424.9,443.4 473.3,376.3 507.6,361.4 556.0,276.2" fill="none" stroke="#30a2ff" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="94.0" cy="483.8" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="176.7" cy="481.9" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="225.1" cy="481.1" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="259.4" cy="480.7" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="307.8" cy="477.6" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="342.2" cy="476.4" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="390.6" cy="449.3" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="424.9" cy="443.4" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="473.3" cy="376.3" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="507.6" cy="361.4" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="556.0" cy="276.2" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M259.4 449.8 L242.4 340.9" stroke="#52677a" stroke-width="1.2" fill="none"/>
+<rect x="142.4" y="278.9" width="200" height="62" rx="6" fill="#ffffff" stroke="#bdcbd6" stroke-width="1.2"/>
+<text x="242.38934465509442" y="304.95" class="node-title" text-anchor="middle">64 rows: −29%</text>
+<text x="242.38934465509442" y="328.95" class="small" text-anchor="middle">20.7 → 14.6 µs</text>
+<rect x="610" y="132" width="566" height="476" rx="10" class="panel"/>
+<text x="628" y="164" class="panel-title">Fused wq_a + wkv projection</text>
+<rect x="1049.3" y="218" width="102.7" height="320" fill="#f2f5f8"/>
+<text x="1100.6389344655095" y="240" class="small" text-anchor="middle">stock path</text>
+<text x="1100.6389344655095" y="260" class="small" text-anchor="middle">serves</text>
+<path d="M680 538.0 H1142" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="668" y="543.0" class="small" text-anchor="end">0</text>
+<path d="M680 475.2 H1142" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="668" y="480.2" class="small" text-anchor="end">5</text>
+<path d="M680 412.4 H1142" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="668" y="417.4" class="small" text-anchor="end">10</text>
+<path d="M680 349.6 H1142" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="668" y="354.6" class="small" text-anchor="end">15</text>
+<path d="M680 286.8 H1142" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="668" y="291.79999999999995" class="small" text-anchor="end">20</text>
+<path d="M680 224.0 H1142" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="668" y="229.0" class="small" text-anchor="end">25</text>
+<text x="668" y="202" class="small" text-anchor="end">µs</text>
+<text x="680.0" y="564" class="small" text-anchor="middle">16</text>
+<text x="762.7221310689811" y="564" class="small" text-anchor="middle">32</text>
+<text x="845.4442621379623" y="564" class="small" text-anchor="middle">64</text>
+<text x="928.1663932069433" y="564" class="small" text-anchor="middle">128</text>
+<text x="1010.8885242759245" y="564" class="small" text-anchor="middle">256</text>
+<text x="1093.6106553449056" y="564" class="small" text-anchor="middle">512</text>
+<text x="1142.0" y="564" class="small" text-anchor="middle">768</text>
+<text x="911.0" y="592" class="small" text-anchor="middle">Token rows per call</text>
+<polyline points="680.0,450.0 762.7,443.2 845.4,428.4 928.2,402.1 976.6,380.1 1010.9,361.7 1059.3,338.5 1093.6,290.8 1142.0,277.9" fill="none" stroke="#16324b" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="680.0" cy="450.0" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="762.7" cy="443.2" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="845.4" cy="428.4" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="928.2" cy="402.1" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="976.6" cy="380.1" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="1010.9" cy="361.7" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="1059.3" cy="338.5" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="1093.6" cy="290.8" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="1142.0" cy="277.9" r="5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<polyline points="680.0,465.4 762.7,452.0 845.4,437.3 928.2,412.8 976.6,390.7 1010.9,372.6 1059.3,342.9 1093.6,309.0 1142.0,255.0" fill="none" stroke="#30a2ff" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="680.0" cy="465.4" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="762.7" cy="452.0" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="845.4" cy="437.3" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="928.2" cy="412.8" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="976.6" cy="390.7" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="1010.9" cy="372.6" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="1059.3" cy="342.9" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="1093.6" cy="309.0" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="1142.0" cy="255.0" r="5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M680.0 443.0 L800.5 336.2" stroke="#52677a" stroke-width="1.2" fill="none"/>
+<rect x="700.5" y="274.2" width="200" height="62" rx="6" fill="#ffffff" stroke="#bdcbd6" stroke-width="1.2"/>
+<text x="800.5090922626869" y="300.24" class="node-title" text-anchor="middle">16 rows: −18%</text>
+<text x="800.5090922626869" y="324.24" class="small" text-anchor="middle">7.01 → 5.78 µs</text>
+<text x="24" y="640" class="small" text-anchor="start">Stock: AITER Triton sparse MLA + cast / quant (left); vLLM Triton quantizer + AITER 0.1.29 block-scaled GEMM (right).</text>
+<text x="24" y="666" class="small" text-anchor="start">Source: Inferact/amd-kernels operator READMEs (ce97074). Per-operation latency, not serving throughput.</text>
+</svg>

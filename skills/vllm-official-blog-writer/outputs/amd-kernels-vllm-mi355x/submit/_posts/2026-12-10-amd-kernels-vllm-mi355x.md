@@ -30,7 +30,7 @@ vLLM never imports a kernel directly. Since [amd-kernels#18](https://github.com/
 
 Which kernel is faster depends on the batch. Take two operations of the DeepSeek-V4.1 attention block. In sparse multi-head latent attention (MLA), the FlyDSL kernel folds the inverse rotary embedding and the MXFP8 output quantization into the attention kernel. At 64 rows it takes **14.6 µs**, against **20.7 µs** for AITER Triton plus the separate conversion: about 29% lower latency. The fused query and KV input projection (`wq_a` + `wkv`) tells a different story: the FlyDSL path wins at 16 rows (**5.78 µs** vs **7.01 µs**) but loses at 768 (**22.53 µs** vs **20.71 µs**), so its blocker hands those rows back to AITER. A fast kernel needs a dispatch rule as much as a good implementation, and that rule is the blocker's row range.
 
-![Two DeepSeek-V4.1-Flash operator latency sweeps on one MI355X: FlyDSL lowers sparse MLA latency at every measured row count, while the existing projection path wins at 768 rows](/assets/figures/2026-12-10-amd-kernels-vllm-mi355x/kernel-shape.png)
+![Two DeepSeek-V4.1-Flash operator latency sweeps on one MI355X: FlyDSL lowers sparse MLA latency at every measured row count, while the existing projection path wins at 768 rows](/assets/figures/2026-12-10-amd-kernels-vllm-mi355x/kernel-shape.svg)
 
 *Figure 2: Per-operation graph-replay microbenchmarks on one MI355X, not serving throughput. Left: against AITER Triton sparse MLA plus cast and quantization. Right: against the vLLM Triton quantizer plus AITER 0.1.29's block-scaled GEMM. Data from the [sparse MLA](https://github.com/Inferact/amd-kernels/blob/ce97074/amd_kernels/attention/sparse_mla_decode_fp8kv_h64_d512_rot64/README.md#performance) and [Q/KV projection](https://github.com/Inferact/amd-kernels/blob/ce97074/amd_kernels/gemm/mxfp8_n1792_k5120/README.md#performance) READMEs.*
 
@@ -60,31 +60,17 @@ Row limits apply to the padded token rows of a call, so a captured CUDA graph ta
 
 *Figure 4: The 21 routes and the token rows each serves. Prefill-sized steps keep the stock kernels; `dense_gemm` (1–768 rows) and `wq_b` (769–1,024) split the range like the projection in Figure 2.*
 
-Besides CPU tests of route selection, the PR compares each route with the stock path it replaces on MI355X, inside and outside its rows, eager and under graph replay. With real DSpark rejection sampling on eight GPUs, accuracy is unchanged within run-to-run variation:
+**Kimi-K3.1-Pro (TP8 with DCP8).** [#69172](https://github.com/vllm-project/vllm/pull/69172) adds ten routes covering DSA attention and its MXFP4 indexer under decode context parallelism, the KDA linear-attention layers, the latent MoE, the AttnRes all-reduce, the sharded embedding and LM head, the DSpark drafter and sampling. The same rule as Figure 2 applies: KDA prefill declines mixed steps with fewer than 10,240 prefill tokens, where it measured 0.72–0.98× of stock, while pure prefill runs 1.2–1.9× faster per layer call. The PR merged on December 8 into `k31-amd-tracking`, the branch with the Kimi-K3.1 model code for MI355X; until that reaches main, the routes ship in `vllm/vllm-openai-rocm:kimi-k31-020490a`.
 
-| Evaluation | Routes on | Routes off / previous main |
-|---|---|---|
-| GSM8K strict-match (1,319 questions) | 97.27%, 97.42% | 97.73% |
-| DSpark acceptance length during GSM8K | 3.948 | 3.933 |
-| GPQA-Diamond, mean over three seeds | 85.19% (std 0.77 points) | 85.44% (std 1.02 points) |
+**MiniMax-M3.1-Flash (TP4).** [#67850](https://github.com/vllm-project/vllm/pull/67850), in review, adds ten routes for the MXFP4 checkpoint, including the whole MoE block on one kernel, QKV with norms, RoPE and NVFP4 KV inserts in one step, sparse attention with its top-16 indexer, the TP4 all-reduce fused with the residual add and RMSNorm, sequence-parallel prefill, and the DSpark drafter. It ships in `vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1`.
 
-Expert placement matters too: [#72383](https://github.com/vllm-project/vllm/pull/72383), merged on December 9, lets EPLB start from a shipped placement and keep it. With the routes on, it measured 2.7% higher total throughput and 9.9% higher P90 interactivity than the default placement at AgentX concurrency 512.
-
-**Kimi-K3.1-Pro (TP8 with DCP8).** [#69172](https://github.com/vllm-project/vllm/pull/69172) adds ten routes covering DSA attention and its MXFP4 indexer under decode context parallelism, the KDA linear-attention layers, the latent MoE, the AttnRes all-reduce, the sharded embedding and LM head, the DSpark drafter and sampling. The same rule as Figure 2 applies: KDA prefill declines mixed steps with fewer than 10,240 prefill tokens, where it measured 0.72–0.98× of stock, while pure prefill runs 1.2–1.9× faster per layer call. GSM8K at concurrency 16 scores 99.2% with every route on and off (acceptance length 4.005 vs 4.04). The PR merged on December 8 into `k31-amd-tracking`, the branch with the Kimi-K3.1 model code for MI355X; until that reaches main, the routes ship in `vllm/vllm-openai-rocm:kimi-k31-020490a`.
-
-**MiniMax-M3.1-Flash (TP4).** [#67850](https://github.com/vllm-project/vllm/pull/67850), in review, adds ten routes for the MXFP4 checkpoint, including the whole MoE block on one kernel, QKV with norms, RoPE and NVFP4 KV inserts in one step, sparse attention with its top-16 indexer, the TP4 all-reduce fused with the residual add and RMSNorm, sequence-parallel prefill, and the DSpark drafter. It ships in `vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1`. [TODO: accuracy with routes on vs. off.]
+Turning the routes on leaves model accuracy unchanged: in the PR validations, GSM8K and GPQA-Diamond scores with the routes on stay within run-to-run variation of the stock kernels. [TODO: confirm for MiniMax-M3.1-Flash.]
 
 ## What the serving measurements show
 
-How much of a kernel gain reaches the user depends on which routes the workload exercises and how much time goes to attention, expert communication, scheduling and token generation. As a reference point, [an earlier development build](https://github.com/vllm-project/vllm/pull/69097) ran DeepSeek-V4.1-Flash on [AgentX](https://vllm.ai/blog/2026-09-08-vllm-agentx) on eight MI355X GPUs: as concurrency rose from 256 to 1,024, output throughput grew from **1,415 to 3,781 tokens/s/GPU**, while P90 interactivity fell from **194.8 to 29.4 tokens/s/user** and P90 time to first token rose from **3.66 to 5.71 s**. Where to run on that curve depends on the response time your application needs.
+How much of a kernel gain reaches the user depends on which routes the workload exercises and how much time goes to attention, expert communication, scheduling and token generation. To isolate the routes, we ran each model's InferenceX MI355X recipe on the same image with the routes on and off, keeping hardware, scheduler, KV cache, expert placement and speculative decoding fixed, and compared throughput per GPU at the same P90 interactivity alongside P90 time to first token.
 
-![Three AgentX operating points from the earlier DeepSeek-V4.1-Flash DEP8 development stack: raising concurrency from 256 to 1,024 increases output throughput per GPU and lowers P90 interactivity](/assets/figures/2026-12-10-amd-kernels-vllm-mi355x/dev-agentx-points.png)
-
-*Figure 5: The #69097 development stack (static expert placement, a prefill scheduling change, synthetic DSpark acceptance fixed at 3.51; one 3,600-second run per point). It does not isolate the routes that landed in #69415.*
-
-To isolate the routes, we ran each model's InferenceX MI355X recipe on the same image with the routes on and off, keeping hardware, scheduler, KV cache, expert placement and speculative decoding fixed, and compare throughput per GPU at the same P90 interactivity alongside P90 time to first token (setup in the [benchmark notes](#benchmark-notes)).
-
-[TODO: Figure 6, `agentx-onoff.png` from `src/plot_agentx.py`: total tokens/s/GPU vs. P90 interactivity, routes on vs. off, one panel per model.]
+[TODO: Figure 5, `agentx-onoff.png` from `src/plot_agentx.py`: total tokens/s/GPU vs. P90 interactivity, routes on vs. off, one panel per model.]
 
 | Model | Concurrency | P90 interactivity, on / off (tokens/s/user) | Total tokens/s/GPU, on / off | P90 TTFT, on / off (s) |
 |---|---|---|---|---|
@@ -96,27 +82,20 @@ To isolate the routes, we ran each model's InferenceX MI355X recipe on the same 
 
 ## Try it
 
-Use a ROCm vLLM build that contains [the #69415 merge](https://github.com/vllm-project/vllm/commit/890899c762a48256ce48e1775f1ed8ac9cb7d435) and its pinned kernel package (`AMD_KERNELS_TAG` in `docker/Dockerfile.rocm`, `v20261207.03+84f1871` on main today; amd-kernels needs AITER 0.1.29.post1 or newer with FlyDSL 0.5.0). With `VLLM_ROCM_USE_AITER=1` and `amd_kernels` importable, the routes are on by default. The DEP8 command validated in #69415:
+Use a ROCm vLLM build that contains [the #69415 merge](https://github.com/vllm-project/vllm/commit/890899c762a48256ce48e1775f1ed8ac9cb7d435) and its pinned kernel package (`AMD_KERNELS_TAG` in `docker/Dockerfile.rocm`, `v20261207.03+84f1871` on main today; amd-kernels needs AITER 0.1.29.post1 or newer with FlyDSL 0.5.0). With `VLLM_ROCM_USE_AITER=1` and `amd_kernels` importable, the routes are on by default for a model that declares them, and the startup log lists the active ones. `--kernel-config` turns them on or off, all at once or one by one:
 
 ```bash
-export VLLM_ROCM_USE_AITER=1 VLLM_ROCM_USE_AITER_MOE=1 VLLM_ROCM_QUICK_REDUCE_QUANTIZATION=NONE \
-  VLLM_ROCM_USE_AITER_TRITON_SPARSE_MLA=True VLLM_USE_BREAKABLE_CUDAGRAPH=1 \
-  VLLM_RANDOMIZE_DP_DUMMY_INPUTS=1 MORI_SHMEM_HEAP_SIZE=64G OMP_NUM_THREADS=1
-vllm serve deepseek-ai/DeepSeek-V4.1-Flash \
-  --data-parallel-size 8 --tensor-parallel-size 1 --enable-expert-parallel \
-  --all2all-backend mori --moe-backend aiter_mega_moe \
-  --attention-config '{"indexer_kv_dtype":"mxfp4","indexer_sparse_logits":true}' \
-  --engram-config '{"cpu_offload":false,"embedding_across_dp":true}' \
-  --block-size 128 --kv-cache-dtype fp8_e4m3 --gpu-memory-utilization 0.9 \
-  --max-model-len 1048576 --max-num-batched-tokens 32768 --max-num-seqs 128 \
-  --long-prefill-token-threshold 8192 --max-cudagraph-capture-size 1024 \
-  --prefill-schedule-interval 96 --language-model-only \
-  --reasoning-parser deepseek_v41 --tokenizer-mode deepseek_v41 \
-  --tool-call-parser deepseek_v41 --enable-auto-tool-choice \
-  --speculative-config '{"method":"dspark","num_speculative_tokens":5,"draft_sample_method":"probabilistic"}'
+# All routes (the default once amd-kernels is installed)
+--kernel-config '{"amd_kernels": {"enabled": true}}'
+
+# Stock kernels only, e.g. for a control run
+--kernel-config '{"amd_kernels": {"enabled": false}}'
+
+# All routes except some; a route whose prerequisite is disabled is off too
+--kernel-config '{"amd_kernels": {"disabled_routes": ["fused_ep8", "lm_head"]}}'
 ```
 
-Add `--enable-eplb --eplb-config '{"initial_placement":"expert_plan_S49.npz","rebalance":false}'` for the static expert placement. For a control run, add `--kernel-config '{"amd_kernels":{"enabled":false}}'` to turn every route off, or `--kernel-config '{"amd_kernels":{"disabled_routes":["fused_ep8"]}}'` to isolate one. For Kimi-K3.1-Pro and MiniMax-M3.1-Flash, use the images above with the InferenceX recipes ([Kimi-K3.1-Pro](https://github.com/SemiAnalysisAI/InferenceX/blob/8a4bef40012d6f4fc906eb8dced7771e3728d31f/inferencex-e2e/benchmarks/single_node/srt-slurm-recipes/kimik3.1/vllm/mi355x-fp4-mtp/agentic.yaml), where `VLLM_KIMI_AKR=0` turns the routes off; [MiniMax-M3.1-Flash](https://github.com/SemiAnalysisAI/InferenceX/blob/8a4bef40012d6f4fc906eb8dced7771e3728d31f/inferencex-e2e/benchmarks/single_node/srt-slurm-recipes/minimaxm31flash/vllm/mi355x-fp4/agentic.yaml)).
+Kimi-K3.1-Pro and MiniMax-M3.1-Flash take the same switches in `vllm/vllm-openai-rocm:kimi-k31-020490a` and `vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1`. The [route documentation](https://docs.vllm.ai/en/latest/features/amd_kernels/) lists the route names.
 
 ## Putting the fast path upstream
 
@@ -126,11 +105,7 @@ For each new kernel the bar is the same: show where it wins, verify correctness 
 
 ## Acknowledgements
 
-amd-kernels and its vLLM integration are the work of Taoyu Zhu (Inferact), Shanshan Shen (AMD), Fangzhou Ai (AMD), Felix Li (AMD), Chao Xu (AMD), Yichao Zhu (AMD) and Seungrok Jung (AMD). We thank the AITER and FlyDSL teams, whose kernels and compiler every kernel here builds on, the [TokenSpeed kernels](https://github.com/lightseekorg/tokenspeed) authors for the kernel contract the library follows, and SemiAnalysis for AgentX. [TODO: reviewers and others to thank.]
-
-## Benchmark notes
-
-8× AMD Instinct™ MI355X (288 GB HBM3E) on [TODO: node type, CPU, host memory]. Images: DeepSeek-V4.1-Flash [TODO: main nightly with #69415 and #72383, and its date], Kimi-K3.1-Pro `kimi-k31-020490a`, MiniMax-M3.1-Flash `minimax-m31-flash-75bc8cf1`. Recipes: InferenceX [`8a4bef4`](https://github.com/SemiAnalysisAI/InferenceX/tree/8a4bef40012d6f4fc906eb8dced7771e3728d31f) (DeepSeek-V4.1-Flash `override_dep8_*` points); "routes off" adds `--kernel-config '{"amd_kernels":{"enabled":false}}'` (Kimi-K3.1-Pro: `VLLM_KIMI_AKR=0`) with everything else unchanged. AgentX traces replayed with agentx-harness [TODO: version], full warm-up, one 3,600-second run per point, synthetic acceptance from the InferenceX golden curves. Total tokens/s/GPU counts input and output tokens; P90 interactivity is the reciprocal of the P90 inter-token latency.
+amd-kernels and its vLLM integration are the work of Taoyu Zhu (Inferact), Fangzhou Ai (AMD), Shanshan Shen (AMD), Felix Li (AMD), Chao Xu (AMD), Yichao Zhu (AMD) and Seungrok Jung (AMD). We thank the AITER and FlyDSL teams, whose kernels and compiler every kernel here builds on, the [TokenSpeed kernels](https://github.com/lightseekorg/tokenspeed) authors for the kernel contract the library follows, and SemiAnalysis for AgentX. [TODO: reviewers and others to thank.]
 
 ## Disclaimer
 

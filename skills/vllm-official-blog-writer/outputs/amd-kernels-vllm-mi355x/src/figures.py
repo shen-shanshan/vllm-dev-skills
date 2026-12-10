@@ -219,7 +219,90 @@ def fig_dsv41():
     s.save("dsv41-routes.svg")
 
 
+# Per-call latency (us) from the amd-kernels READMEs at ce97074.
+MLA_T = [16, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768]
+MLA_STOCK = [17.2, 18.7, 18.9, 20.7, 21.1, 21.5, 27.3, 28.3, 45.5, 53.6, 77.9]
+MLA_AKR = [13.8, 14.3, 14.5, 14.6, 15.4, 15.7, 22.6, 24.1, 41.2, 45.0, 66.7]
+GEMM_M = [16, 32, 64, 128, 192, 256, 384, 512, 768]
+GEMM_STOCK = [7.01, 7.55, 8.73, 10.82, 12.57, 14.04, 15.88, 19.68, 20.71]
+GEMM_AKR = [5.78, 6.85, 8.02, 9.97, 11.73, 13.17, 15.53, 18.23, 22.53]
+AKR_COLOR, STOCK_COLOR = "#30a2ff", "#16324b"
+
+
+def line_panel(s, x, y, w, h, title, xs, series, ymax, ystep, band=None, callout=None):
+    """A rounded panel with a log2-x line chart. series: [(values, color)]."""
+    import math
+    s.panel(x, y, w, h, title)
+    l, r, t, b = x + 70, x + w - 34, y + 92, y + h - 70
+    lo, hi = math.log2(16), math.log2(768)
+    px = lambda v: l + (math.log2(v) - lo) / (hi - lo) * (r - l)
+    py = lambda v: b - v / ymax * (b - t)
+    if band:
+        x0, x1 = px(band[0]) - 10, px(band[1]) + 10
+        s.add(f'<rect x="{x0:.1f}" y="{t - 6}" width="{x1 - x0:.1f}" height="{b - t + 6}" fill="#f2f5f8"/>')
+        for i, word in enumerate(band[2].split("|")):
+            s.text((x0 + x1) / 2, t + 16 + i * 20, word, "small", "middle")
+    v = 0
+    while v <= ymax + 1e-9:
+        s.add(f'<path d="M{l} {py(v):.1f} H{r}" stroke="#dde4ea" stroke-width="1.2" fill="none"/>')
+        s.text(l - 12, py(v) + 5, f"{v:g}", "small", "end")
+        v += ystep
+    s.text(l - 12, t - 22, "µs", "small", "end")
+    for tick in (16, 32, 64, 128, 256, 512, 768):
+        s.text(px(tick), b + 26, str(tick), "small", "middle")
+    s.text((l + r) / 2, b + 54, "Token rows per call", "small", "middle")
+    for vals, color in series:
+        pts = " ".join(f"{px(a):.1f},{py(c):.1f}" for a, c in zip(xs, vals))
+        s.add(f'<polyline points="{pts}" fill="none" stroke="{color}" stroke-width="3" stroke-linejoin="round"/>')
+        for a, c in zip(xs, vals):
+            s.add(f'<circle cx="{px(a):.1f}" cy="{py(c):.1f}" r="5" fill="{color}" stroke="#ffffff" stroke-width="1.5"/>')
+    if callout:
+        at, val, lines, (bx_v, by_v) = callout  # box anchored at data coords (x rows, y us), top-left
+        cx, cy = px(at), py(val)
+        bw, bh = 200, 62
+        bx, by = px(bx_v), py(by_v)
+        s.add(f'<path d="M{cx:.1f} {cy - 7:.1f} V{by + bh:.1f}" stroke="#52677a" stroke-width="1.2" fill="none"/>'
+              if abs(cx - (bx + bw / 2)) < 1 else
+              f'<path d="M{cx:.1f} {cy - 7:.1f} L{bx + bw / 2:.1f} {by + bh:.1f}" stroke="#52677a" '
+              f'stroke-width="1.2" fill="none"/>')
+        s.add(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bw}" height="{bh}" rx="6" fill="#ffffff" '
+              f'stroke="#bdcbd6" stroke-width="1.2"/>')
+        for i, line in enumerate(lines):
+            s.text(bx + bw / 2, by + 26 + i * 24, line, "node-title" if i == 0 else "small", "middle")
+
+
+def fig_kernel_shape():
+    s = Svg(
+        1200, 700,
+        "The faster kernel depends on the batch",
+        "Two DeepSeek-V4.1-Flash operators on one MI355X, latency per call against token rows from 16 to 768. "
+        "Left, sparse MLA decode with MXFP8 output: the amd-kernels FlyDSL kernel is faster at every row count, "
+        "20.7 versus 14.6 microseconds at 64 rows. Right, the fused wq_a plus wkv projection: FlyDSL is faster up "
+        "to 512 rows, 5.78 versus 7.01 microseconds at 16 rows, but at 768 rows the stock AITER path takes 20.71 "
+        "microseconds against 22.53, and the amd-kernels entry hands rows 384 to 768 back to the stock path.",
+        "DeepSeek-V4.1-Flash operators · one AMD Instinct MI355X · graph-replay latency per call",
+    )
+    s.add(f'<rect x="24" y="92" width="22" height="22" rx="3" fill="{AKR_COLOR}"/>')
+    s.text(56, 110, "amd-kernels FlyDSL")
+    s.add(f'<rect x="270" y="92" width="22" height="22" rx="3" fill="{STOCK_COLOR}"/>')
+    s.text(302, 110, "stock path")
+    s.text(1176, 110, "Lower is better", "small", "end")
+    line_panel(s, 24, 132, 566, 476, "Sparse MLA decode + MXFP8 output", MLA_T,
+               [(MLA_STOCK, STOCK_COLOR), (MLA_AKR, AKR_COLOR)], 80, 20,
+               callout=(64, 20.7, ["64 rows: −29%", "20.7 → 14.6 µs"], (24, 66)))
+    line_panel(s, 610, 132, 566, 476, "Fused wq_a + wkv projection", GEMM_M,
+               [(GEMM_STOCK, STOCK_COLOR), (GEMM_AKR, AKR_COLOR)], 25, 5,
+               band=(384, 768, "stock path|serves"),
+               callout=(16, 7.01, ["16 rows: −18%", "7.01 → 5.78 µs"], (19, 21)))
+    s.text(24, 640, "Stock: AITER Triton sparse MLA + cast / quant (left); vLLM Triton quantizer + AITER 0.1.29 "
+           "block-scaled GEMM (right).", "small")
+    s.text(24, 666, "Source: Inferact/amd-kernels operator READMEs (ce97074). Per-operation latency, not serving "
+           "throughput.", "small")
+    s.save("kernel-shape.svg")
+
+
 if __name__ == "__main__":
     fig_layers()
     fig_route()
     fig_dsv41()
+    fig_kernel_shape()
