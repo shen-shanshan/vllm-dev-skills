@@ -1,10 +1,10 @@
 # 一、引言
 
-在 AMD Instinct MI355X 上用 DEP8（8 卡 Data Parallel Attention + Expert Parallel）部署 DeepSeek-V4.1-Flash 时，同一张卡这一步可能只处理 16 行 Token，下一步就变成了几百行。权重没有变，但同一个算子最快的实现却会随行数变化：以 `wq_a` + `wkv` 融合投影为例，16 行时 amd-kernels 中调优过的 FlyDSL Kernel 更快，到了 768 行反而是 AITER 原有的 GEMM 更快。因此，推理引擎需要在服务过程中，按每一步的实际 Shape 为每个算子挑选更快的那个 Kernel。
+在 4 张 AMD Instinct MI355X 上以 TP4 部署 MiniMax-M3.1-Flash 时，同一张卡这一步可能只处理 8 行 Token，下一步就变成了上千行。权重没有变，但同一个 Kernel 带来的收益却会随行数剧烈变化：以整个 MoE Block 为例，8 行时 amd-kernels 中调优过的 FlyDSL Kernel 比 Baseline 快约 42%，到了 64～512 行只快 3%～8%，1024 行时又快了约 30%。因此，推理引擎需要在服务过程中，按每一步的实际 Shape 决定每个算子用哪个 Kernel。
 
-vLLM PR [#69415](https://github.com/vllm-project/vllm/pull/69415) 把这件事做进了上游：它通过 [amd-kernels](https://github.com/Inferact/amd-kernels)（Inferact 与 AMD 在 [AITER](https://github.com/ROCm/aiter) 之上共建的 FlyDSL Kernel 库）为 DeepSeek-V4.1-Flash 的 DEP8 路径接入了 21 条“路由”，每条路由只在实测更快的行数区间替换原生 Kernel，其余情况仍然走原来的路径。
+vLLM PR [#69415](https://github.com/vllm-project/vllm/pull/69415) 把这套机制做进了上游：它通过 [amd-kernels](https://github.com/Inferact/amd-kernels)（Inferact 与 AMD 在 [AITER](https://github.com/ROCm/aiter) 之上共建的 FlyDSL Kernel 库）引入了“路由”，每条路由只在实测更快的行数区间替换原生 Kernel，其余情况仍然走原来的路径。#69415 首先为 DeepSeek-V4.1-Flash 的 DEP8 路径接入了 21 条路由，MiniMax-M3.1-Flash 的 10 条路由则由 [#67850](https://github.com/vllm-project/vllm/pull/67850) 添加。
 
-本文将以 DeepSeek-V4.1-Flash 为例，先介绍 amd-kernels 是什么、vLLM 如何通过 Op Entry 调用它，再结合源码梳理路由机制的配置、调用点分支、集合通信路由和加载期处理，最后以 MiniMax-M3.1-Flash 为例，展示它的 10 条路由以及 InferenceX AgentX 上开启 amd-kernels 前后的性能变化。本文分析的代码基于 vLLM Main [`88fadd431e`](https://github.com/vllm-project/vllm/tree/88fadd431ee83eab06ac8854915b221bbcb10562)。
+本文将以 MiniMax-M3.1-Flash 为例，先介绍 amd-kernels 是什么、vLLM 如何通过 Op Entry 调用它，以及为什么要按行数选择 Kernel；再结合 Main 上 DeepSeek-V4.1-Flash 的源码，梳理路由机制的配置、调用点分支、集合通信路由和加载期处理；最后展示 MiniMax-M3.1-Flash 的 10 条路由，以及 InferenceX AgentX 上开启 amd-kernels 前后的性能变化。本文分析的代码基于 vLLM Main [`88fadd431e`](https://github.com/vllm-project/vllm/tree/88fadd431ee83eab06ac8854915b221bbcb10562) 和 #67850 的 `9a0f730bd8`。
 
 # 二、amd-kernels 是什么
 
@@ -24,9 +24,9 @@ vLLM PR [#69415](https://github.com/vllm-project/vllm/pull/69415) 把这件事�
 
 vLLM 从不直接 Import 某个 Kernel。自 [amd-kernels#18](https://github.com/Inferact/amd-kernels/pull/18) 起，所有 Kernel 都通过 Op Entry 访问（规范见 [`docs/op_entries.md`](https://github.com/Inferact/amd-kernels/blob/main/docs/op_entries.md)），它分为三层：
 
-- Category：如 `amd_kernels.gemm`，只负责 Re-export，调用方只 Import 这一层；
-- Family：如 `gemm/mxfp8_common`，持有 Op Entry 函数、`Routes` 表（Shape Key → Shape Package）和 `Rows`（实测比调用方原生路径更快的行数区间）；
-- Shape Package：如 `gemm/mxfp8_n1792_k5120`，即某一个 Shape 的 FlyDSL Kernel，第一次用到对应 Key 时才会被 Import。
+- Category：如 `amd_kernels.moe`，只负责 Re-export，调用方只 Import 这一层；
+- Family：如 `moe/mxfp4_moe_common`，持有 Op Entry 函数、`Routes` 表（Shape Key → Shape Package），以及按需提供的 `Rows`（实测比调用方原生路径更快的行数区间）；
+- Shape Package：如 `moe/mxfp4_h6144_i768_e128_top4`，即某一个 Shape 的 FlyDSL Kernel，第一次用到对应 Key 时才会被 Import。
 
 ![图：vLLM 通过 Op Entry 调用 amd-kernels 的分层结构，以及 Kernel 从 AITER 到 amd-kernels 再回到 AITER 的生命周期](./images/amd-kernels-layers.png)
 
@@ -35,22 +35,22 @@ vLLM 从不直接 Import 某个 Kernel。自 [amd-kernels#18](https://github.com
 - `<op>_blocker(...)`：在运行时、调用 `<op>` 之前询问“这次调用能不能交给我”。它与 `<op>` 的参数完全相同，只读 Shape、Dtype、Stride 等 Host 端元数据，因此不会引入 GPU 同步，在 CUDA Graph Capture 期间调用也是安全的。只有当某个 Shape Package 能处理这次调用、**且**在这个行数下实测比原生路径更快时，它才返回 `None`，否则返回一个原因字符串；
 - `prepare_<op>(...)`：在加载期把权重从 Checkpoint 布局转换成 Kernel 需要的布局，构建 Workspace 和通信器，并编译所有可能用到的变体，返回一个 `Prepared` Handle，或者返回无法服务的原因。
 
-以 MXFP8 线性层为例，对应的三个入口分别是 `prepare_mxfp8_linear()`、`mxfp8_linear_blocker()` 和 `mxfp8_linear()`，`Routes` 表中目前登记了 23 个 Shape Package。值得注意的是，“在哪些行数下更快”这张表放在 amd-kernels 的 `Rows` 里，vLLM 侧不需要保存一份副本：Kernel 重新调优之后，只需在 vLLM 中更新 amd-kernels 的版本即可。
+以 MiniMax-M3.1-Flash 的 MoE Block 为例，对应的三个入口分别是 `prepare_mxfp4_moe_weights()`、`mxfp4_moe_blocker()` 和 `mxfp4_moe()`：加载期根据 Checkpoint 权重的 Shape 选出 Shape Package，TP4（每卡 Intermediate 768）对应 `mxfp4_h6144_i768_e128_top4`，TP2（每卡 Intermediate 1536）对应 `mxfp4_h6144_i1536_e128_top4`。值得注意的是，对于有行数限制的 Entry，“在哪些行数下更快”这张表放在 amd-kernels 的 `Rows` 里，vLLM 侧不需要保存一份副本：Kernel 重新调优之后，只需在 vLLM 中更新 amd-kernels 的版本即可。
 
 # 三、为什么要按行数选择 Kernel
 
-在了解了 amd-kernels 的调用方式之后，让我们先来看两个 DeepSeek-V4.1 Attention 中的算子，直观感受一下“更快的 Kernel 取决于 Batch”这件事。下图数据来自 amd-kernels 的 [Sparse MLA](https://github.com/Inferact/amd-kernels/blob/ce97074/amd_kernels/attention/sparse_mla_decode_fp8kv_h64_d512_rot64/README.md#performance) 和 [Q/KV 投影](https://github.com/Inferact/amd-kernels/blob/ce97074/amd_kernels/gemm/mxfp8_n1792_k5120/README.md#performance) 两个 README，是单张 MI355X 上 Graph Replay 的单算子延迟，而不是端到端吞吐。
+在了解了 amd-kernels 的调用方式之后，让我们先来看 MiniMax-M3.1-Flash 的两个算子，直观感受一下“Kernel 的收益取决于 Batch”这件事。下图数据来自 amd-kernels 的 [MoE Block](https://github.com/Inferact/amd-kernels/blob/76d63ae/amd_kernels/moe/mxfp4_h6144_i768_e128_top4/README.md#performance) 和 [Top-p](https://github.com/Inferact/amd-kernels/blob/76d63ae/amd_kernels/sampling/top_p_mask_f32_v200064/README.md#performance) 两个 README，是单张 MI355X 上 Graph Replay 的单算子延迟，而不是端到端吞吐。
 
-![图：DeepSeek-V4.1-Flash 两个算子在不同行数下的延迟对比，左为 Sparse MLA Decode，右为 wq_a + wkv 融合投影](./images/kernel-shape.png)
+![图：MiniMax-M3.1-Flash 两个算子在不同行数下的延迟对比，左为 TP4 的 MoE Block，右为 Top-p 采样](./images/kernel-shape.png)
 
-- Sparse MLA Decode（左）：FlyDSL Kernel 把逆 RoPE 和 MXFP8 输出量化融合进了 Attention Kernel。对比的原生路径是 AITER Triton Sparse MLA 加上单独的 Cast 和量化，64 行时延迟从 20.7 µs 降到 14.6 µs，约降低 29%，且在 16～768 行的所有测量点上都更快；
-- `wq_a` + `wkv` 融合投影（右）：对比的原生路径是 vLLM Triton 量化加 AITER 0.1.29 的 Block-Scaled GEMM。16 行时 FlyDSL 更快（7.01 µs → 5.78 µs），但到了 768 行，FlyDSL 需要 22.53 µs，AITER 只要 20.71 µs，所以这个 Entry 的 Blocker 会把 768 行的调用交还给 AITER。
+- MoE Block（左，`moe` 路由）：FlyDSL Kernel 把 Router、Top-4、MXFP4 Routed Experts 和 MXFP8 Shared Expert 放进了一个 Entry。与 README 中的 Baseline MoE Block 相比，8 行时延迟从 102.6 µs 降到 59.7 µs，约降低 42%；到了 64～512 行，收益只剩 3%～8%，README 还特别注明，在这个区间内 Baseline 在真实服务 Trace 中反而更快；1024～4096 行，收益又回到了 28%～36%；
+- Top-p 采样（右，`top_p` 路由）：在不带 Top-k 的情况下，vLLM 在 64 行以内用一条 7 次 Launch 的 Triton Split 链完成 Top-p，FlyDSL Kernel 把它合成一次 Launch 且逐位一致，1 行时从 52.0 µs 降到 28.4 µs，64 行时从 280.5 µs 降到 142.1 µs。超过 64 行后 vLLM 本身就换用了 `_topk_topp_kernel`，所以这条路由只接管 64 行以内的调用。
 
-也就是说，一个快的 Kernel 除了实现本身，还需要一条“什么时候用它”的分发规则，而这条规则就是 Blocker 背后的行数区间。
+也就是说，一个快的 Kernel 除了实现本身，还需要一条“什么时候用它”的分发规则：在 MiniMax-M3.1-Flash 中，`top_p` 只服务 64 行以内的调用，`sp_prefill` 只在 Prefill 达到 4096 Token 时开启；在 DeepSeek-V4.1-Flash 中，这条规则则写在 Op Entry 的 `Rows` 里，如 `dense_gemm` 只服务 1～768 行，`lm_head` 只服务 113～128 和 496～512 行。
 
 # 四、vLLM 中的路由机制
 
-在 vLLM 中，这种选择以**路由**（Route）为单位进行：一条路由是模型某个调用点上的一个具名选择，它可以替换一个算子，也可以替换一串算子。下面按“配置 → 声明 → 调用 → 集合通信 → 加载期”的顺序，看看 #69415 是如何实现路由机制的。
+在 vLLM 中，这种选择以**路由**（Route）为单位进行：一条路由是模型某个调用点上的一个具名选择，它可以替换一个算子，也可以替换一串算子。由于 MiniMax-M3.1-Flash 的路由还在 #67850 中、尚未合入 Main，本节以 Main 上 DeepSeek-V4.1-Flash 的实现为例，按“配置 → 声明 → 调用 → 集合通信 → 加载期”的顺序，看看 #69415 是如何实现路由机制的。
 
 ## 4.1 配置入口：`KernelConfig.amd_kernels`
 
@@ -65,7 +65,7 @@ class AmdKernelsConfig:
     prefill_warmup: bool = True
 ```
 
-其中最常用的是前两个开关：`enabled` 默认为 `True`，`disabled_routes` 用于按名字关闭个别路由。它们通过 `--kernel-config '{"amd_kernels": {...}}'` 传入。另外几个字段与 DeepSeek-V4.1 的具体路由有关：`serving_transient_gib` 为路由运行时的额外显存增长预留空间（在关闭 Extensible KV Cache 时生效），`indexer_max_ctx` 限定 `indexer` 路由的最长行，`prefill_warmup` 控制下文 4.5 节介绍的预热。
+其中最常用的是前两个开关：`enabled` 默认为 `True`，`disabled_routes` 用于按名字关闭个别路由。它们通过 `--kernel-config '{"amd_kernels": {...}}'` 传入。`serving_transient_gib` 为路由运行时的额外显存增长预留空间（在关闭 Extensible KV Cache 时生效，默认取各模型声明的最大值）；`indexer_max_ctx` 和 `prefill_warmup` 是 DeepSeek-V4.1 专用的字段，分别限定 `indexer` 路由的最长行和控制下文 4.5 节介绍的预热。
 
 ## 4.2 声明与解析路由：`AmdKernelsRoutes`
 
@@ -185,7 +185,7 @@ for load, routes in steps:
 
 # 五、MiniMax-M3.1-Flash 的 10 条路由
 
-到此为止，路由机制本身已经介绍完了。除了 DeepSeek-V4.1-Flash，MiniMax-M3.1-Flash 也用同样的方式接入了 amd-kernels：它在 4 张 MI355X 上以 TP4 部署 MXFP4 Checkpoint，路由由 [#67850](https://github.com/vllm-project/vllm/pull/67850) 添加。这个 PR 目前仍在 Review 中、尚未合入 Main，但已经随 `vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1` 镜像发布。
+到此为止，路由机制本身已经介绍完了。下面回到 MiniMax-M3.1-Flash：它在 4 张 MI355X 上以 TP4 部署 MXFP4 Checkpoint，10 条路由由 #67850 添加。这个 PR 目前仍在 Review 中、尚未合入 Main，但已经随 `vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1` 镜像发布。
 
 与 Main 上的 `AmdKernelsRoutes` 略有不同，#67850 把路由名写成 `vllm/config/kernel.py` 中的 `AmdKernelsRoute`（一个 `Literal`），依赖关系则写在 `vllm/models/minimax_m3/amd/akr_config.py` 中，解析逻辑与 4.2 节相同：
 
@@ -252,7 +252,7 @@ MiniMax-M3.1-Flash 在 `minimax-m31-flash-75bc8cf1` 镜像中使用相同的开�
 
 # 八、总结
 
-本文以 DeepSeek-V4.1-Flash 为例，梳理了 vLLM 通过 amd-kernels 按行数选择 Kernel 的整体机制：amd-kernels 用 Op Entry 把“能不能服务、在哪些行数下更快”封装在 Blocker 和 Rows 里；vLLM 用 `AmdKernelsRoutes` 声明路由及其依赖，在调用点显式分支，对 `fused_ep8` 这样的集合通信路由按 DP 组的最大行数统一决策，并把 `prepare`、失败降级和预热都放在加载期完成。在 InferenceX AgentX 上，MiniMax-M3.1-Flash 换上开启 10 条路由的镜像后，整条曲线都移到了右上方，c16～c64 的 P90 Interactivity 提升了 82%～92%，不过这一结果同时包含了 Recipe 的调整。
+本文以 MiniMax-M3.1-Flash 为例，梳理了 vLLM 通过 amd-kernels 按行数选择 Kernel 的整体机制：amd-kernels 用 Op Entry 把“能不能服务、在哪些行数下更快”封装在 Blocker 和 Rows 里；以 Main 上的 DeepSeek-V4.1-Flash 为例，vLLM 用 `AmdKernelsRoutes` 声明路由及其依赖，在调用点显式分支，对 `fused_ep8` 这样的集合通信路由按 DP 组的最大行数统一决策，并把 `prepare`、失败降级和预热都放在加载期完成。在 InferenceX AgentX 上，MiniMax-M3.1-Flash 换上开启 10 条路由的镜像后，整条曲线都移到了右上方，c16～c64 的 P90 Interactivity 提升了 82%～92%，不过这一结果同时包含了 Recipe 的调整。
 
 关于每个 FlyDSL Kernel 的实现细节，本文不再展开，感兴趣的读者可以阅读 amd-kernels 中各个 Shape Package 的 README。
 

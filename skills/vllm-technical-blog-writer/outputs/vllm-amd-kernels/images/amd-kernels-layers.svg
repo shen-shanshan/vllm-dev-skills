@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="520" viewBox="0 0 1000 520">
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="520" viewBox="0 0 1060 520">
   <defs>
     <!-- draw.io "classic" arrowheads, one per edge color -->
     <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
@@ -57,73 +57,73 @@
     .step-arrow { fill: #ffffff; stroke: #000000; }
   </style>
 
-  <rect width="1000" height="520" fill="#ffffff"/>
+  <rect width="1060" height="520" fill="#ffffff"/>
   <rect x="20" y="30" width="300" height="470" class="box-outer"/>
-  <text x="32" y="46" class="b">vLLM（DeepSeek-V4.1 模型代码）</text>
+  <text x="32" y="46" class="b">vLLM（MiniMax-M3.1 模型代码）</text>
   <rect x="40" y="60" width="260" height="40" class="n-sys"/>
-  <text x="170.0" y="80.0" class="c w">ROUTES = AmdKernelsRoutes(...)</text>
+  <text x="170.0" y="80.0" class="c w">akr_config.routes()</text>
   <rect x="40" y="140" width="260" height="40" class="n-purple"/>
-  <text x="170.0" y="160.0" class="c">加载期：run_post_load()</text>
+  <text x="170.0" y="160.0" class="c">加载期：akr_moe.build_weights()</text>
   <rect x="40" y="240" width="260" height="40" class="n-key"/>
-  <text x="170.0" y="260.0" class="c w">调用点：_wq_b_proj()</text>
+  <text x="170.0" y="260.0" class="c w">调用点：MiniMaxM3MoE.forward()</text>
   <rect x="40" y="420" width="260" height="50" class="n-blue"/>
   <text x="170.0" y="436.0" class="c">原生路径</text>
   <text x="170.0" y="454.0" class="c">AITER / Triton / torch</text>
   <path d="M170 100 V140" class="e"/>
-  <text x="180" y="120">routes()</text>
+  <text x="180" y="120">on("moe")</text>
   <path d="M170 280 V420" class="e-alt2"/>
   <text x="180" y="350">blocker 返回原因</text>
-  <rect x="360" y="30" width="400" height="470" class="box-outer"/>
+  <rect x="360" y="30" width="460" height="470" class="box-outer"/>
   <text x="372" y="46" class="b">amd_kernels</text>
-  <rect x="380" y="60" width="360" height="40" rx="6" class="n-cream"/>
-  <text x="560.0" y="80.0" class="c">category：amd_kernels.gemm（只做 re-export）</text>
-  <rect x="380" y="120" width="360" height="220" class="box-inner"/>
-  <text x="392" y="136" class="b">family：mxfp8_common（op entry）</text>
-  <rect x="400" y="150" width="180" height="40" class="n-key"/>
-  <text x="490.0" y="170.0" class="c w">prepare_mxfp8_linear()</text>
-  <rect x="400" y="220" width="180" height="40" class="n-key"/>
-  <text x="490.0" y="240.0" class="c w">mxfp8_linear_blocker()</text>
-  <rect x="400" y="280" width="180" height="40" class="n-key"/>
-  <text x="490.0" y="300.0" class="c w">mxfp8_linear()</text>
-  <rect x="600" y="150" width="120" height="50" rx="6" class="n-cream"/>
-  <text x="660.0" y="166.0" class="c">Routes</text>
-  <text x="660.0" y="184.0" class="c">key → package</text>
-  <rect x="600" y="220" width="120" height="50" rx="6" class="n-cream"/>
-  <text x="660.0" y="236.0" class="c">Rows</text>
-  <text x="660.0" y="254.0" class="c">实测更快的行数</text>
-  <rect x="380" y="380" width="170" height="50" class="n-orange"/>
-  <text x="465.0" y="396.0" class="c">mxfp8_n1792_k5120</text>
-  <text x="465.0" y="414.0" class="c">FlyDSL kernel</text>
-  <rect x="570" y="380" width="170" height="50" class="n-orange"/>
-  <text x="655.0" y="396.0" class="c">mxfp8_n4608_k5120</text>
-  <text x="655.0" y="414.0" class="c">FlyDSL kernel</text>
-  <text x="560" y="460" class="c">shape package：每个 Shape 一个 Kernel（共 23 个）</text>
+  <rect x="380" y="60" width="420" height="40" rx="6" class="n-cream"/>
+  <text x="590.0" y="80.0" class="c">category：amd_kernels.moe（只做 re-export）</text>
+  <rect x="380" y="120" width="420" height="220" class="box-inner"/>
+  <text x="392" y="136" class="b">family：mxfp4_moe_common（op entry）</text>
+  <rect x="400" y="150" width="220" height="40" class="n-key"/>
+  <text x="510.0" y="170.0" class="c w">prepare_mxfp4_moe_weights()</text>
+  <rect x="400" y="220" width="220" height="40" class="n-key"/>
+  <text x="510.0" y="240.0" class="c w">mxfp4_moe_blocker()</text>
+  <rect x="400" y="280" width="220" height="40" class="n-key"/>
+  <text x="510.0" y="300.0" class="c w">mxfp4_moe()</text>
+  <rect x="640" y="150" width="140" height="50" rx="6" class="n-cream"/>
+  <text x="710.0" y="166.0" class="c">_WEIGHTS</text>
+  <text x="710.0" y="184.0" class="c">权重 Shape → package</text>
+  <rect x="640" y="220" width="140" height="50" rx="6" class="n-cream"/>
+  <text x="710.0" y="236.0" class="c">Routes</text>
+  <text x="710.0" y="254.0" class="c">key → package</text>
+  <rect x="380" y="380" width="200" height="50" class="n-orange"/>
+  <text x="480.0" y="396.0" class="c">mxfp4_h6144_i768_e128_top4</text>
+  <text x="480.0" y="414.0" class="c">TP4 · FlyDSL kernel</text>
+  <rect x="600" y="380" width="200" height="50" class="n-orange"/>
+  <text x="700.0" y="396.0" class="c">mxfp4_h6144_i1536_e128_top4</text>
+  <text x="700.0" y="414.0" class="c">TP2 · FlyDSL kernel</text>
+  <text x="590" y="460" class="c">shape package：每个 Shape 一个 Kernel</text>
   <path d="M300 160 H340 V170 H400" class="e"/>
   <text x="306" y="150">load</text>
   <path d="M300 260 H340 V240 H400" class="e-req"/>
   <text x="306" y="250">call</text>
-  <path d="M490 260 V280" class="e-alt1"/>
-  <text x="498" y="270">None</text>
-  <path d="M465 320 V380" class="e-alt1"/>
-  <text x="473" y="360">Routes[key]</text>
-  <path d="M580 170 H600" class="e"/>
-  <path d="M580 240 H600" class="e"/>
-  <rect x="790" y="30" width="190" height="470" class="box-dashed"/>
-  <text x="802" y="46" class="b">Kernel 的生命周期</text>
-  <rect x="810" y="70" width="150" height="40" class="n-blue"/>
-  <text x="885.0" y="90.0" class="c">AITER 已有 Kernel</text>
-  <rect x="810" y="160" width="150" height="50" class="n-yellow"/>
-  <text x="885.0" y="176.0" class="c">amd-kernels</text>
-  <text x="885.0" y="194.0" class="c">按模型 Shape 调优</text>
-  <rect x="810" y="260" width="150" height="50" class="n-blue"/>
-  <text x="885.0" y="276.0" class="c">等价 Kernel</text>
-  <text x="885.0" y="294.0" class="c">合入 AITER</text>
-  <rect x="810" y="360" width="150" height="50" rx="6" class="n-cream"/>
-  <text x="885.0" y="376.0" class="c">vLLM 改调 AITER</text>
-  <text x="885.0" y="394.0" class="c">删除暂存副本</text>
-  <path d="M885 110 V160" class="e"/>
-  <text x="893" y="135">移植</text>
-  <path d="M885 210 V260" class="e"/>
-  <text x="893" y="235">上游化</text>
-  <path d="M885 310 V360" class="e"/>
+  <path d="M510 260 V280" class="e-alt1"/>
+  <text x="518" y="270">None</text>
+  <path d="M480 320 V380" class="e-alt1"/>
+  <text x="488" y="360">Routes[key]</text>
+  <path d="M620 170 H640" class="e"/>
+  <path d="M620 240 H640" class="e"/>
+  <rect x="850" y="30" width="190" height="470" class="box-dashed"/>
+  <text x="862" y="46" class="b">Kernel 的生命周期</text>
+  <rect x="870" y="70" width="150" height="40" class="n-blue"/>
+  <text x="945.0" y="90.0" class="c">AITER 已有 Kernel</text>
+  <rect x="870" y="160" width="150" height="50" class="n-yellow"/>
+  <text x="945.0" y="176.0" class="c">amd-kernels</text>
+  <text x="945.0" y="194.0" class="c">按模型 Shape 调优</text>
+  <rect x="870" y="260" width="150" height="50" class="n-blue"/>
+  <text x="945.0" y="276.0" class="c">等价 Kernel</text>
+  <text x="945.0" y="294.0" class="c">合入 AITER</text>
+  <rect x="870" y="360" width="150" height="50" rx="6" class="n-cream"/>
+  <text x="945.0" y="376.0" class="c">vLLM 改调 AITER</text>
+  <text x="945.0" y="394.0" class="c">删除暂存副本</text>
+  <path d="M945 110 V160" class="e"/>
+  <text x="953" y="135">移植</text>
+  <path d="M945 210 V260" class="e"/>
+  <text x="953" y="235">上游化</text>
+  <path d="M945 310 V360" class="e"/>
 </svg>

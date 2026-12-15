@@ -75,56 +75,57 @@ class Svg:
 # --------------------------------------------------------------------------- 1. layers
 
 def fig_layers():
-    s = Svg(1000, 520)
+    s = Svg(1060, 520)
     # vLLM side
-    s.container(20, 30, 300, 470, "box-outer", "vLLM（DeepSeek-V4.1 模型代码）")
-    s.node(40, 60, 260, 40, "n-sys", ["ROUTES = AmdKernelsRoutes(...)"], white=True)
-    s.node(40, 140, 260, 40, "n-purple", ["加载期：run_post_load()"])
-    s.node(40, 240, 260, 40, "n-key", ["调用点：_wq_b_proj()"], white=True)
+    s.container(20, 30, 300, 470, "box-outer", "vLLM（MiniMax-M3.1 模型代码）")
+    s.node(40, 60, 260, 40, "n-sys", ["akr_config.routes()"], white=True)
+    s.node(40, 140, 260, 40, "n-purple", ["加载期：akr_moe.build_weights()"])
+    s.node(40, 240, 260, 40, "n-key", ["调用点：MiniMaxM3MoE.forward()"], white=True)
     s.node(40, 420, 260, 50, "n-blue", ["原生路径", "AITER / Triton / torch"])
-    s.edge("M170 100 V140", "e", "routes()", 180, 120)
+    s.edge("M170 100 V140", "e", "on(\"moe\")", 180, 120)
     s.edge("M170 280 V420", "e-alt2", "blocker 返回原因", 180, 350)
 
     # amd_kernels side
-    s.container(360, 30, 400, 470, "box-outer", "amd_kernels")
-    s.node(380, 60, 360, 40, "n-cream", ["category：amd_kernels.gemm（只做 re-export）"], rx=6)
-    s.container(380, 120, 360, 220, "box-inner", "family：mxfp8_common（op entry）")
-    s.node(400, 150, 180, 40, "n-key", ["prepare_mxfp8_linear()"], white=True)
-    s.node(400, 220, 180, 40, "n-key", ["mxfp8_linear_blocker()"], white=True)
-    s.node(400, 280, 180, 40, "n-key", ["mxfp8_linear()"], white=True)
-    s.node(600, 150, 120, 50, "n-cream", ["Routes", "key → package"], rx=6)
-    s.node(600, 220, 120, 50, "n-cream", ["Rows", "实测更快的行数"], rx=6)
-    s.node(380, 380, 170, 50, "n-orange", ["mxfp8_n1792_k5120", "FlyDSL kernel"])
-    s.node(570, 380, 170, 50, "n-orange", ["mxfp8_n4608_k5120", "FlyDSL kernel"])
-    s.text(560, 460, "shape package：每个 Shape 一个 Kernel（共 23 个）", "c")
+    s.container(360, 30, 460, 470, "box-outer", "amd_kernels")
+    s.node(380, 60, 420, 40, "n-cream", ["category：amd_kernels.moe（只做 re-export）"], rx=6)
+    s.container(380, 120, 420, 220, "box-inner", "family：mxfp4_moe_common（op entry）")
+    s.node(400, 150, 220, 40, "n-key", ["prepare_mxfp4_moe_weights()"], white=True)
+    s.node(400, 220, 220, 40, "n-key", ["mxfp4_moe_blocker()"], white=True)
+    s.node(400, 280, 220, 40, "n-key", ["mxfp4_moe()"], white=True)
+    s.node(640, 150, 140, 50, "n-cream", ["_WEIGHTS", "权重 Shape → package"], rx=6)
+    s.node(640, 220, 140, 50, "n-cream", ["Routes", "key → package"], rx=6)
+    s.node(380, 380, 200, 50, "n-orange", ["mxfp4_h6144_i768_e128_top4", "TP4 · FlyDSL kernel"])
+    s.node(600, 380, 200, 50, "n-orange", ["mxfp4_h6144_i1536_e128_top4", "TP2 · FlyDSL kernel"])
+    s.text(590, 460, "shape package：每个 Shape 一个 Kernel", "c")
     s.edge("M300 160 H340 V170 H400", "e", "load", 306, 150)
     s.edge("M300 260 H340 V240 H400", "e-req", "call", 306, 250)
-    s.edge("M490 260 V280", "e-alt1")
-    s.text(498, 270, "None")
-    s.edge("M465 320 V380", "e-alt1", "Routes[key]", 473, 360)
-    s.edge("M580 170 H600", "e")
-    s.edge("M580 240 H600", "e")
+    s.edge("M510 260 V280", "e-alt1")
+    s.text(518, 270, "None")
+    s.edge("M480 320 V380", "e-alt1", "Routes[key]", 488, 360)
+    s.edge("M620 170 H640", "e")
+    s.edge("M620 240 H640", "e")
 
     # lifecycle
-    s.container(790, 30, 190, 470, "box-dashed", "Kernel 的生命周期")
-    s.node(810, 70, 150, 40, "n-blue", ["AITER 已有 Kernel"])
-    s.node(810, 160, 150, 50, "n-yellow", ["amd-kernels", "按模型 Shape 调优"])
-    s.node(810, 260, 150, 50, "n-blue", ["等价 Kernel", "合入 AITER"])
-    s.node(810, 360, 150, 50, "n-cream", ["vLLM 改调 AITER", "删除暂存副本"], rx=6)
-    s.edge("M885 110 V160", "e", "移植", 893, 135)
-    s.edge("M885 210 V260", "e", "上游化", 893, 235)
-    s.edge("M885 310 V360", "e")
+    s.container(850, 30, 190, 470, "box-dashed", "Kernel 的生命周期")
+    s.node(870, 70, 150, 40, "n-blue", ["AITER 已有 Kernel"])
+    s.node(870, 160, 150, 50, "n-yellow", ["amd-kernels", "按模型 Shape 调优"])
+    s.node(870, 260, 150, 50, "n-blue", ["等价 Kernel", "合入 AITER"])
+    s.node(870, 360, 150, 50, "n-cream", ["vLLM 改调 AITER", "删除暂存副本"], rx=6)
+    s.edge("M945 110 V160", "e", "移植", 953, 135)
+    s.edge("M945 210 V260", "e", "上游化", 953, 235)
+    s.edge("M945 310 V360", "e")
     s.save("amd-kernels-layers.svg")
 
 
 # --------------------------------------------------------------------------- 2. kernel shape chart
 
-MLA_T = [16, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768]
-MLA_STOCK = [17.2, 18.7, 18.9, 20.7, 21.1, 21.5, 27.3, 28.3, 45.5, 53.6, 77.9]
-MLA_AKR = [13.8, 14.3, 14.5, 14.6, 15.4, 15.7, 22.6, 24.1, 41.2, 45.0, 66.7]
-GEMM_M = [16, 32, 64, 128, 192, 256, 384, 512, 768]
-GEMM_STOCK = [7.01, 7.55, 8.73, 10.82, 12.57, 14.04, 15.88, 19.68, 20.71]
-GEMM_AKR = [5.78, 6.85, 8.02, 9.97, 11.73, 13.17, 15.53, 18.23, 22.53]
+# amd-kernels 76d63ae READMEs: moe/mxfp4_h6144_i768_e128_top4, sampling/top_p_mask_f32_v200064
+MOE_M = [8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096]
+MOE_BASE = [102.56, 115.12, 133.24, 153.11, 171.32, 198.69, 233.47, 354.72, 468.07, 576.62]
+MOE_AKR = [59.70, 86.88, 116.85, 147.83, 165.59, 183.65, 227.16, 249.02, 298.09, 416.36]
+TOPP_R = [1, 8, 16, 32, 64, 80, 128, 160, 256, 416, 640]
+TOPP_VLLM = [52.0, 77.7, 125.1, 179.8, 280.5, 426.3, 444.9, 445.8, 472.1, 865.5, 1258.7]
+TOPP_AKR = [28.4, 45.6, 72.2, 89.2, 142.1, 135.6, 167.9, 162.8, 215.7, 377.5, 566.7]
 RED, BLUE = "#cc0000", "#0066cc"
 
 
@@ -146,17 +147,18 @@ def series(s, pts, color, hollow=None):
         s.add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="{fill}" stroke="{color}" style="stroke-width:1.5"/>')
 
 
-def line_panel(s, x0, y0, w, h, title, xs, stock, akr, ymax, ystep):
+def line_panel(s, x0, y0, w, h, title, xs, stock, akr, ymax, ystep, ticks=None):
     s.text(x0 + w / 2, y0 - h - 30, title, "panel-title", raw=True)
     axes(s, x0, y0, w, h, "Token 行数 m（log2）", "单次调用延迟（µs）")
-    lx = lambda v: x0 + 20 + (math.log2(v) - 4) / (math.log2(768) - 4) * (w - 50)
+    lo, hi = math.log2(xs[0]), math.log2(xs[-1])
+    lx = lambda v: x0 + 20 + (math.log2(v) - lo) / (hi - lo) * (w - 50)
     ly = lambda v: y0 - v / ymax * (h - 20)
     for v in range(0, ymax + 1, ystep):
         s.add(f'<path d="M{x0 - 4} {ly(v):.1f} H{x0}" stroke="#000000" fill="none"/>')
         s.text(x0 - 8, ly(v), str(v), "", extra=' text-anchor="end"')
         if v:
             s.add(f'<path d="M{x0} {ly(v):.1f} H{x0 + w - 10}" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>')
-    for v in xs:
+    for v in ticks or xs:
         s.add(f'<path d="M{lx(v):.1f} {y0} V{y0 + 4}" stroke="#000000" fill="none"/>')
         s.text(lx(v), y0 + 16, str(v), "c")
     series(s, [(lx(a), ly(b)) for a, b in zip(xs, stock)], BLUE)
@@ -166,20 +168,24 @@ def line_panel(s, x0, y0, w, h, title, xs, stock, akr, ymax, ystep):
 
 def fig_kernel_shape():
     s = Svg(1000, 470)
-    lx, ly = line_panel(s, 90, 380, 380, 300, "Sparse MLA Decode + MXFP8 输出", MLA_T, MLA_STOCK, MLA_AKR, 80, 20)
-    s.edge(f"M{lx(64):.0f} {ly(42):.0f} V{ly(21.8):.0f}", "e", None)
-    s.text(lx(16), ly(52), "64 行：20.7 → 14.6 µs", raw=True)
-    s.text(lx(16), ly(46), "延迟降低 29%", raw=True)
-    lx, ly = line_panel(s, 580, 380, 380, 300, "wq_a + wkv 融合投影（MXFP8 GEMM）", GEMM_M, GEMM_STOCK, GEMM_AKR, 25, 5)
-    s.edge(f"M{lx(64):.0f} {ly(3.2):.0f} H{lx(16) + 6:.0f} V{ly(5.4):.0f}", "e")
-    s.text(lx(64) + 6, ly(3.2), "16 行：7.01 → 5.78 µs", raw=True)
-    s.edge(f"M{lx(512) - 30:.0f} {ly(24.5):.0f} H{lx(768) - 6:.0f} V{ly(23.0):.0f}", "e")
-    s.text(lx(512) - 36, ly(24.5), "768 行：AITER 更快，交回原生路径", raw=True, extra=' text-anchor="end"')
+    lx, ly = line_panel(s, 90, 380, 380, 300, "MoE Block（moe 路由，TP4）", MOE_M, MOE_BASE, MOE_AKR, 600, 100)
+    s.edge(f"M{lx(8) + 40:.0f} {ly(20):.0f} H{lx(8):.0f} V{ly(55):.0f}", "e")
+    s.text(lx(8) + 46, ly(20), "8 行：102.6 → 59.7 µs（-42%）", raw=True)
+    s.add(f'<rect x="{lx(64) - 8:.0f}" y="{ly(300):.0f}" width="{lx(512) - lx(64) + 16:.0f}" '
+          f'height="{ly(130) - ly(300):.0f}" fill="none" stroke="#666666" stroke-dasharray="3 3"/>')
+    s.text((lx(64) + lx(512)) / 2, ly(318), "64～512 行：只快 3%～8%", "c", raw=True)
+    lx, ly = line_panel(s, 580, 380, 380, 300, "Top-p 采样（top_p 路由）", TOPP_R, TOPP_VLLM, TOPP_AKR, 1300, 200,
+                        ticks=[1, 8, 16, 32, 64, 128, 256, 640])
+    s.add(f'<rect x="{lx(1) - 8:.0f}" y="{ly(1250):.0f}" width="{lx(64) - lx(1) + 16:.0f}" '
+          f'height="{ly(0) - ly(1250) - 4:.0f}" fill="none" stroke="#666666" stroke-dasharray="3 3"/>')
+    s.text((lx(1) + lx(64)) / 2, ly(1180), "路由只接管 ≤ 64 行", "c", raw=True)
+    s.text((lx(1) + lx(64)) / 2, ly(1080), "vLLM：7 次 Launch 的 Split 链", "c", raw=True)
+    s.text((lx(1) + lx(64)) / 2, ly(980), "（&gt; 64 行 vLLM 换用 _topk_topp_kernel）", "c", raw=True)
     # legend
     s.add(f'<path d="M300 450 H340" stroke="{RED}" style="stroke-width:4"/>')
     s.text(350, 450, "amd-kernels FlyDSL Kernel")
     s.add(f'<path d="M560 450 H600" stroke="{BLUE}" style="stroke-width:4"/>')
-    s.text(610, 450, "原生路径（AITER）")
+    s.text(610, 450, "原生路径（Baseline / vLLM）")
     s.save("kernel-shape.svg")
 
 
