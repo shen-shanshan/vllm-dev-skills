@@ -1,0 +1,17 @@
+# MiniMax-M3.1-Flash, MI355X TP4, InferenceX AgentX CI (results_bmk/agg_bmk.json of each run).
+# p90_interactivity = 1 / P90 full-response ITL (the dashboard's X); total_tput_per_gpu = input + output tok/s/GPU.
+arm,infx_pr,ci_run,image,conc,kv_offloading,p90_interactivity,total_tput_per_gpu,output_tput_per_gpu,p90_ttft_s
+before,4866,42224368840,nightly-4fab5a07475822c6eaa971dceb2e2220d0446808,1,none,591.7,7617,45.9,0.4
+before,4866,42224368840,nightly-4fab5a07475822c6eaa971dceb2e2220d0446808,2,none,446.4,7588,53.3,0.33
+before,4866,42224368840,nightly-4fab5a07475822c6eaa971dceb2e2220d0446808,4,none,429.2,9698,66.3,0.3
+before,4866,42224368840,nightly-4fab5a07475822c6eaa971dceb2e2220d0446808,8,none,292.4,16104,113.8,0.26
+before,4866,42224368840,nightly-4fab5a07475822c6eaa971dceb2e2220d0446808,16,none,204.5,28686,182.3,0.33
+before,4866,42224368840,nightly-4fab5a07475822c6eaa971dceb2e2220d0446808,32,none,133.9,58024,335.3,0.56
+before,4866,42224368840,nightly-4fab5a07475822c6eaa971dceb2e2220d0446808,64,dram,59.7,90495,653.9,1.06
+after,5035,43171131215,minimax-m31-flash-75bc8cf1,1,none,621.1,7744,46.8,0.43
+after,5035,43171131215,minimax-m31-flash-75bc8cf1,2,none,621.1,7955,54.5,0.47
+after,5035,43171131215,minimax-m31-flash-75bc8cf1,4,none,581.4,10322,69.6,0.48
+after,5035,43171131215,minimax-m31-flash-75bc8cf1,8,none,485.4,17105,117.8,0.45
+after,5035,43171131215,minimax-m31-flash-75bc8cf1,16,none,371.7,29691,192.3,0.36
+after,5035,43171131215,minimax-m31-flash-75bc8cf1,32,dram,248.8,63398,372.3,0.63
+after,5035,43171131215,minimax-m31-flash-75bc8cf1,64,dram,114.7,112879,787.0,0.86

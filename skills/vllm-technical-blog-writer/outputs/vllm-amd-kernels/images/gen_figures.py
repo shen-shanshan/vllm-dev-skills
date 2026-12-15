@@ -220,121 +220,85 @@ def fig_route():
     s.save("amd-kernels-route.svg")
 
 
-# --------------------------------------------------------------------------- 4. DSv4.1 routes
+# --------------------------------------------------------------------------- 4. MiniMax routes
 
-def route(s, x, y, w, name, rows, needs=None):
-    second = esc(rows) + (f' · needs <tspan class="hl">{esc(needs)}</tspan>' if needs else "")
-    s.node(x, y, w, 40, "n-yellow", [f'<tspan class="b">{esc(name)}</tspan>', second])
+def route(s, x, y, w, name, does, needs=None):
+    first = f'<tspan class="b">{esc(name)}</tspan>'
+    if needs:
+        first += f' · needs <tspan class="hl">{esc(needs)}</tspan>'
+    s.node(x, y, w, 50, "n-yellow", [first, esc(does)])
 
 
-def fig_dsv41_routes():
-    s = Svg(1000, 690)
-    s.text(500, 24, "DeepSeek-V4.1-Flash · DEP8 · 21 条路由（第二行为生效的行数 m）", "panel-title", raw=True)
-    # attention
-    s.container(20, 50, 300, 620, "box-outer", "Attention")
-    s.container(40, 80, 260, 320, "box-inner", "输入投影、压缩与 KV 写入")
-    rows = [("norm_dual", "1-1024", None), ("dense_gemm", "1-768", None), ("wq_b", "769-1024", "norm_dual"),
-            ("kv_score", "1-1024", None), ("compressor", "1-1024", None), ("rope_insert", "1-1024", None)]
-    for i, (n, r, nd) in enumerate(rows):
-        route(s, 60, 110 + i * 48, 220, n, r, nd)
-    s.container(40, 420, 260, 80, "box-inner", "Indexer 与 Sparse MLA")
-    route(s, 60, 450, 105, "indexer", "1-768")
-    route(s, 175, 450, 105, "sparse_mla", "1-768")
-    s.container(40, 520, 260, 130, "box-inner", "输出投影")
-    route(s, 60, 550, 220, "wo_a", "1-1024")
-    route(s, 60, 598, 220, "wo_b", "769-1024", "wo_a")
-
-    # MoE + mHC
-    s.container(340, 50, 340, 270, "box-outer", "MoE（EP8）")
-    route(s, 360, 80, 300, "router", "1-1024")
-    route(s, 360, 130, 300, "shared_expert", "1-192")
-    s.node(360, 180, 300, 50, "n-key", ['<tspan class="b">fused_ep8</tspan>',
-                                         "1-1024 / rank，按 DP 组最大 m 决定"], white=True)
-    s.text(510, 254, "dispatch + 两个 Expert GEMM + combine", "c")
-    s.text(510, 274, "一次 Launch；超过 1024 行走 MegaMoE", "c")
-    s.container(340, 340, 340, 330, "box-outer", "mHC（层间 Hyper-Connection）")
-    route(s, 360, 370, 300, "mhc_seam", "1-288, 513-720")
-    route(s, 360, 420, 300, "mhc_tail", "1-1024")
-    route(s, 360, 470, 300, "mhc_wo_b", "1-64", "mhc_seam, wo_a")
-    route(s, 360, 520, 300, "mhc_ffn", "1-192", "mhc_seam, shared_expert")
-    s.text(510, 586, "把 mHC 混合作为 GEMM 的 Epilogue", "c")
-
-    # DSpark draft
-    s.container(700, 50, 280, 270, "box-outer", "DSpark Draft 与输出")
-    route(s, 720, 80, 240, "main_proj", "640-1024")
-    route(s, 720, 130, 240, "draft_router", "1-1024")
-    route(s, 720, 180, 240, "markov", "1-160 个请求")
-    route(s, 720, 230, 240, "lm_head", "113-128, 496-512")
-    s.container(700, 340, 280, 330, "box-dashed", "图例")
-    route(s, 720, 370, 240, "路由名", "生效行数")
-    s.node(720, 430, 240, 40, "n-key", ["集合通信路由（全组一致）"], white=True)
-    s.text(720, 500, "· needs：前置路由关闭时本路由也关闭")
-    s.text(720, 525, "· 行数之外的调用都走原生 Kernel")
-    s.text(720, 550, "· 来源：docs/features/amd_kernels.md")
-    s.save("dsv41-routes.svg")
+def fig_minimax_routes():
+    s = Svg(1040, 380)
+    s.text(520, 24, "MiniMax-M3.1-Flash · TP4 · 10 条路由（#67850）", "panel-title", raw=True)
+    groups = [
+        (20, "Attention", [
+            ("gemm", "稠密 MXFP8 Linear（qkv_proj、o_proj）", None),
+            ("qkv", "QKV GEMM + Norm + RoPE + NVFP4 KV 写入", None),
+            ("attention", "Sparse Attention 的 Decode 与 Prefill", None),
+            ("indexer", "Top-16 Block 选择", "attention"),
+        ]),
+        (360, "MoE 与 Norm", [
+            ("moe", "整个 MoE Block，一个 MXFP4 Kernel", None),
+            ("norm", "TP4 All-Reduce + Residual Add + RMSNorm", "gemm, moe"),
+            ("sp_prefill", "序列并行 Prefill，≥ 4096 Token", "gemm, moe"),
+        ]),
+        (700, "DSpark Draft 与采样", [
+            ("draft", "Draft 的 Attention、Context K/V 与 Linear", None),
+            ("sampling", "Logits 交换 + Markov Draft Steps", "draft"),
+            ("top_p", "Top-p 链一次 Launch，≤ 64 行", None),
+        ]),
+    ]
+    for x, title, routes in groups:
+        s.container(x, 50, 320, 310, "box-outer", title)
+        for i, (name, does, needs) in enumerate(routes):
+            route(s, x + 20, 80 + i * 70, 280, name, does, needs)
+    s.text(870, 300, "needs：前置路由关闭时本路由也关闭", "c")
+    s.text(870, 325, "路由拒绝的调用都走原生 Kernel", "c")
+    s.save("minimax-routes.svg")
 
 
 # --------------------------------------------------------------------------- 5. AgentX
 
-def pareto(points):
-    """Indices of points not dominated (higher interactivity and higher throughput)."""
-    keep = []
-    for i, (x, y) in enumerate(points):
-        if not any((x2 >= x and y2 >= y) and (x2, y2) != (x, y) for x2, y2 in points):
-            keep.append(i)
-    return keep
-
-
 def fig_agentx():
-    rows = list(csv.DictReader(open(os.path.join(HERE, "agentx_ci.csv"), encoding="utf-8")))
-    s = Svg(1000, 570)
-    x0, y0, w, h = 110, 500, 830, 440
+    rows = [r for r in csv.DictReader(l for l in open(os.path.join(HERE, "minimax_agentx_ci.csv"), encoding="utf-8")
+                                      if not l.startswith("#"))]
+    s = Svg(1000, 560)
+    x0, y0, w, h = 110, 490, 830, 430
     axes(s, x0, y0, w, h, "P90 Interactivity（tok/s/user）", "每 GPU 总吞吐（tok/s，log）")
-    xmax = 820
+    xmax = 700
     lx = lambda v: x0 + v / xmax * (w - 20)
-    lo, hi = math.log10(3000), math.log10(700000)
+    lo, hi = math.log10(5000), math.log10(160000)
     ly = lambda v: y0 - (math.log10(v) - lo) / (hi - lo) * (h - 20)
-    for v in (5000, 10000, 20000, 50000, 100000, 200000, 500000):
+    for v in (5000, 10000, 20000, 50000, 100000):
         s.add(f'<path d="M{x0 - 4} {ly(v):.1f} H{x0}" stroke="#000000" fill="none"/>')
         s.text(x0 - 8, ly(v), f"{v // 1000}k", "", extra=' text-anchor="end"')
-        s.add(f'<path d="M{x0} {ly(v):.1f} H{x0 + w - 10}" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>')
-    for v in range(0, 801, 100):
+        if v > 5000:
+            s.add(f'<path d="M{x0} {ly(v):.1f} H{x0 + w - 10}" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>')
+    for v in range(0, 701, 100):
         s.add(f'<path d="M{lx(v):.1f} {y0} V{y0 + 4}" stroke="#000000" fill="none"/>')
         s.text(lx(v), y0 + 16, str(v), "c")
-    for run, color in (("before", BLUE), ("after", RED)):
-        pts = [(float(r["p90_interactivity"]), float(r["total_tput_per_gpu"]), r) for r in rows if r["run"] == run]
-        front = sorted(pareto([(x, y) for x, y, _ in pts]), key=lambda i: pts[i][0])
-        d = "M" + " L".join(f"{lx(pts[i][0]):.1f} {ly(pts[i][1]):.1f}" for i in front)
-        s.add(f'<path d="{d}" fill="none" stroke="{color}" style="stroke-width:1.5"/>')
-        for i, (x, y, r) in enumerate(pts):
-            fill = color if i in front else "#ffffff"
-            s.add(f'<circle cx="{lx(x):.1f}" cy="{ly(y):.1f}" r="4" fill="{fill}" stroke="{color}" style="stroke-width:1.5"/>')
-    # labels for the points the text discusses
-    labels = [
-        (200.0, 206961, "DEP8 c256", 10, -12, RED), (101.7, 353736, "DEP8 c512", 10, -12, RED),
-        (32.7, 515633, "DEP8 c1024", 10, -12, RED),
-        (193.8, 113181, "TP2 c32", 10, 14, BLUE), (70.9, 193085, "TP2 c64", 10, 14, BLUE),
-        (45.1, 271579, "DP2 c128", None, 0, BLUE), (24.6, 408873, "UMBP c256/384", None, 0, BLUE),
-        
-        (591.7, 15286, "TP2 c1", -10, 14, BLUE), (781.2, 4051, "TP8 c1", -10, -12, BLUE),
-    ]
-    for x, y, t, dx, dy, color in labels:
-        if dx is None:  # dense cluster at the y axis: label left of the axis
-            dx = x0 - 6 - lx(x)
-        anchor = ' text-anchor="end"' if dx < 0 else ""
-        s.add(f'<text x="{lx(x) + dx:.1f}" y="{ly(y) + dy:.1f}" fill="{color}"{anchor} style="fill:{color}">{t}</text>')
-    # legend
-    s.add(f'<path d="M560 80 H600" stroke="{BLUE}" style="stroke-width:4"/>')
-    s.text(610, 80, "Before：#5151，nightly-9c1d45c2，无 amd-kernels（2026-11-20）")
-    s.add(f'<path d="M560 106 H600" stroke="{RED}" style="stroke-width:4"/>')
-    s.text(610, 106, "After：#5195，deepseek-v41-flash-8a13616（2026-11-23）")
-    s.text(560, 132, "实心点：该次 Run 的 Pareto 前沿；空心点：被前沿支配的点")
-    s.save("dsv41-agentx.svg")
+    for arm, color, dy in (("before", BLUE, 16), ("after", RED, -16)):
+        pts = sorted(((float(r["p90_interactivity"]), float(r["total_tput_per_gpu"]), r["conc"])
+                      for r in rows if r["arm"] == arm), key=lambda p: p[0])
+        series(s, [(lx(x), ly(y)) for x, y, _ in pts], color)
+        for x, y, c in pts:
+            if arm == "after" and c == "2":  # c1 and c2 share one interactivity value
+                continue
+            t = "c1/c2" if arm == "after" and c == "1" else f"c{c}"
+            s.add(f'<text x="{lx(x):.1f}" y="{ly(y) + dy:.1f}" class="c" style="fill:{color}">{t}</text>')
+    s.add(f'<path d="M500 80 H540" stroke="{BLUE}" style="stroke-width:4"/>')
+    s.text(550, 80, "Before：#4866，nightly-4fab5a07，无 amd-kernels")
+    s.add(f'<path d="M500 106 H540" stroke="{RED}" style="stroke-width:4"/>')
+    s.text(550, 106, "After：#5035，minimax-m31-flash-75bc8cf1，10 条路由全开")
+    s.text(500, 132, "MI355X × 4（TP4），每个点一次 3600 s AgentX 运行")
+    s.save("minimax-agentx.svg")
 
 
 if __name__ == "__main__":
     fig_layers()
     fig_kernel_shape()
     fig_route()
-    fig_dsv41_routes()
+    fig_minimax_routes()
     fig_agentx()

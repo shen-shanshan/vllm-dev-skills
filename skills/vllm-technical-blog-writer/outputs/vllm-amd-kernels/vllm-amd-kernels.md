@@ -6,7 +6,7 @@
 
 vLLM PR [#69415](https://github.com/vllm-project/vllm/pull/69415) 把这件事做进了上游：它通过 [amd-kernels](https://github.com/Inferact/amd-kernels)（Inferact 与 AMD 在 [AITER](https://github.com/ROCm/aiter) 之上共建的 FlyDSL Kernel 库）为 DeepSeek-V4.1-Flash 的 DEP8 路径接入了 21 条“路由”，每条路由只在实测更快的行数区间替换原生 Kernel，其余情况仍然走原来的路径。
 
-本文将以 DeepSeek-V4.1-Flash 为例，先介绍 amd-kernels 是什么、vLLM 如何通过 Op Entry 调用它，再结合源码梳理路由机制的配置、调用点分支、集合通信路由和加载期处理，最后展示这 21 条路由以及 InferenceX AgentX 上开启 amd-kernels 前后的性能变化。本文分析的代码基于 vLLM Main [`88fadd431e`](https://github.com/vllm-project/vllm/tree/88fadd431ee83eab06ac8854915b221bbcb10562)。
+本文将以 DeepSeek-V4.1-Flash 为例，先介绍 amd-kernels 是什么、vLLM 如何通过 Op Entry 调用它，再结合源码梳理路由机制的配置、调用点分支、集合通信路由和加载期处理，最后以 MiniMax-M3.1-Flash 为例，展示它的 10 条路由以及 InferenceX AgentX 上开启 amd-kernels 前后的性能变化。本文分析的代码基于 vLLM Main [`88fadd431e`](https://github.com/vllm-project/vllm/tree/88fadd431ee83eab06ac8854915b221bbcb10562)。
 
 ## 二、amd-kernels 是什么
 
@@ -183,47 +183,57 @@ for load, routes in steps:
 
 把上面几步串起来，一条路由从加载到每一步的判定过程如下图所示：
 
-![图：一条路由在加载期（解析、prepare、失败降级、预热）和每一步（路由开启、行数、DP 组最大行数、Blocker）的判定流程](./images/amd-kernels-route.svg)
+![图：一条路由在加载期（解析、Prepare、失败降级、预热）和每一步（路由开启、行数、DP 组最大行数、Blocker）的判定流程](./images/amd-kernels-route.svg)
 
-## 五、DeepSeek-V4.1-Flash 的 21 条路由
+## 五、MiniMax-M3.1-Flash 的 10 条路由
 
-到此为止，路由机制本身已经介绍完了。下面我们来看 DeepSeek-V4.1-Flash 在 DEP8 下具体声明了哪些路由。它们最初由 [#69097](https://github.com/vllm-project/vllm/pull/69097) 在 DeepSeek-V4.1-Flash 的 ROCm 镜像分支上实现，#69415 将它们移植到了 Main。下图按所在模块对 21 条路由做了分组，每个节点的第二行是它生效的行数 `m`（以 Main 上 Pin 的 `AMD_KERNELS_TAG=v20261207.03+84f1871` 为准，见 [`docs/features/amd_kernels.md`](https://github.com/vllm-project/vllm/blob/88fadd431ee83eab06ac8854915b221bbcb10562/docs/features/amd_kernels.md)）：
+到此为止，路由机制本身已经介绍完了。除了 DeepSeek-V4.1-Flash，MiniMax-M3.1-Flash 也用同样的方式接入了 amd-kernels：它在 4 张 MI355X 上以 TP4 部署 MXFP4 Checkpoint，路由由 [#67850](https://github.com/vllm-project/vllm/pull/67850) 添加。这个 PR 目前仍在 Review 中、尚未合入 Main，但已经随 `vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1` 镜像发布。
 
-![图：DeepSeek-V4.1-Flash DEP8 的 21 条 amd-kernels 路由，按 Attention、MoE、mHC 和 DSpark Draft 分组，标注了生效行数和前置依赖](./images/dsv41-routes.svg)
+与 Main 上的 `AmdKernelsRoutes` 略有不同，#67850 把路由名写成 `vllm/config/kernel.py` 中的 `AmdKernelsRoute`（一个 `Literal`），依赖关系则写在 `vllm/models/minimax_m3/amd/akr_config.py` 中，解析逻辑与 4.2 节相同：
 
-- Attention（10 条）：`norm_dual` 用一次 Launch 完成 q 和 kv 的 RMSNorm，并把 q 直接写成 MXFP8；`dense_gemm` 负责 `wq_a` + `wkv` 融合投影和 Indexer 的 `wq_b`；`wq_b` 只在 769～1024 行接管 Attention 的 `wq_b`；`kv_score` 把 Compressor 的 `kv_score` 和 Indexer 的 `weights_proj` 合成一个 GEMM；`compressor` 与 `rope_insert` 分别融合了压缩池化、RoPE 和 KV Cache 写入；`indexer` 和 `sparse_mla` 只接管 Decode 行；`wo_a` 带 MXFP8 Epilogue，`wo_b` 在 769～1024 行使用 `wo_a` 的 BF16 输出；
-- MoE（3 条）：`router` 是 384 选 6 的路由 Top-K；`shared_expert` 融合了 Shared Expert 的 `gate_up` 和 Clamped SiLU-Mul；`fused_ep8` 即 4.4 节介绍的一次 Launch 的 EP8 MoE；
-- mHC（4 条）：`mhc_seam` 和 `mhc_tail` 替换 AITER 的 mHC Post-Mix / Pre-Mix / Sinkhorn / RMSNorm 链；`mhc_wo_b` 和 `mhc_ffn` 进一步把 mHC 的混合作为 `wo_b` 和 Shared Expert Down 投影的 Epilogue，所以它们分别依赖 `mhc_seam` + `wo_a` 和 `mhc_seam` + `shared_expert`；
-- DSpark Draft 与输出（4 条）：`main_proj` 是 Draft 的输入投影；`draft_router` 是 Draft 层 128 选 3 的路由；`markov` 把 DSpark 顺序执行的 Markov Draft 步骤合成一次 Launch；`lm_head` 只在 113～128 和 496～512 两个行数区间接管 BF16 的 LM Head GEMM。
+```python
+_NEEDS = {
+    "indexer": ("attention",),
+    "norm": ("gemm", "moe"),
+    "sampling": ("draft",),
+    "sp_prefill": ("gemm", "moe"),
+}
+```
 
-从行数区间可以看出，并不是每条路由都覆盖 1～1024 行，像 `mhc_seam`、`lm_head` 这样的路由只在少数几个区间生效，其余行数都交给原生 Kernel，这正是第三节所说“按行数选择 Kernel”的体现。
+下图按所在模块对这 10 条路由做了分组，每个节点的第二行是它替换的内容：
+
+![图：MiniMax-M3.1-Flash TP4 的 10 条 amd-kernels 路由，按 Attention、MoE 与 Norm、DSpark Draft 与采样分组，标注了替换内容和前置依赖](./images/minimax-routes.svg)
+
+- Attention（4 条）：`gemm` 接管 `qkv_proj`、`o_proj` 等稠密 MXFP8 Linear；`qkv` 把 QKV GEMM、Norm、RoPE 和 NVFP4 KV Cache 写入合成一步；`attention` 负责 Sparse Attention 的 Decode 和 Prefill；`indexer` 选出 Top-16 的 KV Block，它依赖 `attention`；
+- MoE 与 Norm（3 条）：`moe` 把整个 MoE Block 放进一个 MXFP4 Kernel；`norm` 把 TP4 的 All-Reduce、Residual Add 和 RMSNorm 融合在一起；`sp_prefill` 在 Prefill 达到 4096 Token 时改用序列并行，后两者都依赖 `gemm` 和 `moe`；
+- DSpark Draft 与采样（3 条）：`draft` 接管 Draft 模型的 Attention、Context K/V、Linear 和 LM Head；`sampling` 负责 Logits 交换和 Markov Draft Steps，依赖 `draft`；`top_p` 把 Top-p 采样链合成一次 Launch，最多服务 64 行。
+
+和 DeepSeek-V4.1-Flash 相比，MiniMax-M3.1-Flash 的路由粒度更粗：一条 `moe` 路由就覆盖了整个 MoE Block，`qkv` 也覆盖了从投影到 KV 写入的一整串算子。
 
 ## 六、AgentX 端到端效果
 
-单算子快了多少，并不等于用户能感受到多少。端到端收益取决于负载实际走到了哪些路由，以及 Attention、专家通信、调度和 Token 生成各自占了多少时间。我们用 SemiAnalysis [InferenceX](https://inferencex.semianalysis.com/infx/inference/deepseek-v41-flash) 公开的 AgentX CI 结果来看 DeepSeek-V4.1-Flash 在 MI355X 上开启 amd-kernels 前后的变化。
+单算子快了多少，并不等于用户能感受到多少。端到端收益取决于负载实际走到了哪些路由，以及 Attention、专家通信、调度和 Token 生成各自占了多少时间。我们用 SemiAnalysis [InferenceX](https://inferencex.semianalysis.com/) 公开的 AgentX CI 结果，来看 MiniMax-M3.1-Flash 在 MI355X 上开启 amd-kernels 前后的变化。
 
-在 InferenceX 的合入记录中，MI355X vLLM 的 DeepSeek-V4.1-Flash 是从 [#5195](https://github.com/SemiAnalysisAI/InferenceX/pull/5195)（2026-12-03 合入）开始使用 amd-kernels 的，因此我们取它和前一次整条曲线重跑的 [#5151](https://github.com/SemiAnalysisAI/InferenceX/pull/5151) 进行对比：
+在 InferenceX 的合入记录中，MiniMax-M3.1-Flash 是从 [#5035](https://github.com/SemiAnalysisAI/InferenceX/pull/5035)（2026-11-12 合入）开始使用 amd-kernels 的。我们取它和前一次的 [#4866](https://github.com/SemiAnalysisAI/InferenceX/pull/4866) 进行对比：
 
-| | Before：#5151 | After：#5195 |
+| | Before：#4866 | After：#5035 |
 | --- | --- | --- |
-| CI Run | [44689368479](https://github.com/SemiAnalysisAI/InferenceX/actions/runs/44689368479)（看板日期 2026-11-20） | [45218564620](https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45218564620)（看板日期 2026-11-23） |
-| 镜像 | `nightly-9c1d45c2`（vLLM Main，不含 amd-kernels） | `deepseek-v41-flash-8a13616`（Main `647a76866` + 50 个提交，含 #69097 的路由） |
-| c1～c64 | TP4 / TP2 / TP8 | 同左，`amd_kernels.enabled=false` |
-| c128～c384 | DP2 c128，DP2 + UMBP c256 / c384 | 同左，`amd_kernels.enabled=false` |
-| c256～c1024 | 无 | 新增 DEP8，全部路由开启 |
+| CI Run | [42224368840](https://github.com/SemiAnalysisAI/InferenceX/actions/runs/42224368840) | [43171131215](https://github.com/SemiAnalysisAI/InferenceX/actions/runs/43171131215) |
+| 镜像 | `nightly-4fab5a07`（vLLM Nightly，不含 amd-kernels） | `minimax-m31-flash-75bc8cf1`（同一 vLLM 提交 `4fab5a074` + MiniMax-M3.1 ROCm 服务栈 + amd-kernels） |
+| 路由 | 无 | 10 条全部开启 |
+| 部署 | TP4，c1～c64 | TP4，c1～c64 |
 
-![图：DeepSeek-V4.1-Flash 在 MI355X 上的 AgentX 曲线，蓝色为 #5151（无 amd-kernels），红色为 #5195（DEP8 点开启全部路由）](./images/dsv41-agentx.svg)
+![图：MiniMax-M3.1-Flash 在 MI355X 上的 AgentX 曲线，蓝色为 #4866（无 amd-kernels），红色为 #5035（10 条路由全开），After 曲线在每个并发下都位于右上方](./images/minimax-agentx.svg)
 
 上图横轴是 P90 Interactivity（`1 / P90 ITL`，tok/s/user），纵轴是每 GPU 的总吞吐（对数坐标），每个点是一次 3600 s 的 AgentX 运行。可以看到：
 
-- DEP8 以外的 13 个点两次 Run 基本重合：P90 Interactivity 相差在 2% 以内，每 GPU 吞吐相差约 3% 以内。这是预期中的结果，因为这些点在 #5195 中显式设置了 `amd_kernels.enabled=false`，只换了镜像；
-- 高并发段的前沿整体向右上方移动。新增的三个 DEP8 点分别为 c256 200.0 tok/s/user、207.0k tok/s/GPU，c512 101.7、353.7k，c1024 32.7、515.6k。按 Before 曲线相邻两点线性插值，在同等 P90 Interactivity 下，每 GPU 吞吐分别约为 Before 的 1.88 倍、2.04 倍和 1.45 倍。
+- After 曲线在每个并发下都位于 Before 的右上方；
+- 并发越高，收益越大：c16、c32、c64 的 P90 Interactivity 分别从 204.5 提升到 371.7、从 133.9 提升到 248.8、从 59.7 提升到 114.7 tok/s/user，提升 82%～92%；每 GPU 总吞吐同时提升 3.5%、9.3% 和 24.7%，c64 达到 112,879 tok/s/GPU；
+- 低并发下，c2～c8 的 P90 Interactivity 提升 35%～66%，c1 只提升约 5%。
 
-需要说明的是，这个对比**并不是只改了路由**：除了开启全部 amd-kernels 路由，#5195 的 DEP8 点还同时换成了 DEP8 拓扑（基于 MoRI 的 AITER MegaMoE、Per-Tensor FP8 KV Cache），并启用了跨 DP 的 Prefill Delayer（#65655，目前已关闭，没有合入 Main）和每 Rank 49 个槽位的静态专家布局 S49（后来由 [#72383](https://github.com/vllm-project/vllm/pull/72383) 合入 Main），这些因素都包含在上面的倍数里。
+需要说明的是，这个对比**并不是只改了路由**。除了换上带 amd-kernels 的镜像，#5035 还同时调整了 Recipe：所有点都改用 NVFP4 KV Cache 并开启 DBO，去掉了 c1～c8 的 Mono Decode 配置，c32 改用 CPU KV Cache 分层，并从 c2 起开启 Batch-Sharded Sampling。这些设置是新的服务栈调优时一起使用的，因此上面的提升是镜像、路由和 Recipe 共同作用的结果。
 
-一个更接近的参照是 #5195 的前身 [#5056](https://github.com/SemiAnalysisAI/InferenceX/pull/5056)。它在 CI Run [43778210028](https://github.com/SemiAnalysisAI/InferenceX/actions/runs/43778210028) 中用不含 amd-kernels 的 Nightly 镜像跑了同样的 DEP8 点，也没有开启 Delayer。与之相比，#5195 在 c256 时 P90 Interactivity 从 107.4 升到 200.0，吞吐从 185.6k 升到 207.0k tok/s/GPU；在 c512 时分别从 37.3 升到 101.7、从 258.7k 升到 353.7k。这组对比同为 DEP8，但仍然包含 Delayer、S49 和镜像版本的差异，因此只能作为参考。
-
-精度方面，InferenceX 在两次 Run 中都跑了 GSM8K（1319 题，Strict Match）：Before 为 0.9750（TP2 c64）和 0.9719（DP2 UMBP c384）；After 在开启全部路由的 DEP8 c1024 上两次 Eval 分别为 0.9719 和 0.9750，处于同一误差范围内。
+精度方面，InferenceX 在两次 Run 中都跑了 GSM8K（1319 题，Strict Match）：Before 在 c8、c32、c64 上分别为 0.9606、0.9629 和 0.9598 ± 0.0054，After 在 c64 上为 0.9636 ± 0.0052，处于同一误差范围内。
 
 ## 七、如何使用
 
@@ -240,11 +250,11 @@ for load, routes in steps:
 --kernel-config '{"amd_kernels": {"disabled_routes": ["fused_ep8", "lm_head"]}}'
 ```
 
-路由的单元测试也已经由 [#72408](https://github.com/vllm-project/vllm/pull/72408) 精简并加入了 ROCm CI。
+MiniMax-M3.1-Flash 在 `minimax-m31-flash-75bc8cf1` 镜像中使用相同的开关。路由的单元测试也已经由 [#72408](https://github.com/vllm-project/vllm/pull/72408) 精简并加入了 ROCm CI。
 
 ## 八、总结
 
-本文以 DeepSeek-V4.1-Flash 为例，梳理了 vLLM 通过 amd-kernels 按行数选择 Kernel 的整体机制：amd-kernels 用 Op Entry 把“能不能服务、在哪些行数下更快”封装在 Blocker 和 Rows 里；vLLM 用 `AmdKernelsRoutes` 声明路由及其依赖，在调用点显式分支，对 `fused_ep8` 这样的集合通信路由按 DP 组的最大行数统一决策，并把 `prepare`、失败降级和预热都放在加载期完成。在 InferenceX AgentX 上，开启全部路由的 DEP8 点把 DeepSeek-V4.1-Flash 在 MI355X 上的高并发前沿明显推向了右上方，不过这一收益同时包含了拓扑、调度和专家布局的变化。
+本文以 DeepSeek-V4.1-Flash 为例，梳理了 vLLM 通过 amd-kernels 按行数选择 Kernel 的整体机制：amd-kernels 用 Op Entry 把“能不能服务、在哪些行数下更快”封装在 Blocker 和 Rows 里；vLLM 用 `AmdKernelsRoutes` 声明路由及其依赖，在调用点显式分支，对 `fused_ep8` 这样的集合通信路由按 DP 组的最大行数统一决策，并把 `prepare`、失败降级和预热都放在加载期完成。在 InferenceX AgentX 上，MiniMax-M3.1-Flash 换上开启 10 条路由的镜像后，整条曲线都移到了右上方，c16～c64 的 P90 Interactivity 提升了 82%～92%，不过这一结果同时包含了 Recipe 的调整。
 
 关于每个 FlyDSL Kernel 的实现细节，本文不再展开，感兴趣的读者可以阅读 amd-kernels 中各个 Shape Package 的 README。
 
@@ -254,15 +264,13 @@ for load, routes in steps:
 
 - vLLM PR #69415（amd-kernels 集成与 DeepSeek-V4.1-Flash DEP8 路由）：[vllm-project/vllm#69415](https://github.com/vllm-project/vllm/pull/69415)
 - vLLM 文档：[amd_kernels routes on ROCm (DeepSeek-V4.1-Flash)](https://github.com/vllm-project/vllm/blob/88fadd431ee83eab06ac8854915b221bbcb10562/docs/features/amd_kernels.md)
-- vLLM PR #69097（DSv4.1-Flash DEP8 路由的原始实现）：[vllm-project/vllm#69097](https://github.com/vllm-project/vllm/pull/69097)
-- vLLM PR #72383（静态专家布局）：[vllm-project/vllm#72383](https://github.com/vllm-project/vllm/pull/72383)
+- vLLM PR #67850（MiniMax-M3.1-Flash 路由）：[vllm-project/vllm#67850](https://github.com/vllm-project/vllm/pull/67850)
 - vLLM PR #72408（路由测试加入 CI）：[vllm-project/vllm#72408](https://github.com/vllm-project/vllm/pull/72408)
 - amd-kernels 仓库：[Inferact/amd-kernels](https://github.com/Inferact/amd-kernels)
 - amd-kernels Op Entry 规范：[docs/op_entries.md](https://github.com/Inferact/amd-kernels/blob/main/docs/op_entries.md)
 - amd-kernels PR #18（Op Entry 约定）：[Inferact/amd-kernels#18](https://github.com/Inferact/amd-kernels/pull/18)
 - AITER：[ROCm/aiter](https://github.com/ROCm/aiter)
 - FlyDSL：[ROCm/FlyDSL](https://github.com/ROCm/FlyDSL)
-- InferenceX PR #5151（Before 曲线）：[SemiAnalysisAI/InferenceX#5151](https://github.com/SemiAnalysisAI/InferenceX/pull/5151)
-- InferenceX PR #5195（amd-kernels 开始启用）：[SemiAnalysisAI/InferenceX#5195](https://github.com/SemiAnalysisAI/InferenceX/pull/5195)
-- InferenceX PR #5056（不含 amd-kernels 的 DEP8 参照）：[SemiAnalysisAI/InferenceX#5056](https://github.com/SemiAnalysisAI/InferenceX/pull/5056)
-- InferenceX 看板：[DeepSeek-V4.1-Flash](https://inferencex.semianalysis.com/infx/inference/deepseek-v41-flash)
+- InferenceX PR #4866（Before 曲线）：[SemiAnalysisAI/InferenceX#4866](https://github.com/SemiAnalysisAI/InferenceX/pull/4866)
+- InferenceX PR #5035（amd-kernels 开始启用）：[SemiAnalysisAI/InferenceX#5035](https://github.com/SemiAnalysisAI/InferenceX/pull/5035)
+- InferenceX：[SemiAnalysis InferenceX](https://inferencex.semianalysis.com/)

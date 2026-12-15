@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  </style>
+
+  <rect width="1000" height="560" fill="#ffffff"/>
+  <path d="M110 490 H940" class="e"/>
+  <path d="M110 490 V60" class="e"/>
+  <text x="525.0" y="534" class="c">P90 Interactivity（tok/s/user）</text>
+  <text x="58" y="275.0" class="c" transform="rotate(-90 58 275.0)">每 GPU 总吞吐（tok/s，log）</text>
+  <path d="M106 490.0 H110" stroke="#000000" fill="none"/>
+  <text x="102" y="490.0" text-anchor="end">5k</text>
+  <path d="M106 408.0 H110" stroke="#000000" fill="none"/>
+  <text x="102" y="408.0" text-anchor="end">10k</text>
+  <path d="M110 408.0 H930" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>
+  <path d="M106 326.0 H110" stroke="#000000" fill="none"/>
+  <text x="102" y="326.0" text-anchor="end">20k</text>
+  <path d="M110 326.0 H930" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>
+  <path d="M106 217.6 H110" stroke="#000000" fill="none"/>
+  <text x="102" y="217.60189621923632" text-anchor="end">50k</text>
+  <path d="M110 217.6 H930" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>
+  <path d="M106 135.6 H110" stroke="#000000" fill="none"/>
+  <text x="102" y="135.60189621923632" text-anchor="end">100k</text>
+  <path d="M110 135.6 H930" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>
+  <path d="M110.0 490 V494" stroke="#000000" fill="none"/>
+  <text x="110.0" y="506" class="c">0</text>
+  <path d="M225.7 490 V494" stroke="#000000" fill="none"/>
+  <text x="225.71428571428572" y="506" class="c">100</text>
+  <path d="M341.4 490 V494" stroke="#000000" fill="none"/>
+  <text x="341.42857142857144" y="506" class="c">200</text>
+  <path d="M457.1 490 V494" stroke="#000000" fill="none"/>
+  <text x="457.1428571428571" y="506" class="c">300</text>
+  <path d="M572.9 490 V494" stroke="#000000" fill="none"/>
+  <text x="572.8571428571429" y="506" class="c">400</text>
+  <path d="M688.6 490 V494" stroke="#000000" fill="none"/>
+  <text x="688.5714285714286" y="506" class="c">500</text>
+  <path d="M804.3 490 V494" stroke="#000000" fill="none"/>
+  <text x="804.2857142857142" y="506" class="c">600</text>
+  <path d="M920.0 490 V494" stroke="#000000" fill="none"/>
+  <text x="920.0" y="506" class="c">700</text>
+  <path d="M179.1 147.4 L264.9 200.0 L346.6 283.3 L448.3 351.6 L606.6 411.6 L626.5 440.7 L794.7 440.2" fill="none" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="179.1" cy="147.4" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="264.9" cy="200.0" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="346.6" cy="283.3" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="448.3" cy="351.6" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="606.6" cy="411.6" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="626.5" cy="440.7" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="794.7" cy="440.2" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <text x="179.1" y="163.4" class="c" style="fill:#0066cc">c64</text>
+  <text x="264.9" y="216.0" class="c" style="fill:#0066cc">c32</text>
+  <text x="346.6" y="299.3" class="c" style="fill:#0066cc">c16</text>
+  <text x="448.3" y="367.6" class="c" style="fill:#0066cc">c8</text>
+  <text x="606.6" y="427.6" class="c" style="fill:#0066cc">c4</text>
+  <text x="626.5" y="456.7" class="c" style="fill:#0066cc">c2</text>
+  <text x="794.7" y="456.2" class="c" style="fill:#0066cc">c1</text>
+  <path d="M242.7 121.3 L397.9 189.5 L540.1 279.3 L671.7 344.5 L782.8 404.3 L828.7 438.2 L828.7 435.1" fill="none" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="242.7" cy="121.3" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="397.9" cy="189.5" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="540.1" cy="279.3" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="671.7" cy="344.5" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="782.8" cy="404.3" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="828.7" cy="438.2" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="828.7" cy="435.1" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <text x="242.7" y="105.3" class="c" style="fill:#cc0000">c64</text>
+  <text x="397.9" y="173.5" class="c" style="fill:#cc0000">c32</text>
+  <text x="540.1" y="263.3" class="c" style="fill:#cc0000">c16</text>
+  <text x="671.7" y="328.5" class="c" style="fill:#cc0000">c8</text>
+  <text x="782.8" y="388.3" class="c" style="fill:#cc0000">c4</text>
+  <text x="828.7" y="422.2" class="c" style="fill:#cc0000">c1/c2</text>
+  <path d="M500 80 H540" stroke="#0066cc" style="stroke-width:4"/>
+  <text x="550" y="80">Before：#4866，nightly-4fab5a07，无 amd-kernels</text>
+  <path d="M500 106 H540" stroke="#cc0000" style="stroke-width:4"/>
+  <text x="550" y="106">After：#5035，minimax-m31-flash-75bc8cf1，10 条路由全开</text>
+  <text x="500" y="132">MI355X × 4（TP4），每个点一次 3600 s AgentX 运行</text>
+</svg>
