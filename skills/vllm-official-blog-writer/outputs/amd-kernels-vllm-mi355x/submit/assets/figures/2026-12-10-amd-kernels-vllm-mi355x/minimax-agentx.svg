@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+<title id="title">MiniMax-M3.1-Flash on AgentX, before and after amd-kernels</title>
+<desc id="desc">Total tokens per second per GPU against P90 interactivity for MiniMax-M3.1-Flash at TP4 on four MI355X GPUs, InferenceX AgentX CI, concurrency 1 to 64. The curve with the amd-kernels image (InferenceX #5035) lies up and to the right of the previous nightly image (#4866) at every concurrency: at concurrency 16, 32 and 64, P90 interactivity rises by 82, 86 and 92 percent and throughput per GPU by 3.5, 9 and 25 percent.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#52677a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+  text { font-family: 'Segoe UI', Arial, Helvetica, 'DejaVu Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #16324b; font-size: 17px; }
+  .title { font-size: 29px; font-weight: 700; }
+  .subtitle { font-size: 19px; fill: #52677a; }
+  .panel-title { font-size: 23px; font-weight: 700; }
+  .node-title { font-size: 19px; font-weight: 700; }
+  .muted { fill: #52677a; }
+  .small { font-size: 15px; fill: #52677a; }
+  .code { font-family: Consolas, 'DejaVu Sans Mono', monospace; font-size: 15px; fill: #7a4b12; }
+  .panel { fill: #fbfcfd; stroke: #ccd8e0; stroke-width: 1.5; }
+  .band { fill: #f2f5f8; stroke: #ccd8e0; stroke-width: 1.5; }
+  .node { fill: #ffffff; stroke: #bdcbd6; stroke-width: 1.5; }
+  .node-blue { fill: #ffffff; stroke: #30a2ff; stroke-width: 1.5; }
+  .node-yellow { fill: #ffffff; stroke: #fdb515; stroke-width: 1.5; }
+  .node-key { fill: #e8f4ff; stroke: #30a2ff; stroke-width: 1.5; }
+  .node-dark { fill: #f2f5f8; stroke: #16324b; stroke-width: 1.5; }
+  .node-removed { fill: #f7f9fb; stroke: #bdcbd6; stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .chip-blue { fill: #e8f4ff; stroke: #30a2ff; stroke-width: 1.2; }
+  .chip-yellow { fill: #fff3ce; stroke: #fdb515; stroke-width: 1.2; }
+  .chip { fill: #f2f5f8; stroke: #ccd8e0; stroke-width: 1.2; }
+  .edge { fill: none; stroke: #52677a; stroke-width: 1.4; marker-end: url(#arrow); }
+  .edge-blue { fill: none; stroke: #30a2ff; stroke-width: 1.4; marker-end: url(#arrow); }
+  .edge-yellow { fill: none; stroke: #fdb515; stroke-width: 1.4; marker-end: url(#arrow); }
+</style>
+<rect width="1200" height="700" fill="#ffffff"/>
+<text x="24" y="36" class="title">MiniMax-M3.1-Flash on AgentX, before and after amd-kernels</text>
+<text x="24" y="67" class="subtitle">InferenceX CI · TP4 on 4× AMD Instinct MI355X · one 3,600 s run per point</text>
+<rect x="24" y="92" width="22" height="22" rx="3" fill="#16324b"/>
+<text x="56" y="110" text-anchor="start">Before: nightly-4fab5a07 (InferenceX #4866)</text>
+<rect x="510" y="92" width="22" height="22" rx="3" fill="#30a2ff"/>
+<text x="542" y="110" text-anchor="start">After: minimax-m31-flash-75bc8cf1, amd-kernels routes on (#5035)</text>
+<rect x="24" y="132" width="1152" height="470" rx="10" class="panel"/>
+<path d="M120 507.3 H1140" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="108" y="512.309236350535" class="small" text-anchor="end">8k</text>
+<path d="M120 428.5 H1140" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="108" y="433.54342914933636" class="small" text-anchor="end">16k</text>
+<path d="M120 349.8 H1140" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="108" y="354.7776219481377" class="small" text-anchor="end">32k</text>
+<path d="M120 271.0 H1140" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="108" y="276.01181474693914" class="small" text-anchor="end">64k</text>
+<path d="M120 192.2 H1140" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
+<text x="108" y="197.24600754574033" class="small" text-anchor="end">128k</text>
+<text x="120.0" y="566" class="small" text-anchor="middle">0</text>
+<text x="276.9230769230769" y="566" class="small" text-anchor="middle">100</text>
+<text x="433.84615384615387" y="566" class="small" text-anchor="middle">200</text>
+<text x="590.7692307692307" y="566" class="small" text-anchor="middle">300</text>
+<text x="747.6923076923077" y="566" class="small" text-anchor="middle">400</text>
+<text x="904.6153846153846" y="566" class="small" text-anchor="middle">500</text>
+<text x="1061.5384615384614" y="566" class="small" text-anchor="middle">600</text>
+<text x="630.0" y="594" class="small" text-anchor="middle">P90 interactivity (tokens/s/user)</text>
+<text x="108" y="152" class="small" text-anchor="start">Total tokens/s/GPU (log)</text>
+<path d="M448.9 362.2 L694.3 358.3" stroke="#8a9aa9" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#arrow)"/>
+<path d="M338.1 282.2 L501.4 272.1" stroke="#8a9aa9" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#arrow)"/>
+<path d="M221.7 231.6 L291.0 206.5" stroke="#8a9aa9" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#arrow)"/>
+<polyline points="1048.5,512.9 820.5,513.3 793.5,485.4 578.8,427.8 440.9,362.2 330.1,282.2 213.7,231.6" fill="none" stroke="#16324b" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="1048.5" cy="512.9" r="5.5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<text x="1048.5138461538463" y="536.88405210157" class="small" text-anchor="middle">c1</text>
+<circle cx="820.5" cy="513.3" r="5.5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<text x="820.5046153846152" y="537.3175174274061" class="small" text-anchor="middle">c2</text>
+<circle cx="793.5" cy="485.4" r="5.5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<text x="793.5138461538461" y="509.4369756606733" class="small" text-anchor="middle">c4</text>
+<circle cx="578.8" cy="427.8" r="5.5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<text x="578.8430769230769" y="451.8071915812877" class="small" text-anchor="middle">c8</text>
+<circle cx="440.9" cy="362.2" r="5.5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<text x="440.90769230769234" y="386.20096626089355" class="small" text-anchor="middle">c16</text>
+<circle cx="330.1" cy="282.2" r="5.5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<text x="330.12" y="306.1510446338779" class="small" text-anchor="middle">c32</text>
+<circle cx="213.7" cy="231.6" r="5.5" fill="#16324b" stroke="#ffffff" stroke-width="1.5"/>
+<text x="213.68307692307695" y="255.64732832704271" class="small" text-anchor="middle">c64</text>
+<polyline points="1094.6,511.0 1094.6,508.0 1032.4,478.4 881.7,421.0 703.3,358.3 510.4,272.1 300.0,206.5" fill="none" stroke="#30a2ff" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="1094.6" cy="511.0" r="5.5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="1094.6492307692308" y="497.0050105227365" class="small" text-anchor="middle">c1</text>
+<circle cx="1094.6" cy="508.0" r="5.5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="1032.4" cy="478.4" r="5.5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="1032.3507692307692" y="464.3509376615664" class="small" text-anchor="middle">c4</text>
+<circle cx="881.7" cy="421.0" r="5.5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="881.7046153846154" y="406.95464301487164" class="small" text-anchor="middle">c8</text>
+<circle cx="703.3" cy="358.3" r="5.5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="703.2830769230768" y="344.2879697330553" class="small" text-anchor="middle">c16</text>
+<circle cx="510.4" cy="272.1" r="5.5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="510.42461538461544" y="258.08575315902306" class="small" text-anchor="middle">c32</text>
+<circle cx="300.0" cy="206.5" r="5.5" fill="#30a2ff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="299.9907692307693" y="192.53150191464988" class="small" text-anchor="middle">c64</text>
+<rect x="700" y="180" width="300" height="92" rx="6" fill="#ffffff" stroke="#bdcbd6" stroke-width="1.2"/>
+<text x="850" y="208" class="node-title" text-anchor="middle">c16 / c32 / c64</text>
+<text x="850" y="234" class="small" text-anchor="middle">P90 interactivity +82% / +86% / +92%</text>
+<text x="850" y="258" class="small" text-anchor="middle">throughput per GPU +3.5% / +9% / +25%</text>
+<text x="24" y="632" class="small" text-anchor="start">The recipe also changed between the runs: NVFP4 KV cache and DBO at every point, no c1–c8 mono decode,</text>
+<text x="24" y="656" class="small" text-anchor="start">c32 on the CPU KV tier, batch-sharded sampling from c2. Interactivity = 1 / P90 full-response inter-token latency.</text>
+<text x="24" y="680" class="small" text-anchor="start">Source: InferenceX CI runs 42224368840 (#4866) and 43171131215 (#5035).</text>
+</svg>

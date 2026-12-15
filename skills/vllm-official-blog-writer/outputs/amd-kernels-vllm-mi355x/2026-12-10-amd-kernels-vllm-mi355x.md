@@ -2,7 +2,7 @@
 layout: post
 title: "amd-kernels in vLLM: Choosing the Faster Kernel at Every Batch Size on AMD Instinct MI355X"
 author: "AMD and Inferact"
-summary: "vLLM now calls amd-kernels, FlyDSL kernels staged on top of AITER, through per-model routes that pick the faster kernel per batch size. How it works, and what it does for DeepSeek-V4.1-Flash, Kimi-K3.1-Pro and MiniMax-M3.1-Flash on MI355X."
+summary: "vLLM now calls amd-kernels, FlyDSL kernels staged on top of AITER, through per-model routes that pick the faster kernel per batch size. How it works, and what it does for MiniMax-M3.1-Flash on AgentX on MI355X."
 image: /assets/figures/2026-12-10-amd-kernels-vllm-mi355x/kernel-shape.png
 tags:
   - performance
@@ -14,7 +14,7 @@ tags:
 
 When you serve DeepSeek-V4.1-Flash, the same GPU may see 16 token rows in one decode step and hundreds in the next. The weights have not changed, but the fastest way to run an operation can: on AMD Instinct™ MI355X, a tuned FlyDSL projection is quicker at 16 rows, and the existing AITER path is quicker at 768. You want the server to make that choice as the workload changes.
 
-[vLLM #69415](https://github.com/vllm-project/vllm/pull/69415) brings this to upstream vLLM through [amd-kernels](https://github.com/Inferact/amd-kernels), an Inferact and AMD effort built on [AITER](https://github.com/ROCm/aiter). vLLM picks a tuned kernel for one operation and keeps the existing one for the next, within the same serving run. The first user is DeepSeek-V4.1-Flash on eight MI355X GPUs with data-parallel attention and expert parallelism (DEP8); Kimi-K3.1-Pro and MiniMax-M3.1-Flash use the same mechanism in their model images. On AgentX, the routes raise total throughput per GPU at [TODO] tokens/s/user P90 interactivity by **[TODO]%**, **[TODO]%** and **[TODO]%** for the three models, against the same image with the routes off.
+[vLLM #69415](https://github.com/vllm-project/vllm/pull/69415) brings this to upstream vLLM through [amd-kernels](https://github.com/Inferact/amd-kernels), an Inferact and AMD effort built on [AITER](https://github.com/ROCm/aiter). vLLM picks a tuned kernel for one operation and keeps the existing one for the next, within the same serving run. The first user is DeepSeek-V4.1-Flash on eight MI355X GPUs with data-parallel attention and expert parallelism (DEP8); MiniMax-M3.1-Flash uses the same mechanism in its model image. On AgentX, moving MiniMax-M3.1-Flash's InferenceX CI to its amd-kernels image raised P90 interactivity by **82–92%** at concurrency 16 to 64, with **3.5–25%** more throughput per GPU.
 
 ## What amd-kernels is
 
@@ -52,33 +52,25 @@ Row limits apply to the padded token rows of a call, so a captured CUDA graph ta
 
 *Figure 3: One route from load time to every step.*
 
-## Three models on MI355X
+## MiniMax-M3.1-Flash on MI355X
 
-**DeepSeek-V4.1-Flash (DEP8, on main).** Its 21 routes cover nearly every kernel of a decode step: attention projections and KV path, sparse MLA and its indexer, the mHC residual-stream seams, router, shared and routed experts, the LM head and the DSpark draft model. Several fuse a chain into one launch; the largest, `fused_ep8`, runs the routed experts of each layer as one persistent launch per rank (quantization, dispatch, both GEMMs, combine) on the weights MegaMoE already holds, with MegaMoE as the fallback.
+MiniMax-M3.1-Flash serves the MXFP4 checkpoint at TP4 on four GPUs. [#67850](https://github.com/vllm-project/vllm/pull/67850), in review, adds ten routes, including the whole MoE block on one kernel, QKV with norms, RoPE and NVFP4 KV inserts in one step, sparse attention with its top-16 indexer, the TP4 all-reduce fused with the residual add and RMSNorm, sequence-parallel prefill, and the DSpark drafter (Figure 4). It ships in `vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1`.
 
-![The 21 DeepSeek-V4.1-Flash routes grouped into attention, mHC, MoE, and LM head plus DSpark draft, each with the token rows it serves](assets/figures/2026-12-10-amd-kernels-vllm-mi355x/dsv41-routes.svg)
+![The ten MiniMax-M3.1-Flash routes in three groups: attention (gemm, qkv, attention, indexer), MoE and norms (moe, norm, sp_prefill), and draft and sampling (draft, sampling, top_p), with their prerequisites](assets/figures/2026-12-10-amd-kernels-vllm-mi355x/minimax-routes.svg)
 
-*Figure 4: The 21 routes and the token rows each serves. Prefill-sized steps keep the stock kernels; `dense_gemm` (1–768 rows) and `wq_b` (769–1,024) split the range like the projection in Figure 2.*
+*Figure 4: The ten MiniMax-M3.1-Flash routes, what each replaces and which routes it needs.*
 
-**Kimi-K3.1-Pro (TP8 with DCP8).** [#69172](https://github.com/vllm-project/vllm/pull/69172) adds ten routes covering DSA attention and its MXFP4 indexer under decode context parallelism, the KDA linear-attention layers, the latent MoE, the AttnRes all-reduce, the sharded embedding and LM head, the DSpark drafter and sampling. The same rule as Figure 2 applies: KDA prefill declines mixed steps with fewer than 10,240 prefill tokens, where it measured 0.72–0.98× of stock, while pure prefill runs 1.2–1.9× faster per layer call. The PR merged on December 8 into `k31-amd-tracking`, the branch with the Kimi-K3.1 model code for MI355X; until that reaches main, the routes ship in `vllm/vllm-openai-rocm:kimi-k31-020490a`.
-
-**MiniMax-M3.1-Flash (TP4).** [#67850](https://github.com/vllm-project/vllm/pull/67850), in review, adds ten routes for the MXFP4 checkpoint, including the whole MoE block on one kernel, QKV with norms, RoPE and NVFP4 KV inserts in one step, sparse attention with its top-16 indexer, the TP4 all-reduce fused with the residual add and RMSNorm, sequence-parallel prefill, and the DSpark drafter. It ships in `vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1`.
-
-Turning the routes on leaves model accuracy unchanged: in the PR validations, GSM8K and GPQA-Diamond scores with the routes on stay within run-to-run variation of the stock kernels. [TODO: confirm for MiniMax-M3.1-Flash.]
+Turning the routes on leaves model accuracy unchanged: in the InferenceX CI runs below, GSM8K stays within run-to-run variation of the stock kernels.
 
 ## What the serving measurements show
 
-How much of a kernel gain reaches the user depends on which routes the workload exercises and how much time goes to attention, expert communication, scheduling and token generation. To isolate the routes, we ran each model's InferenceX MI355X recipe on the same image with the routes on and off, keeping hardware, scheduler, KV cache, expert placement and speculative decoding fixed, and compared throughput per GPU at the same P90 interactivity alongside P90 time to first token.
+How much of a kernel gain reaches the user depends on which routes the workload exercises and how much time goes to attention, expert communication, scheduling and token generation. MiniMax-M3.1-Flash shows it on the public InferenceX AgentX CI. [InferenceX #4866](https://github.com/SemiAnalysisAI/InferenceX/pull/4866) ran the model at TP4 on four MI355X GPUs with a vLLM nightly that had no amd-kernels; [#5035](https://github.com/SemiAnalysisAI/InferenceX/pull/5035) moved it to `minimax-m31-flash-75bc8cf1`, which is the same vLLM commit (`4fab5a074`) plus the MiniMax-M3.1 ROCm serving stack and amd-kernels, with all ten routes on.
 
-[TODO: Figure 5, `agentx-onoff.png` from `src/plot_agentx.py`: total tokens/s/GPU vs. P90 interactivity, routes on vs. off, one panel per model.]
+![MiniMax-M3.1-Flash AgentX curves before and after the amd-kernels image: the after curve lies up and to the right at every concurrency from 1 to 64](assets/figures/2026-12-10-amd-kernels-vllm-mi355x/minimax-agentx.svg)
 
-| Model | Concurrency | P90 interactivity, on / off (tokens/s/user) | Total tokens/s/GPU, on / off | P90 TTFT, on / off (s) |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash (DEP8) | 256 / 512 / 1024 | [TODO] | [TODO] | [TODO] |
-| Kimi-K3.1-Pro (TP8/DCP8) | 4 / 16 / 32 / 48 | [TODO] | [TODO] | [TODO] |
-| MiniMax-M3.1-Flash (TP4) | 4 / 16 / 32 / 64 | [TODO] | [TODO] | [TODO] |
+*Figure 5: Total tokens per second per GPU against P90 interactivity, InferenceX CI runs [42224368840](https://github.com/SemiAnalysisAI/InferenceX/actions/runs/42224368840) (before) and [43171131215](https://github.com/SemiAnalysisAI/InferenceX/actions/runs/43171131215) (after), one 3,600-second run per point.*
 
-[TODO: one or two sentences on where the gain comes from (which routes ran and dominate), and where these images sit on the public SemiAnalysis InferenceX curves, with the snapshot date.]
+The new curve sits up and to the right at every concurrency. The gain grows with load: at concurrency 16, 32 and 64, P90 interactivity rises from 204.5 to 371.7, 133.9 to 248.8 and 59.7 to 114.7 tokens/s/user, while total throughput per GPU rises by 3.5%, 9% and 25% (to 112,879 tokens/s/GPU at concurrency 64). The comparison is not routes-only: alongside the image, #5035 moved every point to the NVFP4 KV cache with DBO, dropped the c1–c8 mono-decode lane, put c32 on the CPU KV tier and turned on batch-sharded sampling, settings that the new serving stack was tuned with.
 
 ## Try it
 
@@ -95,29 +87,21 @@ Use a ROCm vLLM build that contains [the #69415 merge](https://github.com/vllm-p
 --kernel-config '{"amd_kernels": {"disabled_routes": ["fused_ep8", "lm_head"]}}'
 ```
 
-Kimi-K3.1-Pro and MiniMax-M3.1-Flash take the same switches in `vllm/vllm-openai-rocm:kimi-k31-020490a` and `vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1`. The [route documentation](https://docs.vllm.ai/en/latest/features/amd_kernels/) lists the route names.
+MiniMax-M3.1-Flash takes the same switches in `vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1`. The [route documentation](https://docs.vllm.ai/en/latest/features/amd_kernels/) lists the route names.
 
 ## Putting the fast path upstream
 
-The projection in Figure 2 captures the idea: the tuned FlyDSL path at 16 rows, the existing AITER path at 768, and vLLM choosing as batches change. amd-kernels gives model-specific kernels a place to land while their equivalents move into AITER, where vLLM will call them directly and retire the staged copy. Next come the Kimi-K3.1-Pro and MiniMax-M3.1-Flash routes on main, the route tests in CI ([#72408](https://github.com/vllm-project/vllm/pull/72408)), and kernel-by-kernel upstreaming. If you build on a kernel from amd-kernels, tell us in the [downstream-use issue](https://github.com/Inferact/amd-kernels/issues/33).
+The projection in Figure 2 captures the idea: the tuned FlyDSL path at 16 rows, the existing AITER path at 768, and vLLM choosing as batches change. amd-kernels gives model-specific kernels a place to land while their equivalents move into AITER, where vLLM will call them directly and retire the staged copy. Next come the MiniMax-M3.1-Flash routes on main, the route tests in CI ([#72408](https://github.com/vllm-project/vllm/pull/72408)), and kernel-by-kernel upstreaming. If you build on a kernel from amd-kernels, tell us in the [downstream-use issue](https://github.com/Inferact/amd-kernels/issues/33).
 
 For each new kernel the bar is the same: show where it wins, verify correctness against the fallback, and measure throughput at the same interactivity. The goal is a fast path you can ship and a speedup your users can see.
 
 ## Acknowledgements
 
-amd-kernels and its vLLM integration are the work of Taoyu Zhu (Inferact), Fangzhou Ai (AMD), Shanshan Shen (AMD), Felix Li (AMD), Chao Xu (AMD), Yichao Zhu (AMD) and Seungrok Jung (AMD). We thank the AITER and FlyDSL teams, whose kernels and compiler every kernel here builds on, the [TokenSpeed kernels](https://github.com/lightseekorg/tokenspeed) authors for the kernel contract the library follows, and SemiAnalysis for AgentX. [TODO: reviewers and others to thank.]
+amd-kernels and its vLLM integration are the work of Taoyu Zhu (Inferact), Fangzhou Ai (AMD), Shanshan Shen (AMD), Felix Li (AMD), Chao Xu (AMD), Yichao Zhu (AMD) and Seungrok Jung (AMD). We thank the AITER and FlyDSL teams, whose kernels and compiler every kernel here builds on, the [TokenSpeed kernels](https://github.com/lightseekorg/tokenspeed) authors for the kernel contract the library follows, and SemiAnalysis for AgentX.
 
 ## Disclaimer
 
-Testing by [TODO: team] as of [TODO: date], measuring AgentX throughput and P90 interactivity on AMD Instinct™ MI355X platforms. Microbenchmark and accuracy numbers are taken from the linked amd-kernels READMEs and vLLM pull requests, measured by their authors on AMD Instinct™ MI355X systems with the settings described there.
-
-**Hardware Configuration**
-
-- MI355X: [TODO: CPU, e.g. 2× AMD EPYC™ 9575F 64-Core Processors] server with 8× AMD Instinct™ MI355X (288GB, 1400W) GPUs, [TODO: NPS, memory, BIOS]
-
-**Software Configuration**
-
-[TODO: OS and kernel], ROCm [TODO], PyTorch [TODO], vLLM [TODO: version string per image], AITER 0.1.29.post1, FlyDSL 0.5.0, amd-kernels [TODO: tag per image]
+Performance numbers in this blog are taken from SemiAnalysis InferenceX AgentX CI runs 42224368840 and 43171131215 and from the amd-kernels READMEs; accuracy numbers are taken from the linked vLLM pull requests. They were measured on AMD Instinct™ MI355X (gfx950, 288 GB HBM3E) systems with the images, recipes, serving flags and benchmark settings described in the linked InferenceX and vLLM pull requests and READMEs.
 
 Server manufacturers may vary configurations, yielding different results. Performance may vary based on configuration, software, vLLM version, and the use of the latest drivers and optimizations.
 
@@ -125,6 +109,6 @@ Third-party content is licensed to you directly by the third party that owns the
 
 Results shown are from specific test configurations and may vary based on workload, model, and system configuration.
 
-AMD, the AMD Arrow logo, AMD Instinct, AMD EPYC, AMD ROCm, and combinations thereof are trademarks of Advanced Micro Devices, Inc. Other product names used in this publication are for identification purposes only and may be trademarks of their respective companies. PyTorch, the PyTorch logo, vLLM, and any related marks are trademarks of The Linux Foundation. All other trademarks and product names referenced in this publication, including DeepSeek, Kimi, MiniMax, InferenceX and Hugging Face, are the property of their respective owners.
+AMD, the AMD Arrow logo, AMD Instinct, AMD EPYC, AMD ROCm, and combinations thereof are trademarks of Advanced Micro Devices, Inc. Other product names used in this publication are for identification purposes only and may be trademarks of their respective companies. PyTorch, the PyTorch logo, vLLM, and any related marks are trademarks of The Linux Foundation. All other trademarks and product names referenced in this publication, including DeepSeek, MiniMax, InferenceX and Hugging Face, are the property of their respective owners.
 
 © 2026 Advanced Micro Devices, Inc. All rights reserved.

@@ -174,51 +174,6 @@ def fig_route():
     s.save("amd-kernels-route.svg")
 
 
-def route_chip(s, x, y, w, name, rows):
-    s.add(f'<rect x="{x}" y="{y}" width="{w}" height="32" rx="5" class="chip-yellow"/>')
-    s.text(x + 10, y + 21, name, "code")
-    s.text(x + w - 10, y + 21, rows, "small", "end")
-
-
-def group(s, x, y, w, title, chips):
-    s.text(x, y, title, "node-title")
-    for i, (name, rows) in enumerate(chips):
-        route_chip(s, x, y + 14 + i * 40, w, name, rows)
-
-
-def fig_dsv41():
-    s = Svg(
-        1200, 632,
-        "DeepSeek-V4.1-Flash at DEP8: where the 21 routes run",
-        "Map of the 21 amd_kernels routes of DeepSeek-V4.1-Flash, grouped by where they sit in the model, each "
-        "with the token rows m it serves. Attention: dense_gemm 1-768, wq_b 769-1024, norm_dual and kv_score "
-        "1-1024; rope_insert and compressor 1-1024, indexer 1-768; sparse_mla 1-768; wo_a 1-1024, wo_b "
-        "769-1024, mhc_wo_b 1-64. mHC: mhc_seam 1-288 and 513-720, mhc_tail 1-1024. MoE: router 1-1024, "
-        "shared_expert 1-192, fused_ep8 1-1024 per rank, mhc_ffn 1-192. Model ends and DSpark draft: lm_head "
-        "113-128 and 496-512, main_proj 640-1024, draft_router 1-1024, markov up to 160 requests.",
-        "Route name and the token rows m it serves; every other row count runs the stock kernel",
-    )
-    s.panel(24, 90, 1152, 252, "Attention")
-    groups = [
-        ("Projections", [("norm_dual", "1–1024"), ("dense_gemm", "1–768"), ("wq_b", "769–1024"),
-                         ("kv_score", "1–1024")]),
-        ("KV cache and indexer", [("rope_insert", "1–1024"), ("compressor", "1–1024"), ("indexer", "1–768")]),
-        ("Sparse attention", [("sparse_mla", "1–768")]),
-        ("Output projection", [("wo_a", "1–1024"), ("wo_b", "769–1024"), ("mhc_wo_b", "1–64")]),
-    ]
-    for i, (t, chips) in enumerate(groups):
-        group(s, 42 + i * 284, 158, 258, t, chips)
-    s.panel(24, 362, 300, 248, "mHC")
-    group(s, 42, 430, 264, "Seams", [("mhc_seam", "1–288, 513–720"), ("mhc_tail", "1–1024")])
-    s.panel(344, 362, 400, 248, "MoE")
-    group(s, 362, 430, 364, "Router and experts", [("router", "1–1024"), ("shared_expert", "1–192"),
-                                                    ("fused_ep8", "1–1024 per rank"), ("mhc_ffn", "1–192")])
-    s.panel(764, 362, 412, 248, "LM head and DSpark draft")
-    group(s, 782, 430, 376, "Model ends and draft", [("lm_head", "113–128, 496–512"), ("main_proj", "640–1024"),
-                                                       ("draft_router", "1–1024"), ("markov", "≤ 160 requests")])
-    s.save("dsv41-routes.svg")
-
-
 # Per-call latency (us) from the amd-kernels READMEs at ce97074.
 MLA_T = [16, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768]
 MLA_STOCK = [17.2, 18.7, 18.9, 20.7, 21.1, 21.5, 27.3, 28.3, 45.5, 53.6, 77.9]
@@ -301,8 +256,121 @@ def fig_kernel_shape():
     s.save("kernel-shape.svg")
 
 
+def route_node(s, x, y, w, h, name, does, needs=None):
+    s.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" class="node-yellow"/>')
+    s.text(x + 14, y + 26, name, "code")
+    s.text(x + 14, y + 49, does, "small")
+    if needs:
+        s.text(x + w - 12, y + 26, f"needs {needs}", "small", "end")
+
+
+def fig_minimax_routes():
+    s = Svg(
+        1200, 482,
+        "MiniMax-M3.1-Flash at TP4: the ten routes",
+        "The ten amd_kernels routes of MiniMax-M3.1-Flash in three groups. Attention: gemm runs the dense MXFP8 "
+        "linears such as qkv_proj and o_proj; qkv fuses the QKV GEMM, norms, RoPE and NVFP4 KV inserts; attention "
+        "runs sparse decode and prefill; indexer, which needs attention, picks the top-16 blocks. MoE and norms: moe "
+        "runs the whole MoE block as one MXFP4 kernel; norm fuses the TP4 all-reduce, residual add and Gemma RMSNorm "
+        "and needs gemm and moe; sp_prefill runs sequence-parallel prefill from 4,096 tokens and needs gemm and moe. "
+        "DSpark draft and sampling: draft runs the draft model's attention, context K/V, linears and LM head; "
+        "sampling, which needs draft, runs the logits exchange and the Markov draft steps; top_p runs the top-p "
+        "chain in one launch for up to 64 rows.",
+        "Route name, what it replaces, and the routes it needs; anything a route declines runs the stock kernels",
+    )
+    w, h, gap = 340, 64, 14
+    groups = [
+        (24, "Attention", [
+            ("gemm", "dense MXFP8 linears (qkv_proj, o_proj)", None),
+            ("qkv", "QKV GEMM + norms + RoPE + KV insert", None),
+            ("attention", "sparse decode and prefill", None),
+            ("indexer", "top-16 block selection", "attention"),
+        ]),
+        (412, "MoE and norms", [
+            ("moe", "whole MoE block, one MXFP4 kernel", None),
+            ("norm", "TP4 all-reduce + add + RMSNorm", "gemm, moe"),
+            ("sp_prefill", "sequence-parallel prefill, ≥ 4,096 tokens", "gemm, moe"),
+        ]),
+        (800, "Draft and sampling", [
+            ("draft", "draft attention, context K/V, linears", None),
+            ("sampling", "logits exchange + Markov draft steps", "draft"),
+            ("top_p", "top-p chain in one launch, ≤ 64 rows", None),
+        ]),
+    ]
+    for x, title, routes in groups:
+        s.panel(x, 90, 376, 372, title)
+        for i, (name, does, needs) in enumerate(routes):
+            route_node(s, x + 18, 142 + i * (h + gap), w, h, name, does, needs)
+    s.save("minimax-routes.svg")
+
+
+def fig_minimax_agentx():
+    import csv
+    import math
+    rows = list(csv.DictReader(line for line in open(os.path.join(HERE, "minimax_agentx_ci.csv"))
+                               if not line.startswith("#")))
+    arms = {a: sorted(((int(r["conc"]), float(r["p90_interactivity"]), float(r["total_tput_per_gpu"]))
+                       for r in rows if r["arm"] == a)) for a in ("before", "after")}
+    s = Svg(
+        1200, 700,
+        "MiniMax-M3.1-Flash on AgentX, before and after amd-kernels",
+        "Total tokens per second per GPU against P90 interactivity for MiniMax-M3.1-Flash at TP4 on four MI355X "
+        "GPUs, InferenceX AgentX CI, concurrency 1 to 64. The curve with the amd-kernels image (InferenceX #5035) "
+        "lies up and to the right of the previous nightly image (#4866) at every concurrency: at concurrency 16, "
+        "32 and 64, P90 interactivity rises by 82, 86 and 92 percent and throughput per GPU by 3.5, 9 and 25 percent.",
+        "InferenceX CI · TP4 on 4× AMD Instinct MI355X · one 3,600 s run per point",
+    )
+    before_c, after_c = STOCK_COLOR, AKR_COLOR
+    s.add(f'<rect x="24" y="92" width="22" height="22" rx="3" fill="{before_c}"/>')
+    s.text(56, 110, "Before: nightly-4fab5a07 (InferenceX #4866)")
+    s.add(f'<rect x="510" y="92" width="22" height="22" rx="3" fill="{after_c}"/>')
+    s.text(542, 110, "After: minimax-m31-flash-75bc8cf1, amd-kernels routes on (#5035)")
+    s.panel(24, 132, 1152, 470)
+    l, r, t, b = 120, 1140, 160, 540
+    xmax = 650
+    ylo, yhi = math.log2(6000), math.log2(170000)
+    px = lambda v: l + v / xmax * (r - l)
+    py = lambda v: b - (math.log2(v) - ylo) / (yhi - ylo) * (b - t)
+    for v in (8000, 16000, 32000, 64000, 128000):
+        s.add(f'<path d="M{l} {py(v):.1f} H{r}" stroke="#dde4ea" stroke-width="1.2" fill="none"/>')
+        s.text(l - 12, py(v) + 5, f"{v // 1000}k", "small", "end")
+    for v in range(0, 700, 100):
+        s.text(px(v), b + 26, str(v), "small", "middle")
+    s.text((l + r) / 2, b + 54, "P90 interactivity (tokens/s/user)", "small", "middle")
+    s.text(l - 12, t - 8, "Total tokens/s/GPU (log)", "small", "start")
+    # shift arrows for the points where the change is largest
+    b_pts = {c: (x, y) for c, x, y in arms["before"]}
+    for c, x, y in arms["after"]:
+        if c in (16, 32, 64):
+            x0, y0 = b_pts[c]
+            s.add(f'<path d="M{px(x0) + 8:.1f} {py(y0):.1f} L{px(x) - 9:.1f} {py(y):.1f}" stroke="#8a9aa9" '
+                  f'stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#arrow)"/>')
+    for arm, color, dy in (("before", before_c, 24), ("after", after_c, -14)):
+        pts = arms[arm]
+        poly = " ".join(f"{px(x):.1f},{py(y):.1f}" for _, x, y in pts)
+        s.add(f'<polyline points="{poly}" fill="none" stroke="{color}" stroke-width="3" stroke-linejoin="round"/>')
+        for c, x, y in pts:
+            s.add(f'<circle cx="{px(x):.1f}" cy="{py(y):.1f}" r="5.5" fill="{color}" stroke="#ffffff" '
+                  f'stroke-width="1.5"/>')
+            if arm == "after" and c == 2:
+                continue  # same interactivity as c1; label c1 only
+            s.text(px(x), py(y) + dy, f"c{c}", "small", "middle")
+    # callout
+    s.add('<rect x="700" y="180" width="300" height="92" rx="6" fill="#ffffff" stroke="#bdcbd6" stroke-width="1.2"/>')
+    s.text(850, 208, "c16 / c32 / c64", "node-title", "middle")
+    s.text(850, 234, "P90 interactivity +82% / +86% / +92%", "small", "middle")
+    s.text(850, 258, "throughput per GPU +3.5% / +9% / +25%", "small", "middle")
+    s.text(24, 632, "The recipe also changed between the runs: NVFP4 KV cache and DBO at every point, no c1–c8 "
+           "mono decode,", "small")
+    s.text(24, 656, "c32 on the CPU KV tier, batch-sharded sampling from c2. Interactivity = 1 / P90 full-response "
+           "inter-token latency.", "small")
+    s.text(24, 680, "Source: InferenceX CI runs 42224368840 (#4866) and 43171131215 (#5035).", "small")
+    s.save("minimax-agentx.svg")
+
+
 if __name__ == "__main__":
     fig_layers()
     fig_route()
-    fig_dsv41()
+    fig_minimax_routes()
+    fig_minimax_agentx()
     fig_kernel_shape()
