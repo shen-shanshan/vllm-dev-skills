@@ -1,0 +1,232 @@
+{
+  "window_start": "2026-12-08",
+  "window_end": "2026-12-15T11:48+00:00",
+  "skipped_closed_unmerged": [],
+  "prs": [
+    {
+      "repo": "vllm-project/vllm",
+      "number": 74254,
+      "title": "[Perf][EPLB] Add an lpt-2d policy: decode/prefill two-objective placement with incremental moves",
+      "url": "https://github.com/vllm-project/vllm/pull/74254",
+      "status": "Open",
+      "carried_over": false,
+      "created_at": "2026-12-14T10:51:52Z",
+      "merged_at": null,
+      "updated_at": "2026-12-15T07:32:10Z",
+      "base": "main",
+      "head": "eplb-lpt-incremental",
+      "labels": [
+        "documentation",
+        "mrv2"
+      ],
+      "size": "+571/-51 in 11 files",
+      "review_decision": "REVIEW_REQUIRED",
+      "reviews": [
+        {
+          "author": "whx-sjtu",
+          "state": "COMMENTED"
+        },
+        {
+          "author": "claude",
+          "state": "COMMENTED"
+        }
+      ],
+      "checks": {
+        "SKIPPED": 10,
+        "SUCCESS": 11,
+        "CANCELLED": 3
+      },
+      "commits": [
+        {
+          "date": "2026-12-14T10:39:21Z",
+          "headline": "[EPLB] Add an lpt_2d policy: two-objective LPT with incremental moves"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "mergify",
+          "date": "2026-12-14T10:52:28Z",
+          "body": "Documentation preview: https://vllm--74254.org.readthedocs.build/en/74254/"
+        }
+      ],
+      "body": "<!-- markdownlint-disable -->\n\n### Motivation\n\nDynamic EPLB has to reach what a well-fitted static placement gives, with placements learned online. On DeepSeek-V4.1-Flash DEP8 under an agentic coding workload (AgentX c512), two things keep the `default` policy from getting there:\n\n1. **Decode steps and prefill-carrying steps route tokens to different experts.** In a per-step routing trace of that workload (upstream main `5a7d937029`, 47,343 steps × 40 layers × 384 experts), the total variation distance between the per-layer expert-load distributions of the two kinds of steps is 0.57 on layers 0–19 and 0.49 on layers 20–39 (0 = same, 1 = disjoint). Each kind of step waits for its busiest rank, so a placement balanced on the summed load (what `default` sees) can leave either kind unbalanced; the two kinds also run different MoE kernels on ROCm (fused EP8 for decode, MegaMoE for the large prefill steps).\n2. **Every rearrangement re-places all experts.** A fresh plan of a layer moves most replicas to another rank even when the load barely changed, so each rearrangement is a full migration.\n\nRelated open drafts: #70555 adds an `incremental` policy (bounded replica retargets and cross-rank swaps from the current placement, single load) for host-tiered experts on XPU; #73582 (Cov-EPLB) swaps experts from the current placement with a covariance cost, without redundant experts. Neither separates decode from prefill load nor plans a far-from-balanced layer (e.g. the startup placement) from scratch with replicas, which this policy needs; the incremental step here is the same idea as #70555 applied to the two-objective cost, and could be shared if #70555 accepts `PhasedEplbStats`.\n\n### Modifications\n\n- `vllm/distributed/eplb/policy/lpt_2d.py` (new), `eplb_config.policy=\"lpt_2d\"`. Per layer, decode load and prefill-carrying load are two objectives (each normalised); a GPU's cost is the larger of its two loads.\n  - A layer whose cost imbalance (max / mean over GPUs) exceeds 1.3 is planned from scratch: replicas to the largest peak per-replica shares, then vector LPT; its GPU blocks are matched to the old ones so fewer replicas change rank.\n  - Any other layer moves at most 8 replicas by greedy swaps (a replica on the busiest GPU with one elsewhere) and replica retargets (a redundant replica becomes a replica of a hot expert), each lowering a smooth max of the GPU costs.\n  - The new placement is kept only if the summed-load imbalance (sum over layers of max / sum of mean rank load) drops by at least 1%; intra-GPU slots are preserved with `DefaultEplbPolicy.preserve_intragpu_slots`.\n- `policy/abstract.py`: `PhasedEplbStats(EplbStats)` adds `prefill_expert_load_window`; `AbstractEplbPolicy.needs_prefill_load` and `gates_itself` (both `False` by default).\n- `eplb_state.py`:\n  - The load window keeps, per slot, whether its step scheduled prefill tokens on this rank (`set_step_kind`, a host bool); for a policy with `needs_prefill_load`, synchronous and async rearrangements reduce the prefill-carrying part apart and pass `PhasedEplbStats`.\n  - An unchanged placement skips the weight rearrangement; the ROCm summed-load gate is not applied on top of a policy that `gates_itself`.\n  - The window size is set from the config in `__init__` (it was set in `add_model`, same value); the rearrangement log reports how many physical slots changed.\n- `async_worker.py`: moves the prefill window to CPU with the total.\n- `v1/worker/gpu/eplb_utils.py`, `model_runner.py` (one argument): the runner passes `input_batch.has_prefill` to `EPLBController.prepare_forward`.\n- Docs: `docs/serving/expert_parallel_deployment.md`.\n\nThe default policy and its behaviour are unchanged, apart from skipping the rearrangement of an unchanged placement.\n\n### Result\n\n- `lpt_2d` runs on DeepSeek-V4.1-Flash DEP8 (8 × MI355X) in synchronous and async EPLB with GSM8K unchanged (0.930 / 0.936 strict-match vs 0.919 without EPLB, within ± 0.007).\n- After the startup re-plan, a rearrangement changes about 315 of 15,680 physical slots and takes 0.09 s (synchronous, including planning), against 12,066 slots and 1.18 s for the startup re-plan.\n- No GPU/CPU synchronization reported with `VLLM_GPU_SYNC_CHECK=error`.\n- AgentX c512 (3600 s, DeepSeek-V4.1-Flash DEP8): dynamic `lpt_2d` matches the static S49 placement (throughput −0.8% sync / −0.3% async, p90 interactivity +0.4%, one run each); a synchronous rearrangement stalls 0.3% of the run in total.\n\n**Unit tests** at `75c5a6def3`, Python 3.14.10:\n\n```text\n$ pytest -q tests/distributed/test_eplb_algo.py tests/distributed/test_eplb_migration_scheduler.py tests/distributed/test_eplb_utils.py tests/distributed/test_eplb_extension_hooks.py\n132 passed, 1 skipped, 4 warnings in 181.48s (0:03:01)\n$ pytest -q tests/distributed/test_eplb_algo.py -k lpt_2d\n4 passed, 32 deselected, 3 warnings in 1.39s\n$ pytest -q tests/distributed/test_eplb_utils.py -k \"rocm_rearrange_gate or prefill_load_apart\"\n4 passed, 33 deselected, 3 warnings in 1.79s\n```\n\nNew tests: `test_eplb_algo.py` (plan from scratch balances both objectives; incremental moves stay within the per-layer bound and do not worsen either objective; a placement without material gain is kept; a far-from-balanced layer is re-planned) and `test_eplb_utils.py` (the prefill-carrying load reaches the policy apart through `step`'s window, and an unchanged placement moves no weights; a self-gating policy bypasses the ROCm gate).\n\n**AgentX c512, 3600 s** (InferenceX #5323 c512 recipe: prefill hold, consistent-hash vllm-router 0.1.14, DSpark synthetic acceptance length 3.51, agentx-harness 1.0.14, full warm-up). Same 8 × MI355X box and software as above; code `7917ef88ad` + this PR + #74259 (EPLB group without device communicator; it changes KV size, not placement); the arms differ only in `--eplb-config`. The DSpark draft does not use EPLB on ROCm, so its experts keep the default placement in every arm.\n\n| Arm | `--eplb-config` | Throughput (tok/s/GPU) | p90 interactivity | p50 interactivity | TTFT mean / p95 (s) | TPOT mean (ms) | Errors |\n|---|---|---|---|---|---|---|---|\n| Static S49 plan (#72383) | `{\"initial_placement\":\"expert_plan_S49.npz\",\"rebalance\":false}` | 358,481 | 127.83 | 152.06 | 2.305 / 6.449 | 6.46 | 22 / 73,997 |\n| `lpt_2d`, sync | `{\"policy\":\"lpt_2d\",\"num_redundant_experts\":8,\"window_size\":1000,\"step_interval\":1000,\"use_async\":false,\"communicator\":\"torch_nccl\"}` | 355,766 (−0.8%) | 128.29 (+0.4%) | 149.04 | 2.355 / 7.064 | 6.56 | 10 / 73,612 |\n| `lpt_2d`, async (NIXL) | `{\"policy\":\"lpt_2d\",\"num_redundant_experts\":8,\"window_size\":1000,\"step_interval\":1000}` | 357,459 (−0.3%) | 128.30 (+0.4%) | 149.66 | 2.364 / 7.023 | 6.55 | 16 / 73,867 |\n\n- Sync arm, rank 0 log: 148 rearrangement decisions; 32 changed the placement (2 startup re-plans: 9,933 slots in 1.10 s and 9,909 in 0.43 s, then about 310 slots in 0.09 s each), the other 116 kept it (0.06 s, planning); 11.17 s of stalls in total.\n- Async arm: 137 background cycles, 52.59 s for the startup re-plan, then about 2 s each.\n\n**GSM8K on DeepSeek-V4.1-Flash DEP8**, 8 × MI355X, ROCm 10.1, torch 2.14, AITER 0.1.31.post1, amd-kernels `v20261207.03+84f1871`, Python 3.14.10. 8-shot, all 1319 questions; DSpark with block rejection.\n\n<details>\n<summary>Server and eval commands</summary>\n\n```bash\nexport VLLM_ROCM_USE_AITER=1 VLLM_ROCM_USE_AITER_MOE=1 VLLM_ROCM_QUICK_REDUCE_QUANTIZATION=NONE\nexport AITER_TRITON_LOG_LEVEL=ERROR VLLM_ROCM_USE_AITER_TRITON_SPARSE_MLA=True\nexport VLLM_USE_BREAKABLE_CUDAGRAPH=1 OMP_NUM_THREADS=1 VLLM_USE_RUST_FRONTEND=1\nexport MORI_SHMEM_HEAP_SIZE=64G VLLM_RPC_TIMEOUT=600000 VLLM_RANDOMIZE_DP_DUMMY_INPUTS=1\nvllm serve deepseek-ai/DeepSeek-V4.1-Flash --port 8333 \\\n  --language-model-only --tokenizer-mode deepseek_v41 \\\n  --tool-call-parser deepseek_v41 --enable-auto-tool-choice --reasoning-parser deepseek_v41 \\\n  --gpu-memory-utilization 0.9 \\\n  --attention-config '{\"indexer_kv_dtype\":\"mxfp4\",\"indexer_sparse_logits\":true}' \\\n  --block-size 128 \\\n  --s\n...[truncated]"
+    },
+    {
+      "repo": "vllm-project/vllm",
+      "number": 74259,
+      "title": "[Perf][EPLB] Cut fixed EPLB overhead: no unused device communicator on the EPLB group, skip unchanged layers",
+      "url": "https://github.com/vllm-project/vllm/pull/74259",
+      "status": "Open",
+      "carried_over": false,
+      "created_at": "2026-12-14T11:33:06Z",
+      "merged_at": null,
+      "updated_at": "2026-12-15T11:39:37Z",
+      "base": "main",
+      "head": "eplb-fixed-overhead",
+      "labels": [],
+      "size": "+44/-0 in 3 files",
+      "review_decision": "REVIEW_REQUIRED",
+      "reviews": [
+        {
+          "author": "claude",
+          "state": "COMMENTED"
+        },
+        {
+          "author": "whx-sjtu",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "SKIPPED": 1,
+        "SUCCESS": 9,
+        "PENDING": 235
+      },
+      "commits": [
+        {
+          "date": "2026-12-14T11:04:55Z",
+          "headline": "[EPLB] Cut fixed EPLB overhead: no unused EPLB device communicator, s…"
+        },
+        {
+          "date": "2026-12-15T11:39:10Z",
+          "headline": "Merge branch 'main' into eplb-fixed-overhead"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-15T11:39:16Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-15T11:39:36Z",
+          "body": "✅ Triggered [Buildkite CI #111001](https://buildkite.com/vllm/ci/builds/111001) for commit `29aaaa426db9`."
+        }
+      ],
+      "body": "<!-- markdownlint-disable -->\n\n### Motivation\n\nOn DeepSeek-V4.1-Flash DEP8 (8 × MI355X) with 8 redundant experts, dynamic EPLB leaves 7.1% less KV cache than no EPLB, while a static placement with the same replicas (`\"rebalance\": false`, no EPLB process group) leaves 0.9% less (same server, GSM8K strict-match 0.9325 / 0.9310 / 0.9257):\n\n| Server (upstream main `7917ef88ad`) | Free memory at worker startup (rank 0) | GPU KV cache size |\n|---|---|---|\n| No EPLB | 214.01 GiB | 35,313,904 tokens |\n| EPLB, `{\"num_redundant_experts\":8,\"rebalance\":false}` | 214.01 GiB | 34,980,891 tokens |\n| EPLB, `{\"num_redundant_experts\":8,\"window_size\":300,\"step_interval\":300,\"use_async\":false,\"communicator\":\"torch_nccl\"}` | 211.42 GiB | 32,809,466 tokens |\n\n2.59 GiB per rank are gone before the model loads: the EPLB process group is created with vLLM's device communicator, whose PyNccl communicator initialises NCCL buffers for all peers. Only the `pynccl` EPLB communicator uses that device communicator (`_create_pynccl`); `torch_nccl`, `torch_gloo`, `nixl` and `symm_mem` use the group's torch process groups.\n\nA synchronous rearrangement also runs the full per-layer transfer (plan, `execute()`, copy-back) for layers whose placement did not change, which policies that re-place only some layers produce (e.g. the per-layer gates of #73582, or #74254 re-planning only far-from-balance layers).\n\n### Modifications\n\n- `vllm/distributed/parallel_state.py`: the (non-elastic) EPLB group gets `use_device_communicator=True` only when `eplb_config.communicator == \"pynccl\"`. The communicator is resolved at config time (`Platform`'s EPLB config check), before the group is created. The elastic-EP stateless group is unchanged (it forces `pynccl`).\n- `vllm/distributed/eplb/rebalance_execute.py`: `rearrange_expert_weights_inplace` skips a layer whose old and new global maps are equal; every rank holds both maps, so all ranks skip the same layers and no collective is left unmatched.\n\n#73531 skips unchanged layers in the async path as well; if it lands first, the second item here is dropped. Shrinking the full-layer transfer buffer (0.86 GiB per rank here) is not part of this PR.\n\n### Result\n\n- KV cache with dynamic EPLB on DeepSeek-V4.1-Flash DEP8, R = 8: 32,809,466 → 33,851,651 tokens (+3.2%); free memory at startup is back to the no-EPLB value.\n- Layers whose placement did not change are not transferred (unit test below); this only matters for rearrangements that change some layers, so the GSM8K runs here (default policy, whose later rearrangements the ROCm gate skips as a whole) do not exercise it.\n- GSM8K unchanged.\n\n**Server** (same for all runs, 8 × MI355X, ROCm 10.1, torch 2.14, AITER 0.1.31.post1, amd-kernels `v20261207.03+84f1871`, Python 3.14.10), DSpark with block rejection:\n\n<details>\n<summary>Server and eval commands</summary>\n\n```bash\nexport VLLM_ROCM_USE_AITER=1 VLLM_ROCM_USE_AITER_MOE=1 VLLM_ROCM_QUICK_REDUCE_QUANTIZATION=NONE\nexport AITER_TRITON_LOG_LEVEL=ERROR VLLM_ROCM_USE_AITER_TRITON_SPARSE_MLA=True\nexport VLLM_USE_BREAKABLE_CUDAGRAPH=1 OMP_NUM_THREADS=1 VLLM_USE_RUST_FRONTEND=1\nexport MORI_SHMEM_HEAP_SIZE=64G VLLM_RPC_TIMEOUT=600000 VLLM_RANDOMIZE_DP_DUMMY_INPUTS=1\nvllm serve deepseek-ai/DeepSeek-V4.1-Flash --port 8333 \\\n  --language-model-only --tokenizer-mode deepseek_v41 \\\n  --tool-call-parser deepseek_v41 --enable-auto-tool-choice --reasoning-parser deepseek_v41 \\\n  --gpu-memory-utilization 0.9 \\\n  --attention-config '{\"indexer_kv_dtype\":\"mxfp4\",\"indexer_sparse_logits\":true}' \\\n  --block-size 128 \\\n  --speculative-config '{\"method\":\"dspark\",\"num_speculative_tokens\":5,\"draft_sample_method\":\"probabilistic\",\"rejection_sample_method\":\"block\",\"enable_adaptive_verification\":false}' \\\n  --max-model-len 1048576 --data-parallel-size 8 --enable-expert-parallel \\\n  --all2all-backend mori --moe-backend aiter_mega_moe \\\n  --engram-config '{\"cpu_offload\":false,\"embedding_across_dp\":true}' \\\n  --max-num-seqs 128 --max-num-batched-tokens 32768 \\\n  --enable-prefill-hold --prefill-hold-ttft-weight 0.16 --prefill-hold-max-wait 1.0 \\\n  --long-prefill-token-threshold 8192 --max-cudagraph-capture-size 1024 \\\n  --kv-cache-dtype fp8_e4m3 --kernel-config '{\"amd_kernels\":{\"enabled\":true}}' \\\n  --enable-eplb --eplb-config '{\"num_redundant_experts\":8,\"window_size\":300,\"step_interval\":300,\"use_async\":false,\"communicator\":\"torch_nccl\"}'\n\nlm_eval --model local-completions \\\n  --model_args \"model=deepseek-ai/DeepSeek-V4.1-Flash,base_url=http://localhost:8333/v1/completions,tokenizer_backend=None,num_concurrent=64,max_retries=3,tokenized_requests=False\" \\\n  --tasks gsm8k --num_fewshot 8 --limit 1319 --batch_size 1\n```\n\n</details>\n\n| Build | Free memory at startup (rank 0) | GPU KV cache size | GSM8K strict / flexible | Rearrangements (rank 0 log) |\n|---|---|---|---|---|\n| main `7917ef88ad` | 211.42 GiB | 32,809,466 tokens | 0.9257 ± 0.0072 / 0.9249 ± 0.0073 | `in 0.96 s`, then two `Skip rearrange ... (no material gain)` (`in 0.02 s`) |\n| this PR (`efc0df3000`) | 214.01 GiB | 33,851,651 tokens | 0.9325 ± 0.0069 / 0.9318 ± 0.0069 | `in 0.97 s`, then two gate skips (`in 0.02 s`) |\n\n**Unit tests** at `efc0df3000`:\n\n```text\n$ pytest -q tests/distributed/test_eplb_execute.py\n41 passed, 14 skipped, 5 warnings in 537.42s (0:08:57)\n$ pytest -q tests/distributed/test_eplb_algo.py tests/distributed/test_eplb_migration_scheduler.py tests/distributed/test_eplb_utils.py tests/distributed/test_eplb_extension_hooks.py\n126 passed, 1 skipped, 4 warnings in 162.44s (0:02:42)\n```\n\nThe new `test_rearrange_skips_unchanged_layers` fails without the `rebalance_execute.py` change:\n\n```text\n$ pytest -q tests/distributed/test_eplb_execute.py -k skips_unchanged   # rebalance_execute.py reverted\n>       assert communicator.executions == 1\nE       assert 2 == 1\n1 failed, 54 deselected, 3 warnings in 0.55s\n```\n\nAgentX c512 (3600 s) ran with this PR stacked on #74254 (results there); with this PR the dynamic-EPLB arms had 33,837,269 (sync) and 33,837,972 (async, NIXL) KV tokens. Its own end-to-end effect was not measured separately.\n\n---\n\n<details>\n<summary> Pull Request Checklist </summary>\n\n- [x] I used vLLM's `/pr-checklist` skill. (Mandatory for agents, optional for humans).\n- [x] AI assistance was used during the creation of this PR.\n\n- [x] **Design Fit:** Minimizes impact on core components, reuses existing functionality, and justifies added complexity.\n- [x] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.\n- [x] **Code Quality and Style:** Keeps code and comments clear and concise, and updates relevant documentation and examples.\n- [x] **Pull Request Contents:** Includes a brief summary and relevant links, supports claims with evidence, explains root causes and implementation trade-offs, and follows the contributing guide.\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    },
+    {
+      "repo": "vllm-project/vllm",
+      "number": 74531,
+      "title": "[ROCm][Perf][DSv4.1] Let the DSpark draft MoE layers join EPLB on ROCm",
+      "url": "https://github.com/vllm-project/vllm/pull/74531",
+      "status": "Open",
+      "carried_over": false,
+      "created_at": "2026-12-15T07:03:14Z",
+      "merged_at": null,
+      "updated_at": "2026-12-15T11:48:29Z",
+      "base": "main",
+      "head": "rocm-dsv41-dspark-draft-eplb",
+      "labels": [
+        "documentation",
+        "rocm",
+        "speculative-decoding",
+        "deepseek",
+        "mrv2",
+        "dflash"
+      ],
+      "size": "+23/-14 in 5 files",
+      "review_decision": "APPROVED",
+      "reviews": [
+        {
+          "author": "claude",
+          "state": "COMMENTED"
+        },
+        {
+          "author": "Fangzhou-Ai",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "SKIPPED": 1,
+        "SUCCESS": 4,
+        "IN_PROGRESS": 1,
+        "PENDING": 2
+      },
+      "commits": [
+        {
+          "date": "2026-12-15T07:02:17Z",
+          "headline": "[ROCm][EPLB][DSv4.1] Let the DSpark draft MoE layers join EPLB on ROCm"
+        },
+        {
+          "date": "2026-12-15T08:47:55Z",
+          "headline": "Merge branch 'main' into rocm-dsv41-dspark-draft-eplb"
+        },
+        {
+          "date": "2026-12-15T08:48:21Z",
+          "headline": "Merge branch 'main' into rocm-dsv41-dspark-draft-eplb"
+        },
+        {
+          "date": "2026-12-15T11:45:16Z",
+          "headline": "[ROCm][EPLB][DSv4.1] Expect the DSpark draft to join EPLB on ROCm in …"
+        },
+        {
+          "date": "2026-12-15T11:47:52Z",
+          "headline": "Merge branch 'main' into rocm-dsv41-dspark-draft-eplb"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "mergify",
+          "date": "2026-12-15T07:03:50Z",
+          "body": "Documentation preview: https://vllm--74531.org.readthedocs.build/en/74531/"
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-15T08:48:02Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-15T08:48:28Z",
+          "body": "✅ Triggered [Buildkite CI #110974](https://buildkite.com/vllm/ci/builds/110974) for commit `149044a61a3c`.\n\nℹ️ This PR is 1 commit behind upstream `main`. Merged upstream `main` into this branch as `149044a61a3c` before starting CI. Pull the branch before pushing more changes."
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-15T11:48:08Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-15T11:48:29Z",
+          "body": "✅ Triggered [Buildkite CI #111007](https://buildkite.com/vllm/ci/builds/111007) for commit `4dee10ad05cb`."
+        }
+      ],
+      "body": "# [ROCm][EPLB][DSv4.1] Let the DSpark draft MoE layers join EPLB on ROCm\n\n<!-- markdownlint-disable -->\n\n### Motivation\n\nOn ROCm, `dspark_draft_supports_eplb` returns `False`, so with `--enable-eplb` the DeepSeek-V4.1 DSpark draft keeps its 128 experts per MoE layer in checkpoint order with no replicas. Its routing is very uneven: in an AgentX c512 routing trace (DEP8, 46,217 steps), the busiest EP rank of a draft layer gets on average 2.97× the mean rank's routes per step.\n\nThe draft MoE layers already run on `DeepseekV4AiterMegaMoEExperts`, which supports EPLB since #70258. Only the draft model's `MixtureOfExperts` surface was missing; the CUDA DSpark draft got it in #61395.\n\n### Modifications\n\n- `vllm/models/deepseek_v41/amd/dspark.py`: `DSparkDeepseekV4ForCausalLM` is a `DeepseekV4MixtureOfExperts` and registers its MoE layers with `collect_moe_layers`, like the CUDA draft.\n- `vllm/v1/worker/gpu/spec_decode/dspark/config.py`: drop the ROCm early return in `dspark_draft_supports_eplb`.\n- `docs/serving/expert_parallel_deployment.md`: a draft moved off AITER MegaMoE with `speculative_config.moe_backend` needs `draft_enable_eplb=false`.\n\nBehaviour change on ROCm: as on CUDA, target EPLB now also enables draft EPLB (`draft_enable_eplb` defaults to `true`). `draft_enable_eplb=false` restores the old behaviour.\n\n### Result\n\n- The draft rearranges its experts in sync and async EPLB; GSM8K is unchanged and `VLLM_GPU_SYNC_CHECK=error` is clean.\n- Draft MoE time per decode step: −10.9% (394.4 → 351.6 µs) in AgentX c512 decode profiles. This is ~0.25% of the step, within noise, so no end-to-end gain is claimed.\n\nAll runs: DeepSeek-V4.1-Flash DEP8, 8 × MI355X, ROCm 10.1, torch 2.14, AITER 0.1.31.post1, amd-kernels `v20261207.03+84f1871`, Python 3.14.10.\n\n**GSM8K** (8-shot, 1319 questions, block rejection, target and draft R=8, window/interval 300 steps), at `58e56e0a66` (same code as the head):\n\n| EPLB | strict-match | flexible-extract |\n|---|---|---|\n| Off (main `5a7d937029` / `7917ef88ad`, two runs) | 0.9189 ± 0.0075 / 0.9325 ± 0.0069 | – |\n| Sync, `VLLM_GPU_SYNC_CHECK=error` | 0.9272 ± 0.0072 | 0.9265 ± 0.0072 |\n| Async (NIXL) | 0.9287 ± 0.0071 | 0.9280 ± 0.0071 |\n\nRank-0 logs show `EPLB is enabled for MoE part of drafter model ...`; the first rearrangement moves both target and draft (sync `in 0.71 s` / `in 0.99 s`; async `rearranged 3/3 layers ... (draft) in 1.02 s`).\n\n<details>\n<summary>Server and GSM8K commands</summary>\n\n```bash\nexport VLLM_ROCM_USE_AITER=1 VLLM_ROCM_USE_AITER_MOE=1 VLLM_ROCM_QUICK_REDUCE_QUANTIZATION=NONE\nexport AITER_TRITON_LOG_LEVEL=ERROR VLLM_ROCM_USE_AITER_TRITON_SPARSE_MLA=True\nexport VLLM_USE_BREAKABLE_CUDAGRAPH=1 OMP_NUM_THREADS=1 VLLM_USE_RUST_FRONTEND=1\nexport MORI_SHMEM_HEAP_SIZE=64G VLLM_RPC_TIMEOUT=600000 VLLM_RANDOMIZE_DP_DUMMY_INPUTS=1\nvllm serve deepseek-ai/DeepSeek-V4.1-Flash --port 8333 \\\n  --language-model-only --tokenizer-mode deepseek_v41 \\\n  --tool-call-parser deepseek_v41 --enable-auto-tool-choice --reasoning-parser deepseek_v41 \\\n  --gpu-memory-utilization 0.9 \\\n  --attention-config '{\"indexer_kv_dtype\":\"mxfp4\",\"indexer_sparse_logits\":true}' \\\n  --block-size 128 \\\n  --speculative-config '{\"method\":\"dspark\",\"num_speculative_tokens\":5,\"draft_sample_method\":\"probabilistic\",\"rejection_sample_method\":\"block\",\"enable_adaptive_verification\":false}' \\\n  --max-model-len 1048576 --data-parallel-size 8 --enable-expert-parallel \\\n  --all2all-backend mori --moe-backend aiter_mega_moe \\\n  --engram-config '{\"cpu_offload\":false,\"embedding_across_dp\":true}' \\\n  --max-num-seqs 128 --max-num-batched-tokens 32768 \\\n  --enable-prefill-hold --prefill-hold-ttft-weight 0.16 --prefill-hold-max-wait 1.0 \\\n  --long-prefill-token-threshold 8192 --max-cudagraph-capture-size 1024 \\\n  --kv-cache-dtype fp8_e4m3 --kernel-config '{\"amd_kernels\":{\"enabled\":true}}' \\\n  --enable-eplb --eplb-config '{\"num_redundant_experts\":8,\"draft_num_redundant_experts\":8,\"window_size\":300,\"step_interval\":300,\"use_async\":false,\"communicator\":\"torch_nccl\"}'\n# async run: the same --eplb-config without \"use_async\" and \"communicator\"\n\nlm_eval --model local-completions \\\n  --model_args \"model=deepseek-ai/DeepSeek-V4.1-Flash,base_url=http://localhost:8333/v1/completions,tokenizer_backend=None,num_concurrent=64,max_retries=3,tokenized_requests=False\" \\\n  --tasks gsm8k --num_fewshot 8 --limit 1319 --batch_size 1\n```\n\n</details>\n\n**Decode profile, AgentX c512** (InferenceX #5323 recipe, synthetic acceptance length 3.51, sync target EPLB R=8, window/interval 1000). Draft EPLB off (`58e56e0a66`) vs on with R=8 (`639bf5aab9`, same code). Three 60-step torch profiler windows per run (168 decode steps). Times are fitted against the busiest rank's request count with a shared slope, because the two batches differ (25.1 vs 28.6 requests). No expert moved during the windows: every rearrangement there was skipped by the ROCm gate.\n\n| µs per decode step | Draft EPLB off | On (R=8) | Change |\n|---|---|---|---|\n| Draft MoE, raw mean | 359.8 | 331.9 | −7.8% |\n| Draft MoE, fit | 394.4 | 351.6 | **−10.9%** |\n| Whole step, fit | 17279.9 | 17344.5 | +0.4% (noise, from the untouched target part) |\n\n**Unit tests** at `639bf5aab9`:\n\n```text\n$ cd tests/distributed && pytest -q test_eplb_algo.py test_eplb_events.py test_eplb_execute.py test_eplb_extension_hooks.py \\\n    test_eplb_fused_moe_layer.py test_eplb_fused_moe_layer_dep_nvfp4.py test_eplb_migration_scheduler.py \\\n    test_eplb_quant_scale_consistency.py test_eplb_utils.py ../v1/worker/test_dspark_utils.py\n4 failed, 211 passed, 20 skipped, 6 warnings in 903.64s (0:15:03)\n```\n\nThe 4 failures are in `test_eplb_fused_moe_layer_dep_nvfp4.py`, which tests the CUDA-only FlashInfer NVFP4 backends (`kernel does not support current device rocm`). This PR does not touch that code.\n\n---\n\n<details>\n<summary> Pull Request Checklist </summary>\n\n- [x] I used vLLM's `/pr-checklist` skill. (Mandatory for agents, optional for humans).\n- [x] AI assistance was used during the creation of this PR.\n\n- [x] **Design Fit:** Minimizes impact on core components, reuses existing functionality, and justifies added complexity.\n- [x] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.\n- [x] **Code Quality and Style:** Keeps code and comments clear and concise, and updates relevant documentation and examples.\n- [x] **Pull Request Contents:** Includes a brief summary and relevant links, supports claims with evidence, explains root causes and implementation trade-offs, and follows the contributing guide.\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    },
+    {
+      "repo": "Inferact/amd-kernels",
+      "number": 41,
+      "title": "[Refactor] Remove outdated op-entry names and call forms kept for previous vLLM bridge PRs",
+      "url": "https://github.com/Inferact/amd-kernels/pull/41",
+      "status": "Merged",
+      "carried_over": false,
+      "created_at": "2026-12-08T08:37:12Z",
+      "merged_at": "2026-12-11T01:21:53Z",
+      "updated_at": "2026-12-11T01:21:53Z",
+      "base": "main",
+      "head": "remove-previous-entry-names",
+      "labels": [],
+      "size": "+135/-517 in 77 files",
+      "review_decision": "APPROVED",
+      "reviews": [
+        {
+          "author": "Fangzhou-Ai",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "CANCELLED": 2,
+        "SUCCESS": 1
+      },
+      "commits": [
+        {
+          "date": "2026-12-08T08:20:06Z",
+          "headline": "Remove the previous op-entry names and call forms (#18 compatibility)"
+        }
+      ],
+      "recent_comments": [],
+      "body": "## Overview\n\n#18 moved every op entry onto one convention and kept the previous names and call forms for one tag so that the vLLM branches of the time kept working: `routes.renamed` aliases for the old names (warning once) and `routes.previous_form` wrappers that let a blocker still answer its old integer / reduced call form. vLLM main now calls amd_kernels only through the new names and forms (vllm-project/vllm#69415, pinned to `v20261203.00+f439e0c`), so this PR removes the compatibility layer, as #18 announced (\"The previous names go away in the next tag\").\n\n## Changes\n\n- `routes.py`: remove `renamed`, `previous_form`, `arity` and `_warn_once`.\n- Families: remove the 48 aliases (45 `*_unsupported_reason`, `router_sigmoid_bias_topk_weight_reason`, `mxfp8_postmix_blocker`, `mxfp4_indexer_blocker`) and their re-exports, and the 14 `@previous_form` decorators with the helpers only they used (`_ints`, `_integer_form`, `_weight_form`, `_na_form`, `_requests_form`). The blocker bodies are unchanged.\n- `q_rope_mxfp4_quant_blocker` takes `(q, positions, cos_sin_cache)` only (its previous `(q, cos_sin_cache)` form was handled inline).\n- Tests: drop the alias tests; `tests/test_op_entries.py` and `tests/test_op_entries_prepare.py` call the blockers in their op-argument form (load-time checks through `prepare_mxfp4_indexer_topk`, `prepare_mxfp4_expert_weights` and `bf16_gemm_weight_blocker`); `tests/test_entry_convention.py::test_no_previous_names` checks that no family exports a `*_unsupported_reason` name.\n- `amd_kernels/README.md`: drop the note on previous names; the KDA verify README names `kda_verify_rmsnorm_blocker`.\n\n## Callers\n\n- vLLM main: no previous name and no previous call form (the 14 blockers that had one are called with their op arguments, e.g. `bf16_gemm_f32_bf16_blocker(x, w, None, out_b)`, `mhc_post_pre_rmsnorm_blocker(rows, aux_mean=...)`).\n- Open vLLM PRs that use amd_kernels (#67850, #68553, #71505, #71891, #71957, #72023, #72446, #72621): none uses a previous name or form.\n- vllm-project/vllm#69172 (Kimi-K3.1, last updated before #18) still uses 44 `*_unsupported_reason` names. Each was a pure alias, so the update is a rename to `*_blocker` (and `router_sigmoid_bias_topk_weight_reason` -> `router_sigmoid_bias_topk_weight_blocker`) when that PR moves its amd_kernels pin past this change.\n\n## Validation\n\nMI355X, vLLM ROCm nightly container. The full run used the container's FlyDSL 0.5.0; after upgrading it to 0.5.5 (the floor of #39) every test that had failed on main or here was run again on both.\n\n- Host only: `HIP_VISIBLE_DEVICES= pytest tests/test_entry_convention.py tests/test_op_entries.py tests/test_op_entries_prepare.py` -> 133 passed.\n- Every `*_common` family, the entry tests, `kda_verify_rmsnorm_h12_d128` and `sparse_mla_decode_fp8kv_h64_d512_rot64` on one GPU, FlyDSL 0.5.0: main 2127 passed / 115 failed / 12 skipped (2254 tests); this PR 2095 passed / 113 failed / 12 skipped (2220 tests, 34 alias tests removed). The failures were FlyDSL 0.5.0 compile errors on the new ROCDL syntax (`sparse_mla_decode_fp8kv_h64_d512_rot64`, MXFP8 GEMM folder entries, `bf16_skinny_common`) plus `gemm/mxfp8_common/test_shared_expert_rows.py::test_fp64_entries_graph` (below).\n- The 123 tests that failed on either side, again with FlyDSL 0.5.5: main 119 passed / 4 failed, this PR 122 passed / 1 failed; every remaining failure is `test_fp64_entries_graph`.\n- `test_fp64_entries_graph` is flaky on main as well: the profiler capture of the second call misses the GEMM kernel (empty list, or only the quant kernel), so `_ran(...)` is False for a different subset on every run. Whole file (90 tests) twice with FlyDSL 0.5.5: main 10 and 12 failed, this PR 8 and 18 failed.\n- vLLM main's `tests/models/deepseek_v41/amd/test_amd_kernels_routes.py` and `tests/model_executor/test_amd_kernels_routes.py` with this revision on `PYTHONPATH`: with FlyDSL 0.5.0, same result as main (19 passed, the same 11 failed on the compile errors); the 11 again with FlyDSL 0.5.5: 11 passed on main and here. With main, `-W error:amd_kernels:DeprecationWarning` raises nothing, i.e. vLLM main calls no previous name or form.\n\n### End to end\n\nDeepSeek-V4.1-Flash DEP8 on 8x MI355X, DSpark (5 tokens) with real rejection sampling, InferenceX GSM8K (`infx/evals/gsm8k.yaml`: 5-shot, chat template, all 1319 questions, temperature 0). The container has AITER 0.1.29.post1, which pins FlyDSL 0.5.0, so \"this PR\" is its commit on f439e0c rather than on 84f1871: the op-entry API is the same, and between them only kernel files change for FlyDSL 0.5.5. The earlier runs are the end-to-end check of vllm-project/vllm#69415, with the previous names still in amd-kernels.\n\n| Run | vLLM | amd-kernels | amd_kernels routes | Engine args | GSM8K strict-match | GSM8K flexible-extract |\n|---|---|---|---|---|---|---|\n| This PR | main 9dd9f1db84 | f439e0c + this PR | on (21 routes, all 8 ranks) | InferenceX `override_dep8_c256` (SemiAnalysisAI/InferenceX#5323) without `expert_perm` and the router | 0.9727 ± 0.0045 | 0.9719 ± 0.0045 |\n| Before, run 1 | vllm-project/vllm#69415 branch, 2026-12-04 | v20261203.00+f439e0c | on (21 routes) | same model args, `prefill-schedule-interval 96`, no prefill hold | 0.9727 ± 0.0045 | 0.9719 ± 0.0045 |\n| Before, run 2 | same | same | on (21 routes) | same | 0.9742 ± 0.0044 | 0.9735 ± 0.0044 |\n| Before, routes off | same | same | off (`enabled: false`) | same | 0.9773 ± 0.0041 | 0.9765 ± 0.0042 |\n\nWith this PR, the server log has no amd_kernels deprecation warning and no error.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    }
+  ]
+}
