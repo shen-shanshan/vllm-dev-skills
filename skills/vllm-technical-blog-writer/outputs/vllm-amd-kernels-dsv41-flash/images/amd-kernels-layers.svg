@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="520" viewBox="0 0 1000 520">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  </style>
+
+  <rect width="1000" height="520" fill="#ffffff"/>
+  <rect x="20" y="30" width="300" height="470" class="box-outer"/>
+  <text x="32" y="46" class="b">vLLM（DeepSeek-V4.1 模型代码）</text>
+  <rect x="40" y="60" width="260" height="40" class="n-sys"/>
+  <text x="170.0" y="80.0" class="c w">ROUTES = AmdKernelsRoutes(...)</text>
+  <rect x="40" y="140" width="260" height="40" class="n-purple"/>
+  <text x="170.0" y="160.0" class="c">加载期：run_post_load()</text>
+  <rect x="40" y="240" width="260" height="40" class="n-key"/>
+  <text x="170.0" y="260.0" class="c w">调用点：_wq_b_proj()</text>
+  <rect x="40" y="420" width="260" height="50" class="n-blue"/>
+  <text x="170.0" y="436.0" class="c">原生路径</text>
+  <text x="170.0" y="454.0" class="c">AITER / Triton / torch</text>
+  <path d="M170 100 V140" class="e"/>
+  <text x="180" y="120">routes()</text>
+  <path d="M170 280 V420" class="e-alt2"/>
+  <text x="180" y="350">blocker 返回原因</text>
+  <rect x="360" y="30" width="400" height="470" class="box-outer"/>
+  <text x="372" y="46" class="b">amd_kernels</text>
+  <rect x="380" y="60" width="360" height="40" rx="6" class="n-cream"/>
+  <text x="560.0" y="80.0" class="c">category：amd_kernels.gemm（只做 re-export）</text>
+  <rect x="380" y="120" width="360" height="220" class="box-inner"/>
+  <text x="392" y="136" class="b">family：mxfp8_common（op entry）</text>
+  <rect x="400" y="150" width="180" height="40" class="n-key"/>
+  <text x="490.0" y="170.0" class="c w">prepare_mxfp8_linear()</text>
+  <rect x="400" y="220" width="180" height="40" class="n-key"/>
+  <text x="490.0" y="240.0" class="c w">mxfp8_linear_blocker()</text>
+  <rect x="400" y="280" width="180" height="40" class="n-key"/>
+  <text x="490.0" y="300.0" class="c w">mxfp8_linear()</text>
+  <rect x="600" y="150" width="120" height="50" rx="6" class="n-cream"/>
+  <text x="660.0" y="166.0" class="c">Routes</text>
+  <text x="660.0" y="184.0" class="c">key → package</text>
+  <rect x="600" y="220" width="120" height="50" rx="6" class="n-cream"/>
+  <text x="660.0" y="236.0" class="c">Rows</text>
+  <text x="660.0" y="254.0" class="c">实测更快的行数</text>
+  <rect x="380" y="380" width="170" height="50" class="n-orange"/>
+  <text x="465.0" y="396.0" class="c">mxfp8_n1792_k5120</text>
+  <text x="465.0" y="414.0" class="c">FlyDSL kernel</text>
+  <rect x="570" y="380" width="170" height="50" class="n-orange"/>
+  <text x="655.0" y="396.0" class="c">mxfp8_n4608_k5120</text>
+  <text x="655.0" y="414.0" class="c">FlyDSL kernel</text>
+  <text x="560" y="460" class="c">shape package：每个 Shape 一个 Kernel（共 23 个）</text>
+  <path d="M300 160 H340 V170 H400" class="e"/>
+  <text x="306" y="150">load</text>
+  <path d="M300 260 H340 V240 H400" class="e-req"/>
+  <text x="306" y="250">call</text>
+  <path d="M490 260 V280" class="e-alt1"/>
+  <text x="498" y="270">None</text>
+  <path d="M465 320 V380" class="e-alt1"/>
+  <text x="473" y="360">Routes[key]</text>
+  <path d="M580 170 H600" class="e"/>
+  <path d="M580 240 H600" class="e"/>
+  <rect x="790" y="30" width="190" height="470" class="box-dashed"/>
+  <text x="802" y="46" class="b">Kernel 的生命周期</text>
+  <rect x="810" y="70" width="150" height="40" class="n-blue"/>
+  <text x="885.0" y="90.0" class="c">AITER 已有 Kernel</text>
+  <rect x="810" y="160" width="150" height="50" class="n-yellow"/>
+  <text x="885.0" y="176.0" class="c">amd-kernels</text>
+  <text x="885.0" y="194.0" class="c">按模型 Shape 调优</text>
+  <rect x="810" y="260" width="150" height="50" class="n-blue"/>
+  <text x="885.0" y="276.0" class="c">等价 Kernel</text>
+  <text x="885.0" y="294.0" class="c">合入 AITER</text>
+  <rect x="810" y="360" width="150" height="50" rx="6" class="n-cream"/>
+  <text x="885.0" y="376.0" class="c">vLLM 改调 AITER</text>
+  <text x="885.0" y="394.0" class="c">删除暂存副本</text>
+  <path d="M885 110 V160" class="e"/>
+  <text x="893" y="135">移植</text>
+  <path d="M885 210 V260" class="e"/>
+  <text x="893" y="235">上游化</text>
+  <path d="M885 310 V360" class="e"/>
+</svg>

@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="470" viewBox="0 0 1000 470">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  </style>
+
+  <rect width="1000" height="470" fill="#ffffff"/>
+  <text x="280.0" y="50" class="panel-title">Sparse MLA Decode + MXFP8 输出</text>
+  <path d="M90 380 H470" class="e"/>
+  <path d="M90 380 V80" class="e"/>
+  <text x="280.0" y="424" class="c">Token 行数 m（log2）</text>
+  <text x="38" y="230.0" class="c" transform="rotate(-90 38 230.0)">单次调用延迟（µs）</text>
+  <path d="M86 380.0 H90" stroke="#000000" fill="none"/>
+  <text x="82" y="380.0" text-anchor="end">0</text>
+  <path d="M86 310.0 H90" stroke="#000000" fill="none"/>
+  <text x="82" y="310.0" text-anchor="end">20</text>
+  <path d="M90 310.0 H460" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>
+  <path d="M86 240.0 H90" stroke="#000000" fill="none"/>
+  <text x="82" y="240.0" text-anchor="end">40</text>
+  <path d="M90 240.0 H460" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>
+  <path d="M86 170.0 H90" stroke="#000000" fill="none"/>
+  <text x="82" y="170.0" text-anchor="end">60</text>
+  <path d="M90 170.0 H460" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>
+  <path d="M86 100.0 H90" stroke="#000000" fill="none"/>
+  <text x="82" y="100.0" text-anchor="end">80</text>
+  <path d="M90 100.0 H460" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>
+  <path d="M110.0 380 V384" stroke="#000000" fill="none"/>
+  <text x="110.0" y="396" class="c">16</text>
+  <path d="M169.1 380 V384" stroke="#000000" fill="none"/>
+  <text x="169.08723647784365" y="396" class="c">32</text>
+  <path d="M203.7 380 V384" stroke="#000000" fill="none"/>
+  <text x="203.6510540886254" y="396" class="c">48</text>
+  <path d="M228.2 380 V384" stroke="#000000" fill="none"/>
+  <text x="228.1744729556873" y="396" class="c">64</text>
+  <path d="M262.7 380 V384" stroke="#000000" fill="none"/>
+  <text x="262.73829056646906" y="396" class="c">96</text>
+  <path d="M287.3 380 V384" stroke="#000000" fill="none"/>
+  <text x="287.261709433531" y="396" class="c">128</text>
+  <path d="M321.8 380 V384" stroke="#000000" fill="none"/>
+  <text x="321.8255270443127" y="396" class="c">192</text>
+  <path d="M346.3 380 V384" stroke="#000000" fill="none"/>
+  <text x="346.3489459113746" y="396" class="c">256</text>
+  <path d="M380.9 380 V384" stroke="#000000" fill="none"/>
+  <text x="380.91276352215635" y="396" class="c">384</text>
+  <path d="M405.4 380 V384" stroke="#000000" fill="none"/>
+  <text x="405.43618238921823" y="396" class="c">512</text>
+  <path d="M440.0 380 V384" stroke="#000000" fill="none"/>
+  <text x="440.0" y="396" class="c">768</text>
+  <path d="M110.0 319.8 L169.1 314.6 L203.7 313.9 L228.2 307.6 L262.7 306.1 L287.3 304.8 L321.8 284.4 L346.3 280.9 L380.9 220.8 L405.4 192.4 L440.0 107.3" fill="none" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="110.0" cy="319.8" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="169.1" cy="314.6" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="203.7" cy="313.9" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="228.2" cy="307.6" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="262.7" cy="306.1" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="287.3" cy="304.8" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="321.8" cy="284.4" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="346.3" cy="280.9" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="380.9" cy="220.8" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="405.4" cy="192.4" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="440.0" cy="107.3" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <path d="M110.0 331.7 L169.1 329.9 L203.7 329.2 L228.2 328.9 L262.7 326.1 L287.3 325.1 L321.8 300.9 L346.3 295.6 L380.9 235.8 L405.4 222.5 L440.0 146.6" fill="none" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="110.0" cy="331.7" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="169.1" cy="329.9" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="203.7" cy="329.2" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="228.2" cy="328.9" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="262.7" cy="326.1" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="287.3" cy="325.1" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="321.8" cy="300.9" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="346.3" cy="295.6" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="380.9" cy="235.8" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="405.4" cy="222.5" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="440.0" cy="146.6" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <path d="M228 233 V304" class="e"/>
+  <text x="110.0" y="198.0">64 行：20.7 → 14.6 µs</text>
+  <text x="110.0" y="219.0">延迟降低 29%</text>
+  <text x="770.0" y="50" class="panel-title">wq_a + wkv 融合投影（MXFP8 GEMM）</text>
+  <path d="M580 380 H960" class="e"/>
+  <path d="M580 380 V80" class="e"/>
+  <text x="770.0" y="424" class="c">Token 行数 m（log2）</text>
+  <text x="528" y="230.0" class="c" transform="rotate(-90 528 230.0)">单次调用延迟（µs）</text>
+  <path d="M576 380.0 H580" stroke="#000000" fill="none"/>
+  <text x="572" y="380.0" text-anchor="end">0</text>
+  <path d="M576 324.0 H580" stroke="#000000" fill="none"/>
+  <text x="572" y="324.0" text-anchor="end">5</text>
+  <path d="M580 324.0 H950" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>
+  <path d="M576 268.0 H580" stroke="#000000" fill="none"/>
+  <text x="572" y="268.0" text-anchor="end">10</text>
+  <path d="M580 268.0 H950" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>
+  <path d="M576 212.0 H580" stroke="#000000" fill="none"/>
+  <text x="572" y="212.0" text-anchor="end">15</text>
+  <path d="M580 212.0 H950" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>
+  <path d="M576 156.0 H580" stroke="#000000" fill="none"/>
+  <text x="572" y="156.0" text-anchor="end">20</text>
+  <path d="M580 156.0 H950" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>
+  <path d="M576 100.0 H580" stroke="#000000" fill="none"/>
+  <text x="572" y="100.0" text-anchor="end">25</text>
+  <path d="M580 100.0 H950" stroke="#dddddd" stroke-dasharray="3 3" fill="none"/>
+  <path d="M600.0 380 V384" stroke="#000000" fill="none"/>
+  <text x="600.0" y="396" class="c">16</text>
+  <path d="M659.1 380 V384" stroke="#000000" fill="none"/>
+  <text x="659.0872364778437" y="396" class="c">32</text>
+  <path d="M718.2 380 V384" stroke="#000000" fill="none"/>
+  <text x="718.1744729556873" y="396" class="c">64</text>
+  <path d="M777.3 380 V384" stroke="#000000" fill="none"/>
+  <text x="777.261709433531" y="396" class="c">128</text>
+  <path d="M811.8 380 V384" stroke="#000000" fill="none"/>
+  <text x="811.8255270443127" y="396" class="c">192</text>
+  <path d="M836.3 380 V384" stroke="#000000" fill="none"/>
+  <text x="836.3489459113746" y="396" class="c">256</text>
+  <path d="M870.9 380 V384" stroke="#000000" fill="none"/>
+  <text x="870.9127635221564" y="396" class="c">384</text>
+  <path d="M895.4 380 V384" stroke="#000000" fill="none"/>
+  <text x="895.4361823892182" y="396" class="c">512</text>
+  <path d="M930.0 380 V384" stroke="#000000" fill="none"/>
+  <text x="930.0" y="396" class="c">768</text>
+  <path d="M600.0 301.5 L659.1 295.4 L718.2 282.2 L777.3 258.8 L811.8 239.2 L836.3 222.8 L870.9 202.1 L895.4 159.6 L930.0 148.0" fill="none" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="600.0" cy="301.5" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="659.1" cy="295.4" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="718.2" cy="282.2" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="777.3" cy="258.8" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="811.8" cy="239.2" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="836.3" cy="222.8" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="870.9" cy="202.1" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="895.4" cy="159.6" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <circle cx="930.0" cy="148.0" r="4" fill="#0066cc" stroke="#0066cc" style="stroke-width:1.5"/>
+  <path d="M600.0 315.3 L659.1 303.3 L718.2 290.2 L777.3 268.3 L811.8 248.6 L836.3 232.5 L870.9 206.1 L895.4 175.8 L930.0 127.7" fill="none" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="600.0" cy="315.3" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="659.1" cy="303.3" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="718.2" cy="290.2" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="777.3" cy="268.3" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="811.8" cy="248.6" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="836.3" cy="232.5" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="870.9" cy="206.1" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="895.4" cy="175.8" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <circle cx="930.0" cy="127.7" r="4" fill="#cc0000" stroke="#cc0000" style="stroke-width:1.5"/>
+  <path d="M718 344 H606 V320" class="e"/>
+  <text x="724.1744729556873" y="344.15999999999997">16 行：7.01 → 5.78 µs</text>
+  <path d="M865 106 H924 V122" class="e"/>
+  <text x="859.4361823892182" y="105.60000000000002" text-anchor="end">768 行：AITER 更快，交回原生路径</text>
+  <path d="M300 450 H340" stroke="#cc0000" style="stroke-width:4"/>
+  <text x="350" y="450">amd-kernels FlyDSL Kernel</text>
+  <path d="M560 450 H600" stroke="#0066cc" style="stroke-width:4"/>
+  <text x="610" y="450">原生路径（AITER）</text>
+</svg>
