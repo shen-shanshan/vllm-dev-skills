@@ -45,6 +45,7 @@ STAGES: list[tuple[str, str, list[Skill]]] = [
         ("vllm-test-generator", "unit tests for the change", "为改动生成 UT", False),
         ("infx-bench-script-generator", "InferenceX bench scripts", "生成 InferenceX 测试脚本", True),
         ("infx-bench-config-alignment", "align with InferenceX CI", "开跑前对齐 CI 配置", True),
+        ("infx-bench-sweep-guard", "guarded multi-group sweep", "带保护地跑多组测试", True),
         ("infx-curve-data-collector", "AgentX results to curve CSV", "汇总 AgentX 曲线数据", True),
         ("vllm-benchmark-result-analysis", "before / after comparison", "对比改动前后的结果", False),
     ]),
