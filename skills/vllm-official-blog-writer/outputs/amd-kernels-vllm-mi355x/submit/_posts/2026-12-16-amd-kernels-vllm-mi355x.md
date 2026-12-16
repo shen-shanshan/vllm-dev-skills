@@ -3,7 +3,7 @@ layout: post
 title: "AMD-Kernels in vLLM: Choosing the Faster Kernel at Every Batch Size on AMD Instinct MI355X"
 author: "AMD and Inferact"
 summary: "vLLM now calls amd-kernels, FlyDSL kernels staged on top of AITER, through per-model routes that pick the faster kernel per batch size. How it works, and what it does for MiniMax-M3.1-Flash on AgentX on MI355X."
-image: /assets/figures/2026-12-10-amd-kernels-vllm-mi355x/kernel-shape.png
+image: /assets/figures/2026-12-16-amd-kernels-vllm-mi355x/kernel-shape.png
 tags:
   - performance
   - kernels
@@ -27,7 +27,7 @@ Tuning on CDNA4 is therefore mostly instruction scheduling: placing loads, LDS r
 
 An FP8 MFMA keeps the matrix unit busy for 32 cycles, and the ideal schedule issues one load after every MFMA to hide under it (Figure 1). In our GEMM main loop, replacing ping-pong panels, whose loads were bunched behind a `vmcnt` wait, with a ring buffer that prefetches three steps ahead cut the average from 62.3 to 37.6 cycles per MFMA (floor 32). In a BF16 GEMM epilogue, writing each 16-row block as soon as it is done hides 45 of 48 stores under the last MFMAs: 20,341 to 16,940 cycles, 17% fewer, with bit-identical results. Reorderings this specific to one tile are hard to express in a general kernel.
 
-![Two schedules of the same GEMM instructions on MI355X. Main loop: loads bunched behind a vmcnt wait leave the matrix unit idle (62.3 cycles per MFMA); a ring buffer with one load after each MFMA keeps it busy (37.6 cycles per MFMA, floor 32). Epilogue: overlapping 45 of 48 stores with the last MFMAs cuts 20,341 cycles to 16,940](/assets/figures/2026-12-10-amd-kernels-vllm-mi355x/mfma-schedule.svg)
+![Two schedules of the same GEMM instructions on MI355X. Main loop: loads bunched behind a vmcnt wait leave the matrix unit idle (62.3 cycles per MFMA); a ring buffer with one load after each MFMA keeps it busy (37.6 cycles per MFMA, floor 32). Epilogue: overlapping 45 of 48 stores with the last MFMAs cuts 20,341 cycles to 16,940](/assets/figures/2026-12-16-amd-kernels-vllm-mi355x/mfma-schedule.svg)
 
 *Figure 1: The same instructions in a different order. Left: the GEMM main loop before and after the ring-buffer schedule. Right: overlapping the epilogue stores with the last MFMAs.*
 
@@ -37,7 +37,7 @@ amd-kernels is where these per-shape kernels are staged before they land in AITE
 
 vLLM never imports a kernel directly. Since [amd-kernels#18](https://github.com/Inferact/amd-kernels/pull/18), it goes through an *op entry* ([guide](https://github.com/Inferact/amd-kernels/blob/ce97074/docs/op_entries.md)) that maps the call's shape key to a FlyDSL *shape package*. `<op>_blocker(...)` reads host metadata only, so it is safe during graph capture, and returns `None` only when a kernel serves the call **and** measured faster than vLLM's stock path at that row count; those row ranges live in the library, not in vLLM. `prepare_<op>(...)` converts a weight to the kernel's layout, builds workspaces and compiles every variant at load time.
 
-![Three layers: vLLM model code with per-model routes and call sites; amd-kernels op entries with prepare, blocker and Routes table; FlyDSL shape packages; plus the stock fallback path and the kernel lifecycle from AITER to amd-kernels and back to AITER](/assets/figures/2026-12-10-amd-kernels-vllm-mi355x/amd-kernels-layers.svg)
+![Three layers: vLLM model code with per-model routes and call sites; amd-kernels op entries with prepare, blocker and Routes table; FlyDSL shape packages; plus the stock fallback path and the kernel lifecycle from AITER to amd-kernels and back to AITER](/assets/figures/2026-12-16-amd-kernels-vllm-mi355x/amd-kernels-layers.svg)
 
 *Figure 2: How vLLM reaches an amd-kernels kernel. Any call the entry declines runs vLLM's stock AITER, Triton or torch path. Right: a kernel's way back to AITER.*
 
@@ -45,7 +45,7 @@ vLLM never imports a kernel directly. Since [amd-kernels#18](https://github.com/
 
 Which kernel is faster depends on the batch. In DeepSeek-V4.1's sparse multi-head latent attention (MLA), the FlyDSL kernel, which also folds in the inverse rotary embedding and the MXFP8 output quantization, takes **14.6 µs** at 64 rows against **20.7 µs** for AITER Triton plus the separate conversion. The fused query and KV input projection (`wq_a` + `wkv`) wins at 16 rows (**5.78 µs** vs **7.01 µs**) but loses at 768 (**22.53 µs** vs **20.71 µs**), so its blocker hands those rows back to AITER.
 
-![Two DeepSeek-V4.1-Flash operator latency sweeps on one MI355X: FlyDSL lowers sparse MLA latency at every measured row count, while the existing projection path wins at 768 rows](/assets/figures/2026-12-10-amd-kernels-vllm-mi355x/kernel-shape.svg)
+![Two DeepSeek-V4.1-Flash operator latency sweeps on one MI355X: FlyDSL lowers sparse MLA latency at every measured row count, while the existing projection path wins at 768 rows](/assets/figures/2026-12-16-amd-kernels-vllm-mi355x/kernel-shape.svg)
 
 *Figure 3: Per-operation graph-replay microbenchmarks on one MI355X, not serving throughput. Left: against AITER Triton sparse MLA plus cast and quantization. Right: against the vLLM Triton quantizer plus AITER 0.1.29's block-scaled GEMM. Data from the [sparse MLA](https://github.com/Inferact/amd-kernels/blob/ce97074/amd_kernels/attention/sparse_mla_decode_fp8kv_h64_d512_rot64/README.md#performance) and [Q/KV projection](https://github.com/Inferact/amd-kernels/blob/ce97074/amd_kernels/gemm/mxfp8_n1792_k5120/README.md#performance) READMEs.*
 
@@ -65,7 +65,7 @@ def _wq_b_proj(self, qr, qr_scale=None):
 
 Row limits apply to the padded token rows of a call, so a captured CUDA graph takes the same branch on every replay. Some routes depend on others: `wq_b` consumes the MXFP8 output of `norm_dual`, so it is off when `norm_dual` is. Some must agree across GPUs: `fused_ep8` runs token dispatch, both routed-expert GEMMs and the combine in one launch, so if any rank in the data-parallel group exceeds 1,024 rows, the whole group takes the regular MegaMoE path. A route whose `prepare_<op>` fails is turned off with one warning, and a warm-up compiles every variant before graph capture. The [route documentation](https://docs.vllm.ai/en/latest/features/amd_kernels/) lists every route with its row range and prerequisites.
 
-![Load-time checks (route on, prerequisites on, prepare returns a handle, warm-up) and per-step checks (static row count, DP-group maximum for collective routes, blocker returns None) leading to the amd-kernels op or the stock kernel](/assets/figures/2026-12-10-amd-kernels-vllm-mi355x/amd-kernels-route.svg)
+![Load-time checks (route on, prerequisites on, prepare returns a handle, warm-up) and per-step checks (static row count, DP-group maximum for collective routes, blocker returns None) leading to the amd-kernels op or the stock kernel](/assets/figures/2026-12-16-amd-kernels-vllm-mi355x/amd-kernels-route.svg)
 
 *Figure 4: One route from load time to every step.*
 
@@ -73,7 +73,7 @@ Row limits apply to the padded token rows of a call, so a captured CUDA graph ta
 
 MiniMax-M3.1-Flash serves the MXFP4 checkpoint at TP4 on four GPUs. [#67850](https://github.com/vllm-project/vllm/pull/67850), in review, adds ten routes (Figure 5), from the whole MoE block in one kernel to the DSpark drafter. They ship in `vllm/vllm-openai-rocm:minimax-m31-flash-75bc8cf1`.
 
-![The ten MiniMax-M3.1-Flash routes in three groups: attention (gemm, qkv, attention, indexer), MoE and norms (moe, norm, sp_prefill), and draft and sampling (draft, sampling, top_p), with their prerequisites](/assets/figures/2026-12-10-amd-kernels-vllm-mi355x/minimax-routes.svg)
+![The ten MiniMax-M3.1-Flash routes in three groups: attention (gemm, qkv, attention, indexer), MoE and norms (moe, norm, sp_prefill), and draft and sampling (draft, sampling, top_p), with their prerequisites](/assets/figures/2026-12-16-amd-kernels-vllm-mi355x/minimax-routes.svg)
 
 *Figure 5: The ten MiniMax-M3.1-Flash routes, what each replaces and which routes it needs.*
 
@@ -94,7 +94,7 @@ Turning the routes on leaves model accuracy unchanged: in the InferenceX CI runs
 
 How much of a kernel gain reaches the user depends on which routes the workload exercises and how much time goes elsewhere. [InferenceX #4866](https://github.com/SemiAnalysisAI/InferenceX/pull/4866) ran MiniMax-M3.1-Flash at TP4 on four MI355X GPUs with a vLLM nightly that had no amd-kernels; [#5035](https://github.com/SemiAnalysisAI/InferenceX/pull/5035) moved it to `minimax-m31-flash-75bc8cf1`: the same vLLM commit (`4fab5a074`) plus the MiniMax-M3.1 ROCm serving stack and amd-kernels, with all ten routes on.
 
-![MiniMax-M3.1-Flash AgentX curves before and after the amd-kernels image: the after curve lies up and to the right at every concurrency from 1 to 64](/assets/figures/2026-12-10-amd-kernels-vllm-mi355x/minimax-agentx.svg)
+![MiniMax-M3.1-Flash AgentX curves before and after the amd-kernels image: the after curve lies up and to the right at every concurrency from 1 to 64](/assets/figures/2026-12-16-amd-kernels-vllm-mi355x/minimax-agentx.svg)
 
 *Figure 6: Total tokens per second per GPU against P90 interactivity, InferenceX CI runs [42224368840](https://github.com/SemiAnalysisAI/InferenceX/actions/runs/42224368840) (before) and [43171131215](https://github.com/SemiAnalysisAI/InferenceX/actions/runs/43171131215) (after), one 3,600-second run per point.*
 
