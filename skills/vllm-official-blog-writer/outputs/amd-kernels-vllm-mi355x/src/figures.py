@@ -368,9 +368,84 @@ def fig_minimax_agentx():
     s.save("minimax-agentx.svg")
 
 
+def fig_mfma_schedule():
+    s = Svg(
+        1200, 572,
+        "Same instructions, better order",
+        "Two scheduling examples from amd-kernels GEMMs on MI355X. Main loop: before, two panels in ping-pong put a "
+        "vmcnt wait and all global-to-LDS and LDS-to-register loads at the start of each block, so the matrix unit "
+        "idles between bursts of MFMAs: 62.3 cycles per MFMA. After, a ring buffer prefetches three steps ahead and "
+        "issues one load after each MFMA, so the matrix unit stays busy: 37.6 cycles per MFMA against a floor of 32. "
+        "Epilogue: before, a BF16 GEMM finished the MFMAs of the last two K steps and then wrote 48 stores while the "
+        "matrix unit idled, 20,341 cycles; after, each 16-row block is written as soon as it is done and 45 of the "
+        "48 stores hide under the MFMAs, 16,940 cycles, 17% fewer, bit-identical results.",
+        "Schematic; cycle counts measured on our GEMM kernels. g2s = global to LDS (buffer_load), "
+        "s2r = LDS to registers",
+    )
+    s.panel(24, 90, 816, 462, "Main loop")
+    lx, x0 = 44, 160
+
+    def lane_labels(y):
+        s.text(lx, y + 21, "wave issues", "small")
+        s.text(lx, y + 71, "matrix unit", "small")
+
+    def block(x, y, w, label, cls, text_cls="small"):
+        s.chip(x, y, w, 30, label, cls, text_cls)
+
+    # before: wait + 4 loads, 6 MFMAs, wait + 4 loads
+    y = 206
+    s.text(lx, y - 46, "Before · two panels in ping-pong", "node-title")
+    s.text(lx, y - 22, "a vmcnt wait and all loads at the start of each block · 62.3 cyc/MFMA", "small")
+    lane_labels(y)
+    u, x = 36, x0
+    for k in range(2):
+        block(x, y, 2 * u - 4, "vmcnt", "node-removed", "code")
+        x += 2 * u
+        for name in ("g2s", "g2s", "s2r", "s2r"):
+            block(x, y, u - 4, name, "chip-yellow", "code")
+            x += u
+        block(x - 6 * u, y + 50, 6 * u - 4, "idle", "node-removed")
+        if k == 0:
+            block(x, y, 6 * u - 4, "6 × MFMA", "chip-blue")
+            block(x, y + 50, 6 * u - 4, "busy", "node-key")
+            x += 6 * u
+    # after: ring buffer, one load per MFMA
+    y = 396
+    s.text(lx, y - 46, "After · ring buffer, prefetch 3 steps ahead", "node-title")
+    s.text(lx, y - 22, "one load after each MFMA · 37.6 cyc/MFMA (floor 32)", "small")
+    lane_labels(y)
+    step = 84
+    for i in range(8):
+        x = x0 + i * step
+        block(x, y, 50, "MFMA", "chip-blue")
+        block(x + 52, y, 28, "g2s" if i % 2 == 0 else "s2r", "chip-yellow", "code")
+        block(x, y + 50, step - 4, "busy", "node-key")
+    s.text(lx, 522, "In a good main loop the MFMA pipeline is busy 90–96% of the time.", "small")
+
+    # epilogue panel
+    ex, ew = 876, 280
+    s.panel(856, 90, 320, 462, "Epilogue")
+    mf = 16713 / 20341 * ew  # schematic split; totals are measured
+
+    s.text(ex, 160, "Before · 20,341 cycles", "node-title")
+    s.text(ex, 184, "MFMAs of the last two K steps,", "small")
+    s.text(ex, 204, "then 48 stores; matrix unit idle", "small")
+    block(ex, 224, mf, "last 2 K steps · MFMA", "node-key")
+    block(ex + mf + 2, 224, ew - mf - 2, "48", "chip-yellow")
+    s.text(ex, 330, "After · 16,940 cycles", "node-title")
+    s.text(ex, 354, "17% fewer: each 16-row block is", "small")
+    s.text(ex, 374, "written when done; 45 stores hide", "small")
+    s.text(ex, 394, "under the MFMAs", "small")
+    block(ex, 414, mf, "last 2 K steps · MFMA", "node-key")
+    block(ex + 30, 454, mf - 30, "45 stores", "chip-yellow")
+    block(ex + mf + 2, 454, 26, "3", "chip-yellow")
+    s.text(ex, 522, "BF16 GEMM; results bit-identical.", "small")
+    s.save("mfma-schedule.svg")
+
 if __name__ == "__main__":
     fig_layers()
     fig_route()
     fig_minimax_routes()
     fig_minimax_agentx()
     fig_kernel_shape()
+    fig_mfma_schedule()

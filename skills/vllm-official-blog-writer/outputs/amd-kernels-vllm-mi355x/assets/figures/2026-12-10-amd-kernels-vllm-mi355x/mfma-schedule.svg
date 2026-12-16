@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="572" viewBox="0 0 1200 572" role="img" aria-labelledby="title desc">
+<title id="title">Same instructions, better order</title>
+<desc id="desc">Two scheduling examples from amd-kernels GEMMs on MI355X. Main loop: before, two panels in ping-pong put a vmcnt wait and all global-to-LDS and LDS-to-register loads at the start of each block, so the matrix unit idles between bursts of MFMAs: 62.3 cycles per MFMA. After, a ring buffer prefetches three steps ahead and issues one load after each MFMA, so the matrix unit stays busy: 37.6 cycles per MFMA against a floor of 32. Epilogue: before, a BF16 GEMM finished the MFMAs of the last two K steps and then wrote 48 stores while the matrix unit idled, 20,341 cycles; after, each 16-row block is written as soon as it is done and 45 of the 48 stores hide under the MFMAs, 16,940 cycles, 17% fewer, bit-identical results.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#52677a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+  text { font-family: 'Segoe UI', Arial, Helvetica, 'DejaVu Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #16324b; font-size: 17px; }
+  .title { font-size: 29px; font-weight: 700; }
+  .subtitle { font-size: 19px; fill: #52677a; }
+  .panel-title { font-size: 23px; font-weight: 700; }
+  .node-title { font-size: 19px; font-weight: 700; }
+  .muted { fill: #52677a; }
+  .small { font-size: 15px; fill: #52677a; }
+  .code { font-family: Consolas, 'DejaVu Sans Mono', monospace; font-size: 15px; fill: #7a4b12; }
+  .panel { fill: #fbfcfd; stroke: #ccd8e0; stroke-width: 1.5; }
+  .band { fill: #f2f5f8; stroke: #ccd8e0; stroke-width: 1.5; }
+  .node { fill: #ffffff; stroke: #bdcbd6; stroke-width: 1.5; }
+  .node-blue { fill: #ffffff; stroke: #30a2ff; stroke-width: 1.5; }
+  .node-yellow { fill: #ffffff; stroke: #fdb515; stroke-width: 1.5; }
+  .node-key { fill: #e8f4ff; stroke: #30a2ff; stroke-width: 1.5; }
+  .node-dark { fill: #f2f5f8; stroke: #16324b; stroke-width: 1.5; }
+  .node-removed { fill: #f7f9fb; stroke: #bdcbd6; stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .chip-blue { fill: #e8f4ff; stroke: #30a2ff; stroke-width: 1.2; }
+  .chip-yellow { fill: #fff3ce; stroke: #fdb515; stroke-width: 1.2; }
+  .chip { fill: #f2f5f8; stroke: #ccd8e0; stroke-width: 1.2; }
+  .edge { fill: none; stroke: #52677a; stroke-width: 1.4; marker-end: url(#arrow); }
+  .edge-blue { fill: none; stroke: #30a2ff; stroke-width: 1.4; marker-end: url(#arrow); }
+  .edge-yellow { fill: none; stroke: #fdb515; stroke-width: 1.4; marker-end: url(#arrow); }
+</style>
+<rect width="1200" height="572" fill="#ffffff"/>
+<text x="24" y="36" class="title">Same instructions, better order</text>
+<text x="24" y="67" class="subtitle">Schematic; cycle counts measured on our GEMM kernels. g2s = global to LDS (buffer_load), s2r = LDS to registers</text>
+<rect x="24" y="90" width="816" height="462" rx="10" class="panel"/>
+<text x="42" y="122" class="panel-title">Main loop</text>
+<text x="44" y="160" class="node-title" text-anchor="start">Before · two panels in ping-pong</text>
+<text x="44" y="184" class="small" text-anchor="start">a vmcnt wait and all loads at the start of each block · 62.3 cyc/MFMA</text>
+<text x="44" y="227" class="small" text-anchor="start">wave issues</text>
+<text x="44" y="277" class="small" text-anchor="start">matrix unit</text>
+<rect x="160" y="206" width="68" height="30" rx="5" class="node-removed"/>
+<text x="194.0" y="226.0" class="code" text-anchor="middle">vmcnt</text>
+<rect x="232" y="206" width="32" height="30" rx="5" class="chip-yellow"/>
+<text x="248.0" y="226.0" class="code" text-anchor="middle">g2s</text>
+<rect x="268" y="206" width="32" height="30" rx="5" class="chip-yellow"/>
+<text x="284.0" y="226.0" class="code" text-anchor="middle">g2s</text>
+<rect x="304" y="206" width="32" height="30" rx="5" class="chip-yellow"/>
+<text x="320.0" y="226.0" class="code" text-anchor="middle">s2r</text>
+<rect x="340" y="206" width="32" height="30" rx="5" class="chip-yellow"/>
+<text x="356.0" y="226.0" class="code" text-anchor="middle">s2r</text>
+<rect x="160" y="256" width="212" height="30" rx="5" class="node-removed"/>
+<text x="266.0" y="276.0" class="small" text-anchor="middle">idle</text>
+<rect x="376" y="206" width="212" height="30" rx="5" class="chip-blue"/>
+<text x="482.0" y="226.0" class="small" text-anchor="middle">6 × MFMA</text>
+<rect x="376" y="256" width="212" height="30" rx="5" class="node-key"/>
+<text x="482.0" y="276.0" class="small" text-anchor="middle">busy</text>
+<rect x="592" y="206" width="68" height="30" rx="5" class="node-removed"/>
+<text x="626.0" y="226.0" class="code" text-anchor="middle">vmcnt</text>
+<rect x="664" y="206" width="32" height="30" rx="5" class="chip-yellow"/>
+<text x="680.0" y="226.0" class="code" text-anchor="middle">g2s</text>
+<rect x="700" y="206" width="32" height="30" rx="5" class="chip-yellow"/>
+<text x="716.0" y="226.0" class="code" text-anchor="middle">g2s</text>
+<rect x="736" y="206" width="32" height="30" rx="5" class="chip-yellow"/>
+<text x="752.0" y="226.0" class="code" text-anchor="middle">s2r</text>
+<rect x="772" y="206" width="32" height="30" rx="5" class="chip-yellow"/>
+<text x="788.0" y="226.0" class="code" text-anchor="middle">s2r</text>
+<rect x="592" y="256" width="212" height="30" rx="5" class="node-removed"/>
+<text x="698.0" y="276.0" class="small" text-anchor="middle">idle</text>
+<text x="44" y="350" class="node-title" text-anchor="start">After · ring buffer, prefetch 3 steps ahead</text>
+<text x="44" y="374" class="small" text-anchor="start">one load after each MFMA · 37.6 cyc/MFMA (floor 32)</text>
+<text x="44" y="417" class="small" text-anchor="start">wave issues</text>
+<text x="44" y="467" class="small" text-anchor="start">matrix unit</text>
+<rect x="160" y="396" width="50" height="30" rx="5" class="chip-blue"/>
+<text x="185.0" y="416.0" class="small" text-anchor="middle">MFMA</text>
+<rect x="212" y="396" width="28" height="30" rx="5" class="chip-yellow"/>
+<text x="226.0" y="416.0" class="code" text-anchor="middle">g2s</text>
+<rect x="160" y="446" width="80" height="30" rx="5" class="node-key"/>
+<text x="200.0" y="466.0" class="small" text-anchor="middle">busy</text>
+<rect x="244" y="396" width="50" height="30" rx="5" class="chip-blue"/>
+<text x="269.0" y="416.0" class="small" text-anchor="middle">MFMA</text>
+<rect x="296" y="396" width="28" height="30" rx="5" class="chip-yellow"/>
+<text x="310.0" y="416.0" class="code" text-anchor="middle">s2r</text>
+<rect x="244" y="446" width="80" height="30" rx="5" class="node-key"/>
+<text x="284.0" y="466.0" class="small" text-anchor="middle">busy</text>
+<rect x="328" y="396" width="50" height="30" rx="5" class="chip-blue"/>
+<text x="353.0" y="416.0" class="small" text-anchor="middle">MFMA</text>
+<rect x="380" y="396" width="28" height="30" rx="5" class="chip-yellow"/>
+<text x="394.0" y="416.0" class="code" text-anchor="middle">g2s</text>
+<rect x="328" y="446" width="80" height="30" rx="5" class="node-key"/>
+<text x="368.0" y="466.0" class="small" text-anchor="middle">busy</text>
+<rect x="412" y="396" width="50" height="30" rx="5" class="chip-blue"/>
+<text x="437.0" y="416.0" class="small" text-anchor="middle">MFMA</text>
+<rect x="464" y="396" width="28" height="30" rx="5" class="chip-yellow"/>
+<text x="478.0" y="416.0" class="code" text-anchor="middle">s2r</text>
+<rect x="412" y="446" width="80" height="30" rx="5" class="node-key"/>
+<text x="452.0" y="466.0" class="small" text-anchor="middle">busy</text>
+<rect x="496" y="396" width="50" height="30" rx="5" class="chip-blue"/>
+<text x="521.0" y="416.0" class="small" text-anchor="middle">MFMA</text>
+<rect x="548" y="396" width="28" height="30" rx="5" class="chip-yellow"/>
+<text x="562.0" y="416.0" class="code" text-anchor="middle">g2s</text>
+<rect x="496" y="446" width="80" height="30" rx="5" class="node-key"/>
+<text x="536.0" y="466.0" class="small" text-anchor="middle">busy</text>
+<rect x="580" y="396" width="50" height="30" rx="5" class="chip-blue"/>
+<text x="605.0" y="416.0" class="small" text-anchor="middle">MFMA</text>
+<rect x="632" y="396" width="28" height="30" rx="5" class="chip-yellow"/>
+<text x="646.0" y="416.0" class="code" text-anchor="middle">s2r</text>
+<rect x="580" y="446" width="80" height="30" rx="5" class="node-key"/>
+<text x="620.0" y="466.0" class="small" text-anchor="middle">busy</text>
+<rect x="664" y="396" width="50" height="30" rx="5" class="chip-blue"/>
+<text x="689.0" y="416.0" class="small" text-anchor="middle">MFMA</text>
+<rect x="716" y="396" width="28" height="30" rx="5" class="chip-yellow"/>
+<text x="730.0" y="416.0" class="code" text-anchor="middle">g2s</text>
+<rect x="664" y="446" width="80" height="30" rx="5" class="node-key"/>
+<text x="704.0" y="466.0" class="small" text-anchor="middle">busy</text>
+<rect x="748" y="396" width="50" height="30" rx="5" class="chip-blue"/>
+<text x="773.0" y="416.0" class="small" text-anchor="middle">MFMA</text>
+<rect x="800" y="396" width="28" height="30" rx="5" class="chip-yellow"/>
+<text x="814.0" y="416.0" class="code" text-anchor="middle">s2r</text>
+<rect x="748" y="446" width="80" height="30" rx="5" class="node-key"/>
+<text x="788.0" y="466.0" class="small" text-anchor="middle">busy</text>
+<text x="44" y="522" class="small" text-anchor="start">In a good main loop the MFMA pipeline is busy 90–96% of the time.</text>
+<rect x="856" y="90" width="320" height="462" rx="10" class="panel"/>
+<text x="874" y="122" class="panel-title">Epilogue</text>
+<text x="876" y="160" class="node-title" text-anchor="start">Before · 20,341 cycles</text>
+<text x="876" y="184" class="small" text-anchor="start">MFMAs of the last two K steps,</text>
+<text x="876" y="204" class="small" text-anchor="start">then 48 stores; matrix unit idle</text>
+<rect x="876" y="224" width="230.05948576766139" height="30" rx="5" class="node-key"/>
+<text x="991.0297428838307" y="244.0" class="small" text-anchor="middle">last 2 K steps · MFMA</text>
+<rect x="1108.0594857676615" y="224" width="47.940514232338614" height="30" rx="5" class="chip-yellow"/>
+<text x="1132.0297428838307" y="244.0" class="small" text-anchor="middle">48</text>
+<text x="876" y="330" class="node-title" text-anchor="start">After · 16,940 cycles</text>
+<text x="876" y="354" class="small" text-anchor="start">17% fewer: each 16-row block is</text>
+<text x="876" y="374" class="small" text-anchor="start">written when done; 45 stores hide</text>
+<text x="876" y="394" class="small" text-anchor="start">under the MFMAs</text>
+<rect x="876" y="414" width="230.05948576766139" height="30" rx="5" class="node-key"/>
+<text x="991.0297428838307" y="434.0" class="small" text-anchor="middle">last 2 K steps · MFMA</text>
+<rect x="906" y="454" width="200.05948576766139" height="30" rx="5" class="chip-yellow"/>
+<text x="1006.0297428838307" y="474.0" class="small" text-anchor="middle">45 stores</text>
+<rect x="1108.0594857676615" y="454" width="26" height="30" rx="5" class="chip-yellow"/>
+<text x="1121.0594857676615" y="474.0" class="small" text-anchor="middle">3</text>
+<text x="876" y="522" class="small" text-anchor="start">BF16 GEMM; results bit-identical.</text>
+</svg>
