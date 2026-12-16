@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "amd-kernels in vLLM: Choosing the Faster Kernel at Every Batch Size on AMD Instinct MI355X"
+title: "AMD-Kernels in vLLM: Choosing the Faster Kernel at Every Batch Size on AMD Instinct MI355X"
 author: "AMD and Inferact"
 summary: "vLLM now calls amd-kernels, FlyDSL kernels staged on top of AITER, through per-model routes that pick the faster kernel per batch size. How it works, and what it does for MiniMax-M3.1-Flash on AgentX on MI355X."
 image: /assets/figures/2026-12-10-amd-kernels-vllm-mi355x/kernel-shape.png
@@ -97,7 +97,7 @@ For each new kernel the bar is the same: show where it wins, verify correctness 
 
 ## Acknowledgements
 
-amd-kernels and its vLLM integration are the work of Taoyu Zhu (Inferact), Fangzhou Ai (AMD), Shanshan Shen (AMD), Felix Li (AMD), Chao Xu (AMD), Yichao Zhu (AMD) and Seungrok Jung (AMD). We thank the AITER and FlyDSL teams, whose kernels and compiler every kernel here builds on, the [TokenSpeed kernels](https://github.com/lightseekorg/tokenspeed) authors for the kernel contract the library follows, and SemiAnalysis for AgentX.
+amd-kernels and its vLLM integration are the work of Taoyu Zhu (Inferact), Fangzhou Ai (AMD), Shanshan Shen (AMD), Felix Li (AMD), Chao Xu (AMD), Yichao Zhu (AMD), Seungrok Jung (AMD), Richard Li (AMD), Andy Luo (AMD), Zufa Yu (AMD), Lingpeng Jin (AMD) and Hattie Wu (AMD). We thank the AITER and FlyDSL teams, whose kernels and compiler every kernel here builds on, the [TokenSpeed kernels](https://github.com/lightseekorg/tokenspeed) authors for the kernel contract the library follows, and SemiAnalysis for AgentX.
 
 ## Disclaimer
 
