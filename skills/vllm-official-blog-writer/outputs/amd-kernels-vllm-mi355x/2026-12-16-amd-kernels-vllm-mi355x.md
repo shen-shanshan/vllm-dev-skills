@@ -16,22 +16,15 @@ When you serve DeepSeek-V4.1-Flash, the same GPU may see 16 token rows in one de
 
 [vLLM #69415](https://github.com/vllm-project/vllm/pull/69415) brings this to upstream vLLM through [amd-kernels](https://github.com/Inferact/amd-kernels), an Inferact and AMD effort built on [AITER](https://github.com/ROCm/aiter): vLLM picks a tuned kernel for one operation and keeps the existing one for the next. The first user is DeepSeek-V4.1-Flash on eight MI355X GPUs (DEP8). MiniMax-M3.1-Flash uses the same mechanism in its model image, and on AgentX that image raised P90 interactivity by **82–92%** at concurrency 16 to 64, with **3.5–25%** more throughput per GPU.
 
-## Why specialize per shape
+## What amd-kernels is
 
-When a new model ships, AITER usually has general kernels for it: one code path serves every shape. On MI355X, a kernel written for one model's shapes is often much faster, because of how the CDNA4 architecture computes and waits:
+When a new model ships, AITER usually has general kernels for it: one code path serves every shape. On MI355X, a kernel written for one model's shapes is often much faster. A CDNA4 MFMA computes a 16×16 or 32×32 tile, against up to 256×256 for an NVIDIA SM100 `tcgen05.mma`, and with no TMA, warp specialization or tensor memory, each wave issues its own loads and keeps operands and accumulators in its own registers. Its wait counters (`vmcnt`, `lgkmcnt`) count in issue order, so waiting for one load means waiting for everything issued before it. Tuning is therefore mostly instruction scheduling, hiding data movement under the matrix unit, and the best schedule changes with the matrix and tile size: a change that helps one shape can hurt another. One kernel per shape lets each schedule be pushed to the limit: specialize, don't generalize.
 
-- **Small matrix instructions.** A CDNA4 MFMA computes a 16×16 or 32×32 tile; an NVIDIA SM100 `tcgen05.mma` computes up to 256×256. With no TMA, warp specialization or tensor memory, each wave issues its own loads and keeps operands and accumulators in its own registers, so every kernel is built from many fine-grained instructions.
-- **In-order wait counters.** With no hardware scoreboard, a wave waits on `vmcnt` (global loads and stores) and `lgkmcnt` (LDS reads and scalar loads). Both count in issue order, so waiting for one load means waiting for everything issued before it.
-
-Tuning on CDNA4 is therefore mostly instruction scheduling: placing loads, LDS reads and MFMAs so that data movement hides under the matrix unit. The best schedule changes with the matrix and tile size, and a change that helps one shape can hurt another. One kernel per shape lets each schedule be pushed to the limit without risk to the others: specialize, don't generalize.
-
-An FP8 MFMA keeps the matrix unit busy for 32 cycles, and the ideal schedule issues one load after every MFMA to hide under it (Figure 1). In our GEMM main loop, replacing ping-pong panels, whose loads were bunched behind a `vmcnt` wait, with a ring buffer that prefetches three steps ahead cut the average from 62.3 to 37.6 cycles per MFMA (floor 32). In a BF16 GEMM epilogue, writing each 16-row block as soon as it is done hides 45 of 48 stores under the last MFMAs: 20,341 to 16,940 cycles, 17% fewer, with bit-identical results. Reorderings this specific to one tile are hard to express in a general kernel.
+For example, an FP8 MFMA keeps the matrix unit busy for 32 cycles, and the ideal schedule issues one load after every MFMA (Figure 1). In our GEMM main loop, replacing ping-pong panels, whose loads were bunched behind a `vmcnt` wait, with a ring buffer that prefetches three steps ahead cut the average from 62.3 to 37.6 cycles per MFMA (floor 32). In a BF16 GEMM epilogue, writing each 16-row block as soon as it is done hides 45 of 48 stores under the last MFMAs: 20,341 to 16,940 cycles, 17% fewer, with bit-identical results.
 
 ![Two schedules of the same GEMM instructions on MI355X. Main loop: loads bunched behind a vmcnt wait leave the matrix unit idle (62.3 cycles per MFMA); a ring buffer with one load after each MFMA keeps it busy (37.6 cycles per MFMA, floor 32). Epilogue: overlapping 45 of 48 stores with the last MFMAs cuts 20,341 cycles to 16,940](assets/figures/2026-12-16-amd-kernels-vllm-mi355x/mfma-schedule.svg)
 
 *Figure 1: The same instructions in a different order. Left: the GEMM main loop before and after the ring-buffer schedule. Right: overlapping the epilogue stores with the last MFMAs.*
-
-## What amd-kernels is
 
 amd-kernels is where these per-shape kernels are staged before they land in AITER: mostly AITER kernels adapted for a new model, each naming the AITER file or PR it came from. Once an equivalent is merged upstream, vLLM calls AITER directly and the copy is deleted. Its [rules](https://github.com/Inferact/amd-kernels/blob/ce97074/README.md) keep it small: gfx950 (MI355X, MI350X) and [FlyDSL](https://github.com/ROCm/FlyDSL) only; one torch reference per op as the correctness contract; one kernel per served shape allowed; every variant compiled before serving; and no atomic adds into outputs, so results reproduce bit for bit.
 
