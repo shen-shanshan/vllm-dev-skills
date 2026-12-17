@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
 <title id="title">The faster kernel depends on the batch</title>
-<desc id="desc">Two DeepSeek-V4.1-Flash operators on one MI355X, latency per call against token rows from 16 to 768. Left, sparse MLA decode with MXFP8 output: the amd-kernels FlyDSL kernel is faster at every row count, 20.7 versus 14.6 microseconds at 64 rows. Right, the fused wq_a plus wkv projection: FlyDSL is faster up to 512 rows, 5.78 versus 7.01 microseconds at 16 rows, but at 768 rows the stock AITER path takes 20.71 microseconds against 22.53, and the amd-kernels entry hands rows 384 to 768 back to the stock path.</desc>
+<desc id="desc">Two DeepSeek-V4.1-Flash operators on one MI355X, latency per call against token rows from 16 to 768. Left, sparse MLA decode with MXFP8 output: the amd-kernels FlyDSL kernel is faster at every row count, 20.7 versus 14.6 microseconds at 64 rows. Right, the fused wq_a plus wkv projection: FlyDSL is faster up to 512 rows, 5.78 versus 7.01 microseconds at 16 rows, but at 768 rows vLLM's original path takes 20.71 microseconds against 22.53, and the amd-kernels entry hands rows 384 to 768 back to the original path.</desc>
 <defs>
   <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#52677a" stroke-width="1.4"/></marker>
 </defs>
@@ -34,7 +34,7 @@
 <rect x="24" y="92" width="22" height="22" rx="3" fill="#30a2ff"/>
 <text x="56" y="110" text-anchor="start">amd-kernels FlyDSL</text>
 <rect x="270" y="92" width="22" height="22" rx="3" fill="#16324b"/>
-<text x="302" y="110" text-anchor="start">stock path</text>
+<text x="302" y="110" text-anchor="start">vLLM original path</text>
 <text x="1176" y="110" class="small" text-anchor="end">Lower is better</text>
 <rect x="24" y="132" width="566" height="476" rx="10" class="panel"/>
 <text x="42" y="164" class="panel-title">Sparse MLA decode + MXFP8 output</text>
@@ -88,8 +88,8 @@
 <rect x="610" y="132" width="566" height="476" rx="10" class="panel"/>
 <text x="628" y="164" class="panel-title">Fused wq_a + wkv projection</text>
 <rect x="1049.3" y="218" width="102.7" height="320" fill="#f2f5f8"/>
-<text x="1100.6389344655095" y="240" class="small" text-anchor="middle">stock path</text>
-<text x="1100.6389344655095" y="260" class="small" text-anchor="middle">serves</text>
+<text x="1100.6389344655095" y="240" class="small" text-anchor="middle">original</text>
+<text x="1100.6389344655095" y="260" class="small" text-anchor="middle">path</text>
 <path d="M680 538.0 H1142" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
 <text x="668" y="543.0" class="small" text-anchor="end">0</text>
 <path d="M680 475.2 H1142" stroke="#dde4ea" stroke-width="1.2" fill="none"/>
@@ -135,6 +135,6 @@
 <rect x="700.5" y="274.2" width="200" height="62" rx="6" fill="#ffffff" stroke="#bdcbd6" stroke-width="1.2"/>
 <text x="800.5090922626869" y="300.24" class="node-title" text-anchor="middle">16 rows: −18%</text>
 <text x="800.5090922626869" y="324.24" class="small" text-anchor="middle">7.01 → 5.78 µs</text>
-<text x="24" y="640" class="small" text-anchor="start">Stock: AITER Triton sparse MLA + cast / quant (left); vLLM Triton quantizer + AITER 0.1.29 block-scaled GEMM (right).</text>
+<text x="24" y="640" class="small" text-anchor="start">Baseline: vLLM's original path (left: Triton sparse MLA + cast / quant; right: Triton quantizer + block-scaled GEMM).</text>
 <text x="24" y="666" class="small" text-anchor="start">Source: Inferact/amd-kernels operator READMEs (ce97074). Per-operation latency, not serving throughput.</text>
 </svg>

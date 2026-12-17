@@ -3,7 +3,7 @@
 #   bash src/make_docx.sh            (needs pandoc and rsvg-convert)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-STEM=2026-12-16-amd-kernels-vllm-mi355x
+STEM=2026-12-17-amd-kernels-vllm-mi355x
 B=$(mktemp -d)
 for f in assets/figures/$STEM/*; do
   case $f in

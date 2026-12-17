@@ -1,6 +1,6 @@
 """Diagrams for the amd-kernels post, in the vLLM blog figure style.
 
-    python3 src/figures.py   # writes assets/figures/2026-12-16-amd-kernels-vllm-mi355x/*.svg
+    python3 src/figures.py   # writes assets/figures/2026-12-17-amd-kernels-vllm-mi355x/*.svg
 """
 
 import os
@@ -8,7 +8,7 @@ import re
 from xml.sax.saxutils import escape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "assets", "figures", "2026-12-16-amd-kernels-vllm-mi355x")
+OUT = os.path.join(HERE, "..", "assets", "figures", "2026-12-17-amd-kernels-vllm-mi355x")
 TEMPLATE = os.path.join(HERE, "..", "..", "..", "assets", "diagram-template.svg")
 
 
@@ -84,10 +84,10 @@ def fig_layers():
         "whether it serves the call. The op entry, in amd_kernels.<category>, prepares weights at load time, "
         "answers with a blocker that reads host metadata only, and maps the shape key to a shape package. Each "
         "shape package is one FlyDSL kernel for one served shape, with a torch reference. When a route is off or "
-        "the blocker declines, vLLM runs its stock AITER, Triton or torch path. On the right, a kernel's "
+        "the blocker declines, vLLM runs its original path (AITER, Triton or torch). On the right, a kernel's "
         "lifecycle: it starts from an AITER kernel, is adapted in amd-kernels for a new model, is upstreamed to "
         "AITER, and then vLLM calls AITER and the copy is deleted.",
-        "Imports and calls go top to bottom; any declined call runs vLLM's stock path",
+        "Imports and calls go top to bottom; any declined call runs vLLM's original path",
     )
     # vLLM
     s.panel(24, 90, 752, 162, "vLLM · model code (vllm/models/<model>/amd/)")
@@ -110,8 +110,8 @@ def fig_layers():
     s.chip(42, 552, 300, 36, "moe/mxfp4_h6144_i768_e128_top4")
     s.chip(358, 552, 352, 36, "activation/clamp_silu_mul_mxfp8_i2304")
     s.text(42, 614, "kernel.py · host.py · reference.py (the torch contract) · README.md", "small")
-    # stock path
-    s.panel(800, 90, 376, 162, "vLLM stock path")
+    # original path
+    s.panel(800, 90, 376, 162, "vLLM original path")
     s.node(818, 136, 340, 100, "AITER · Triton · torch",
            ["route off, or the entry", "declines the call"], cls="node")
     s.edge("M758 186 H816", dashed=True)
@@ -140,8 +140,8 @@ def fig_route():
         "reason; warm-up then compiles every kernel variant before CUDA graph capture. Right, every step: the "
         "decision uses the static, padded row count, so a captured graph takes one branch; collective routes "
         "decide on the data-parallel group's largest row count; the handle's blocker either returns None, and "
-        "the amd-kernels op runs, or a reason, and the stock kernel runs with the reason logged once.",
-        "A \"no\" at load time keeps the stock kernel for the whole process; at run time, for that call",
+        "the amd-kernels op runs, or a reason, and the original kernel runs with the reason logged once.",
+        "A \"no\" at load time keeps the original kernel for the whole process; at run time, for that call",
     )
     s.panel(24, 90, 560, 444, "Load time · once per process")
     left = [
@@ -168,7 +168,7 @@ def fig_route():
             s.edge(f"M896 {y - 24} V{y - 2}")
     y = 444
     s.node(634, y, 254, 72, "amd-kernels op", [("small", "FlyDSL kernel")], cls="node-yellow")
-    s.node(904, y, 254, 72, "Stock kernel", [("small", "reason logged once")], cls="node")
+    s.node(904, y, 254, 72, "Original kernel", [("small", "reason logged once")], cls="node")
     s.edge(f"M896 404 V420 H761 V{y - 2}", label="None", lx=771, ly=y - 8)
     s.edge(f"M896 420 H1031 V{y - 2}", dashed=True, label="a reason", lx=1041, ly=y - 8)
     s.save("amd-kernels-route.svg")
@@ -233,24 +233,24 @@ def fig_kernel_shape():
         "Two DeepSeek-V4.1-Flash operators on one MI355X, latency per call against token rows from 16 to 768. "
         "Left, sparse MLA decode with MXFP8 output: the amd-kernels FlyDSL kernel is faster at every row count, "
         "20.7 versus 14.6 microseconds at 64 rows. Right, the fused wq_a plus wkv projection: FlyDSL is faster up "
-        "to 512 rows, 5.78 versus 7.01 microseconds at 16 rows, but at 768 rows the stock AITER path takes 20.71 "
-        "microseconds against 22.53, and the amd-kernels entry hands rows 384 to 768 back to the stock path.",
+        "to 512 rows, 5.78 versus 7.01 microseconds at 16 rows, but at 768 rows vLLM's original path takes 20.71 "
+        "microseconds against 22.53, and the amd-kernels entry hands rows 384 to 768 back to the original path.",
         "DeepSeek-V4.1-Flash operators · one AMD Instinct MI355X · graph-replay latency per call",
     )
     s.add(f'<rect x="24" y="92" width="22" height="22" rx="3" fill="{AKR_COLOR}"/>')
     s.text(56, 110, "amd-kernels FlyDSL")
     s.add(f'<rect x="270" y="92" width="22" height="22" rx="3" fill="{STOCK_COLOR}"/>')
-    s.text(302, 110, "stock path")
+    s.text(302, 110, "vLLM original path")
     s.text(1176, 110, "Lower is better", "small", "end")
     line_panel(s, 24, 132, 566, 476, "Sparse MLA decode + MXFP8 output", MLA_T,
                [(MLA_STOCK, STOCK_COLOR), (MLA_AKR, AKR_COLOR)], 80, 20,
                callout=(64, 20.7, ["64 rows: −29%", "20.7 → 14.6 µs"], (24, 66)))
     line_panel(s, 610, 132, 566, 476, "Fused wq_a + wkv projection", GEMM_M,
                [(GEMM_STOCK, STOCK_COLOR), (GEMM_AKR, AKR_COLOR)], 25, 5,
-               band=(384, 768, "stock path|serves"),
+               band=(384, 768, "original|path"),
                callout=(16, 7.01, ["16 rows: −18%", "7.01 → 5.78 µs"], (19, 21)))
-    s.text(24, 640, "Stock: AITER Triton sparse MLA + cast / quant (left); vLLM Triton quantizer + AITER 0.1.29 "
-           "block-scaled GEMM (right).", "small")
+    s.text(24, 640, "Baseline: vLLM's original path (left: Triton sparse MLA + cast / quant; right: Triton "
+           "quantizer + block-scaled GEMM).", "small")
     s.text(24, 666, "Source: Inferact/amd-kernels operator READMEs (ce97074). Per-operation latency, not serving "
            "throughput.", "small")
     s.save("kernel-shape.svg")
@@ -276,7 +276,7 @@ def fig_minimax_routes():
         "DSpark draft and sampling: draft runs the draft model's attention, context K/V, linears and LM head; "
         "sampling, which needs draft, runs the logits exchange and the Markov draft steps; top_p runs the top-p "
         "chain in one launch for up to 64 rows.",
-        "Route name, what it replaces, and the routes it needs; anything a route declines runs the stock kernels",
+        "Route name, what it replaces, and the routes it needs; anything a route declines runs the original kernels",
     )
     w, h, gap = 340, 64, 14
     groups = [

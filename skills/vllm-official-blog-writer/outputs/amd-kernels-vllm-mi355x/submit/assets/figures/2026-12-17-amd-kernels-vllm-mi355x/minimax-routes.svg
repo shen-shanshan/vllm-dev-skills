@@ -30,7 +30,7 @@
 </style>
 <rect width="1200" height="482" fill="#ffffff"/>
 <text x="24" y="36" class="title">MiniMax-M3.1-Flash at TP4: the ten routes</text>
-<text x="24" y="67" class="subtitle">Route name, what it replaces, and the routes it needs; anything a route declines runs the stock kernels</text>
+<text x="24" y="67" class="subtitle">Route name, what it replaces, and the routes it needs; anything a route declines runs the original kernels</text>
 <rect x="24" y="90" width="376" height="372" rx="10" class="panel"/>
 <text x="42" y="122" class="panel-title">Attention</text>
 <rect x="42" y="142" width="340" height="64" rx="8" class="node-yellow"/>
