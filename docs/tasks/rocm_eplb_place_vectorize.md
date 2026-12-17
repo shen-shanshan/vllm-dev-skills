@@ -59,7 +59,14 @@ lm_eval --model local-completions --model_args "model=deepseek-ai/DeepSeek-V4.1-
 |     |       |strict-match    |     8|exact_match|↑  |0.9249|±  |0.0073|
 ```
 
-End-to-end serving (AgentX c512, DEP8): <TODO: measured together with the follow-up that moves the placement into the `amd_kernels` router>
+AgentX c512 end-to-end, DeepSeek-V4.1-Flash DEP8 on 8x MI355X (InferenceX #5677 DEP8 recipe: prefill hold, DSpark with synthetic acceptance length 3.51, dynamic `lpt_2d` EPLB R=8 / draft R=8, `window_size` / `step_interval` 1000), 3600 s after the full warm-up, one run each, same node and the same `amd_kernels` build in both arms:
+
+| | Total tok/s/GPU | P90 interactivity (tok/s/user) | P50 interactivity | ITL p50 (ms) | TTFT p50 / p90 (s) |
+|---|---|---|---|---|---|
+| `90cf2537c6` | 372,231 | 147.31 | 168.32 | 5.94 | 1.26 / 3.36 |
+| + this PR + #75197 + Inferact/amd-kernels#52 | 376,969 (+1.3%) | 150.52 (+2.2%) | 175.08 (+4.0%) | 5.71 | 1.24 / 3.43 |
+
+This PR was not measured end to end on its own; the row above includes the follow-up that moves the placement into the router.
 
 ---
 

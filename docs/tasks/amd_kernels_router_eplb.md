@@ -23,6 +23,15 @@ One MI355X, graph replay of 40 router layers (shuffled gate, recording on), us p
 
 Recording off: +0.52 / +0.70 / +0.60 us at 132 / 198 / 1024 rows.
 
+## End to end
+
+AgentX c512 end-to-end, DeepSeek-V4.1-Flash DEP8 on 8x MI355X (InferenceX #5677 DEP8 recipe: prefill hold, DSpark with synthetic acceptance length 3.51, dynamic `lpt_2d` EPLB R=8 / draft R=8, `window_size` / `step_interval` 1000), 3600 s after the full warm-up, one run each, same node and the same `amd_kernels` build in both arms:
+
+| | Total tok/s/GPU | P90 interactivity (tok/s/user) | P50 interactivity | ITL p50 (ms) | TTFT p50 / p90 (s) |
+|---|---|---|---|---|---|
+| `90cf2537c6` | 372,231 | 147.31 | 168.32 | 5.94 | 1.26 / 3.36 |
+| + vllm-project/vllm#75188 + #75197 + this PR | 376,969 (+1.3%) | 150.52 (+2.2%) | 175.08 (+4.0%) | 5.71 | 1.24 / 3.43 |
+
 ## Correctness
 
 The physical ids and the load counts equal vLLM's placement on the logical ids bit for bit (1-2049 rows, padding rows, recording on / off, with and without an unpadded count), also under graph replay. In vLLM, DeepSeek-V4.1-Flash DEP8 GSM8K with dynamic EPLB rebuilt during the run: 0.9242 / 0.9242 (base 0.9219 / 0.9234).

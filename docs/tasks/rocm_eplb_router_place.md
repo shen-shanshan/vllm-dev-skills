@@ -24,6 +24,7 @@ With EPLB on, every DeepSeek-V4.1 MegaMoE layer maps its routed experts to physi
 | 198 | 11.14 | +3.58 | +11.83 | +1.30 |
 | 1024 | 21.34 | +5.83 | +12.83 | +4.81 |
 
+- AgentX c512 (DEP8, dynamic EPLB), together with #75188: +1.3% total throughput and +2.2% p90 interactivity over the base (one run each).
 - GSM8K unchanged within noise (DeepSeek-V4.1-Flash DEP8, dynamic EPLB rebuilt during the run; the engine log shows `amd_kernels router: EPLB placement in the router`, router on 40 target and 3 draft layers).
 
 Tests on `646f3d0300` with the amd-kernels branch on `PYTHONPATH` (MI355X, Python 3.14.10):
@@ -44,7 +45,12 @@ GSM8K 8-shot (1319 questions), same server and `lm_eval` command as #75188 (dyna
 |     |       |strict-match    |     8|exact_match|↑  |0.9242|±  |0.0073|
 ```
 
-End-to-end serving (AgentX c512, DEP8, dynamic EPLB): <TODO>
+AgentX c512 end-to-end, DeepSeek-V4.1-Flash DEP8 on 8x MI355X (InferenceX #5677 DEP8 recipe: prefill hold, DSpark with synthetic acceptance length 3.51, dynamic `lpt_2d` EPLB R=8 / draft R=8, `window_size` / `step_interval` 1000), 3600 s after the full warm-up, one run each, same node and the same `amd_kernels` build in both arms:
+
+| | Total tok/s/GPU | P90 interactivity (tok/s/user) | P50 interactivity | ITL p50 (ms) | TTFT p50 / p90 (s) |
+|---|---|---|---|---|---|
+| `90cf2537c6` | 372,231 | 147.31 | 168.32 | 5.94 | 1.26 / 3.36 |
+| + #75188 + this PR + Inferact/amd-kernels#52 | 376,969 (+1.3%) | 150.52 (+2.2%) | 175.08 (+4.0%) | 5.71 | 1.24 / 3.43 |
 
 ---
 
