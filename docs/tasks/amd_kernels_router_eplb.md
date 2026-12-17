@@ -1,6 +1,6 @@
 **Title:** `[MoE] Optional EPLB placement in the sqrt-softplus top-k routers`
 
-Repo: Inferact/amd-kernels, branch `eplb-router-place` (worktree `/home/shashen/vllm/amd-kernels-eplb-router`), commit `dc3d30f` on `f52494c` (v20261216.01).
+PR: Inferact/amd-kernels#52. Repo: Inferact/amd-kernels, branch `eplb-router-place` (worktree `/home/shashen/vllm/amd-kernels-eplb-router`), commit `dc3d30f` on `f52494c` (v20261216.01).
 
 ## Motivation
 
@@ -33,4 +33,4 @@ python3 -m pytest -q tests/moe/router_sqrtsoftplus_top6_h5120_e384 tests/moe/rou
 HIP_VISIBLE_DEVICES= python3 -m pytest -q tests/test_op_entries.py tests/test_op_entries_prepare.py              # 104 passed
 ```
 
-vLLM side: <TODO: vLLM PR link> (passes the tables, skips its placement launch).
+vLLM side: vllm-project/vllm#75197 (passes the tables, skips its placement launch), on top of vllm-project/vllm#75188.

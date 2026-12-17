@@ -1,6 +1,6 @@
 **Title:** `[ROCm][Perf] Place EPLB routes in the amd_kernels router for DeepSeek-V4.1`
 
-Branch: `rocm-dsv41-eplb-router-place` (on top of #75188). Depends on Inferact/amd-kernels <TODO: PR number> (router `eplb=` argument) and a pin bump to its release tag.
+PR: https://github.com/vllm-project/vllm/pull/75197, branch `rocm-dsv41-eplb-router-place` (on top of #75188). Depends on Inferact/amd-kernels#52 (router `eplb=` argument) and a pin bump to its release tag.
 
 ### Motivation
 
