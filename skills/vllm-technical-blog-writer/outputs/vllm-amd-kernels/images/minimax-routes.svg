@@ -96,5 +96,5 @@
   <text x="860.0" y="236.0" class="c"><tspan class="b">top_p</tspan></text>
   <text x="860.0" y="254.0" class="c">Top-p 链一次 Launch，≤ 64 行</text>
   <text x="870" y="300" class="c">needs：前置路由关闭时本路由也关闭</text>
-  <text x="870" y="325" class="c">路由拒绝的调用都走原生 Kernel</text>
+  <text x="870" y="325" class="c">路由拒绝的调用都走 vLLM 原有路径</text>
 </svg>

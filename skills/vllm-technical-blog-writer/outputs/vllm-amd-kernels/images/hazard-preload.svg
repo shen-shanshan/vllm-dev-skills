@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="420" viewBox="0 0 1000 420">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  </style>
+
+  <rect width="1000" height="420" fill="#ffffff"/>
+  <rect x="20" y="30" width="470" height="370" class="box-outer"/>
+  <text x="32" y="46" class="b">Hazard：结果还没写回就去读</text>
+  <path d="M400 70 V250" stroke="#666666" stroke-dasharray="4 4" fill="none"/>
+  <text x="400" y="60" class="c">MFMA 结果在这里才写回</text>
+  <text x="40" y="110">间隔不够</text>
+  <rect x="120" y="90" width="100" height="40" class="n-blue"/>
+  <text x="170.0" y="110.0" class="c">MFMA</text>
+  <rect x="230" y="90" width="120" height="40" class="n-red"/>
+  <text x="290.0" y="110.0" class="c">读结果：旧值</text>
+  <text x="40" y="210">间隔足够</text>
+  <rect x="120" y="190" width="100" height="40" class="n-blue"/>
+  <text x="170.0" y="210.0" class="c">MFMA</text>
+  <rect x="230" y="190" width="160" height="40" class="n-cream"/>
+  <text x="310.0" y="210.0" class="c">其他独立指令 / s_nop</text>
+  <rect x="410" y="190" width="60" height="40" class="n-green"/>
+  <text x="440.0" y="210.0" class="c">读结果</text>
+  <rect x="40" y="280" width="430" height="50" rx="6" class="n-cream"/>
+  <text x="255.0" y="296.0" class="c">硬件不会自动停下来等，间隔由编译器算好并补齐</text>
+  <text x="255.0" y="314.0" class="c">Inline Asm 里的指令编译器看不全，间隔要自己保证</text>
+  <rect x="520" y="30" width="460" height="370" class="box-outer"/>
+  <text x="532" y="46" class="b">参数 Preload：启动前把参数放进 SGPR</text>
+  <text x="540" y="110">不 Preload</text>
+  <rect x="620" y="90" width="110" height="40" class="n-orange"/>
+  <text x="675.0" y="110.0" class="c">s_load 读参数</text>
+  <rect x="735" y="90" width="90" height="40" class="n-cream"/>
+  <text x="780.0" y="110.0" class="c">等访存</text>
+  <rect x="830" y="90" width="120" height="40" class="n-yellow"/>
+  <text x="890.0" y="110.0" class="c">加载数据</text>
+  <text x="540" y="170">Preload</text>
+  <rect x="620" y="150" width="120" height="40" class="n-yellow"/>
+  <text x="680.0" y="170.0" class="c">加载数据</text>
+  <text x="745" y="170">← 一启动就能发</text>
+  <text x="540" y="230">User SGPR 最多 16 个（clamp_silu_mul_mxfp8_i2304 为例）：</text>
+  <rect x="540" y="250" width="20" height="20" class="box-inner"/>
+  <rect x="566" y="250" width="20" height="20" class="box-inner"/>
+  <rect x="592" y="250" width="20" height="20" class="n-yellow"/>
+  <rect x="618" y="250" width="20" height="20" class="n-yellow"/>
+  <rect x="644" y="250" width="20" height="20" class="n-yellow"/>
+  <rect x="670" y="250" width="20" height="20" class="n-yellow"/>
+  <rect x="696" y="250" width="20" height="20" class="n-yellow"/>
+  <rect x="722" y="250" width="20" height="20" class="n-yellow"/>
+  <rect x="748" y="250" width="20" height="20" class="n-green"/>
+  <rect x="774" y="250" width="20" height="20" class="n-green"/>
+  <rect x="800" y="250" width="20" height="20" class="n-green"/>
+  <rect x="826" y="250" width="20" height="20" class="n-cream"/>
+  <rect x="852" y="250" width="20" height="20" class="n-cream"/>
+  <rect x="878" y="250" width="20" height="20" class="n-cream"/>
+  <rect x="904" y="250" width="20" height="20" class="n-cream"/>
+  <rect x="930" y="250" width="20" height="20" class="n-cream"/>
+  <text x="540" y="300">灰：其他用途（如 Kernarg 段指针）</text>
+  <text x="540" y="322">黄：3 个 64 位指针，各占 2 个</text>
+  <text x="540" y="344">绿：3 个 int32（行数 m、Stride、limit）</text>
+  <text x="540" y="366">白：空闲；N、K 等写成编译期常量，不占 SGPR</text>
+</svg>

@@ -78,7 +78,7 @@
   <path d="M230 220 V280" class="e-alt2"/>
   <text x="240" y="250">返回原因 / 抛异常</text>
   <path d="M400 195 H420 V415 H400" class="e-alt1"/>
-  <text x="414" y="365">handle</text>
+  <text x="414" y="365" text-anchor="end">handle</text>
   <path d="M230 330 V390" class="e"/>
   <path d="M230 440 V490" class="e"/>
   <rect x="480" y="30" width="460" height="540" class="box-dashed"/>
@@ -97,8 +97,7 @@
   <text x="605.0" y="436.0" class="c w">amd_kernels op</text>
   <text x="605.0" y="454.0" class="c w">FlyDSL Kernel</text>
   <rect x="730" y="420" width="170" height="50" class="n-blue"/>
-  <text x="815.0" y="436.0" class="c">原生路径</text>
-  <text x="815.0" y="454.0" class="c">AITER / Triton</text>
+  <text x="815.0" y="445.0" class="c">vLLM 原有路径</text>
   <path d="M600 110 V150" class="e-alt1"/>
   <text x="610" y="130.0">是</text>
   <path d="M600 200 V240" class="e-alt1"/>

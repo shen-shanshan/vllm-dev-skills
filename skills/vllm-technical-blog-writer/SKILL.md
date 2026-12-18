@@ -134,6 +134,8 @@ As with `zhihu.md`, regenerate `weixin.md` from the article after every change i
 - Do not pad the article to appear comprehensive. Omit sections that do not help explain the topic.
 - Avoid repetitive summaries, canned transitions, excessive callout boxes, emoji decoration, and marketing language.
 - Use Markdown headings, lists, tables, code blocks, formulas, and images only when they improve comprehension.
+- Let diagrams carry the information and let the prose guide the reader: put shapes, sizes, numbers, mappings, step sequences and per-item details into figures (or tables), and keep the text to what the figure cannot say (where to look, why it matters, the conclusion). Do not repeat in prose what a figure already shows. When shortening, move details into figures instead of cutting sections, so the overall structure stays the same.
+- Keep the whole article under 30,000 characters, not counting code blocks. Check it before finishing, e.g. `python3 -c "import re,sys; t=open(sys.argv[1]).read(); print(len(re.sub(r'```.*?```', '', t, flags=re.S)))" <article>.md`. If it is over, trim the prose and move details into figures first.
 
 ## Diagram workflow
 
@@ -162,6 +164,8 @@ Before finishing, verify:
 - [ ] Every article-owned image is under its `images/` directory.
 - [ ] No fixed-width hard wrapping was introduced.
 - [ ] No placeholders or unsupported claims remain.
+- [ ] Figures carry the details and the prose only guides the reader; no paragraph just restates a figure.
+- [ ] The article is under 30,000 characters excluding code blocks.
 - [ ] Every list item ends with “；” except the last item of each list, which ends with “。” (see style profile). Reference-list items take no trailing punctuation and use `[text](URL)` links.
 - [ ] English words in prose start with a capital letter; code, paths, URLs, brand names with fixed casing (vLLM) and quoted UI text (in inline code) are left as is.
 - [ ] The summary ends with the fixed authorship statement, verbatim as in the style profile (the `> 🤖 本文由我的 … Skill 生成初稿，再由我微调完成。` blockquote), placed before the references section, link intact.
