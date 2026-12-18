@@ -1,9 +1,9 @@
 ---
 pr: 74922
 repo: vllm-project/vllm
-head_sha: a5215fce34aa3475e8561fa8cc5bbae7ef9428c7
-verdict: needs-work
-reviewed_at: 2026-12-18T03:15:45Z
+head_sha: 55c7bc8cbe31826d53a1fe55737b84f888e696d2
+verdict: lgtm
+reviewed_at: 2026-12-18T06:46:32Z
 skill: vllm-rocm-pr-review
 ---
 
@@ -14,6 +14,7 @@ skill: vllm-rocm-pr-review
 > **Changes**: +6272 -285 lines across 20 files | **ROCm 相关性**: 完全相关（只改 `vllm/models/deepseek_v41/amd/` 和对应测试；新路径只在 gfx942 + TP8 + MI300X 上启用）
 > 本报告分两部分：§1–6 为 PR 详细总结，§7–8 为 ROCm review 意见。
 > Review 基于 head `a5215fce34`（CI bot 把 main 合入作者提交 `c681fa6fa9` 后的 merge commit）。作者改动按 `c4cfd879a3..c681fa6fa9` 读取；merge 端（`d3f741338c..a5215fce34`）对这 20 个文件的 diff 与作者提交完全一致。静态审查，未运行 PR 代码。
+> **复审（2026-12-18）**：新 head `55c7bc8cbe`（CI bot 合入 main）。作者在上轮 head 之上追加两个提交 `4bfedf1ba9`（fold bases 独立成 tensor）与 `aa3ec23371`（README 记录 8 卡 TP8 本地检查），没有 force-push。上轮两条已验证的 ⚠️ 均已处理，结论改为 ✅ LGTM，见 §5 复审表与 §8。
 
 ---
 
@@ -117,13 +118,24 @@ sequenceDiagram
 - **@amd-tianlwan** 回复：同意 #73472 由后合入方 rebase，并重跑 bit-exact；同意与 #69290 互斥，当前 mono 权重副本的读者只有 mono runner 和 large-step MoE，二者都能识别 fold 副本（我在 main 上 grep `mono942` 确认读者只有这两处和测试）；在 `c681fa6fa9` 中把条件收窄为全组 MI300X，MI325X、混合组和无法取名的 GPU 都走 main 的 kernel，并用替换平台返回值的方式测试（没有 MI325X 硬件）。
 - **CI**：作者 `/ci run` 触发 Buildkite #111615，71 个检查通过（1 个 skipping 为 Check format）。我从公开日志确认 `(MI300) DeepSeek-V4.1 gfx942 Mono Decode Kernels` 在 MI300X 上运行了新增的单卡测试（`test_fast_*`、`test_moe_up_gate_on_the_folded_copy`、`test_block_on_the_folded_copy_is_bit_exact` 等均 PASSED，汇总 `422 passed, 10 skipped`，与 PR 描述一致）。MI355 的 TP4 和 TP8 numerics 步骤也通过，可作为 gfx950 路径未回归的佐证。
 
+**复审：上轮意见处理情况**（上轮 head `a5215fce34`，我们在 12-18 03:21 发出 C1、C2 两条行内评论）
+
+| 上轮意见 | 本轮状态 | 说明 |
+|---|---|---|
+| ⚠️ fold 副本 `w13_s` 的 shape 与布局不符 | 已解决 | `4bfedf1ba9`：`fold_copy` 返回 codes `[E, rows, K/32]`（与 plain 副本相同，`w13_s[e]` 即专家 e）和 bases `[E, rows/16, 2, 16]` 两个 view，二者是同一 buffer、bases 紧接 codes 之后，kernel 不变（作者称 1,842/1,842 build key 字节相同）。`is_folded` / `FOLD_TAIL` / `fold_tail` 删除，是否 fold 改由 `mono942` 是否有第 5 个 tensor 决定；新增 `check_fold_bases` 校验 shape、dtype、连续性和 `data_ptr == codes 末尾`，`check_942` 和 large-step MoE 都调用。我核对了所有 `mono942` 读者（`mono_decode.py:717`、`largestep/moe.py:77`、`largestep/gate.py` 只判 None）都已用 `*bases` 解包；reload 的 `_keep_copies` 用 `zip(strict=True)` 逐个原地 `copy_`，两个 view 各自写回同一 buffer，CUDA graph 地址不变。新增两个无 GPU 测试覆盖布局与 reload。#69290 若按 4 元组解包，会在 fold 层上直接报错，不会静默读错。 |
+| ⚠️ TP8 跨 rank 协议没有 CI 覆盖 | 已处理（文档化） | `aa3ec23371`：CI 没有 8 卡 MI300 池，作者选择上轮建议的第二种方案——mono README 新增 "gfx942 at TP8: the cases that need eight MI300X" 一节，列出 4 卡步骤会跳过的 11 个用例、各自覆盖内容、命令与预期计数，并要求修改该目录前在 8×MI300X 上跑；`monokernels.yaml` 的 MI300 layers 步骤加注释指向它。作者在新 head 上本地重跑：numerics `11 passed, 8 skipped`、layers `12 passed, 12 skipped`、bit-exact `2,404,800 digests, 0 different`、kernel `422 passed`。残余风险：仍依赖人工执行。 |
+| ⚠️ 304 CTA 常驻余量（推测） | 降为 📝 | 作者确认 "each rank's K2 keeps a CTA on every one of the 304 CUs for the whole launch"，即确实依赖全部 CU 常驻；这与 main 的持久化 kernel 在 CU 少于 BLOCKS 时拒绝启用是同一类假设，CU mask 下是否挂住仍无法静态确认，且只影响刻意限制 CU 的部署，因此降为备注。 |
+| 📝 性能数字 / scratch / 回退日志 | 未处理 | 均为建议，不阻塞 |
+
+**CI**：新 head 的 Buildkite #111812 于 06:04 触发，复审时 11 项通过、58 项运行中（含 MI300 gfx942 Mono Decode Kernels / Layers 与 MI355 Numerics TP8）。
+
 ## 6. 风险与潜在问题 (Risk Analysis)
 
 | 风险 | 严重程度 | 说明 |
 |------|---------|------|
-| TP8 fast 路径（跨 rank RS/AG、304 CTA 分工）没有 CI 覆盖 | Medium | 见 §7 ⚠️【测试】 |
-| 304 CTA 占满全部 CU，常驻余量从 48 个 CU 变为 0 | Medium | 见 §7 ⚠️【兼容性】（推测） |
-| fold 副本 `w13_s` 的 shape 与实际内存布局不符 | Medium | 见 §7 ⚠️【可维护性】；与 #69290 互斥时尤其相关 |
+| TP8 fast 路径（跨 rank RS/AG、304 CTA 分工）没有 CI 覆盖 | Low（复审） | 已在 README 文档化 8 卡本地检查；仍依赖人工执行 |
+| 304 CTA 占满全部 CU，常驻余量从 48 个 CU 变为 0 | Low | 见 §7 📝【兼容性】（推测） |
+| fold 副本 `w13_s` 的 shape 与实际内存布局不符 | 已解决 | `4bfedf1ba9` 拆出 bases 并加 `check_fold_bases` |
 | 与 #73472 / #69290 的合入顺序 | Medium | 后合入方要 rebase 并重跑 8 卡 bit-exact；需要有人负责 |
 | 性能数字无原始结果 | Low | 见 §7 📝【性能】 |
 | scratch 翻倍、启动 +20 s | Low | 见 §7 📝【资源】 |
@@ -137,9 +149,9 @@ sequenceDiagram
 
 | 类型 | 🔴 | ⚠️ | 📝 |
 |------|----|----|----|
-| 测试 | — | 1 | — |
-| 兼容性 | — | 1 | — |
-| 可维护性 | — | 1 | 1 |
+| 测试 | — | ~~1~~ 已处理 | — |
+| 兼容性 | — | — | 1（由 ⚠️ 降级） |
+| 可维护性 | — | ~~1~~ 已解决 | 1 |
 | 性能 | — | — | 1 |
 | 资源 | — | — | 1 |
 
@@ -153,19 +165,23 @@ sequenceDiagram
 
 ---
 
-**⚠️【测试】TP8 fast 路径的跨 rank 协议没有任何 CI 覆盖，PR 的主要正确性证据只能在本地复现** `[已验证]`
+**✅（已处理）⚠️【测试】TP8 fast 路径的跨 rank 协议没有任何 CI 覆盖，PR 的主要正确性证据只能在本地复现** `[已验证]`
+
+> 复审：`aa3ec23371` 在 mono README 中文档化 8 卡本地检查，并在 `monokernels.yaml` 加注释指向它（见 §5 复审表）。以下为上轮原文。
 
 - **问题**: `tests/models/test_dsv41_mono_numerics.py:1371-1402` 的 `test_mono_fast_build_matches_main_942` 在少于 8 张 GPU 时 `pytest.skip("needs 8 GPUs")`。`.buildkite/test_areas/monokernels.yaml` 中 MI300 的步骤只有 `mi300_1`（Kernels）和 `mi300_4`（Layers），仓库里所有 MI300 池只有 `mi300_1/2/4` 和 `mi300_dpx*`，没有 8 卡池。单卡测试逐位覆盖了每个新函数（我在 CI 日志中确认它们确实运行并通过），但新增的 attention reduce-scatter/all-gather（`seam.stage_rs_owner`、`layer.py:1451-1462`）、CTA 256..303 的分工（`_seam_task`、`core_task`、`route_first`）、304 个 epoch mark 和 RS/AG 奇偶区复用，只有在 TP8 多 rank 下才会执行。
 - **影响**: 这些路径一旦回归（例如 #73472 合入后 rebase、或以后有人改了 `first_task`/scratch 布局/epoch），CI 全绿也发现不了；结果可能是 MI300X TP8 上静默错值或 hang，第一个发现的是用户。PR 自己的 bit-exact digest 结论目前只能靠作者本地 8 卡运行。
 - **行动**: 建议作者 ① 与 CI 维护者确认能否增加一个 `mi300_8`（或 nightly/optional）步骤，只跑 `test_mono_fast_build_matches_main_942`（可以用默认的 `DSV41_MONO_EXACT_INPUTS=4` 控制时长）；② 如果暂时没有 8 卡池，在 PR 描述或 README 中写明 "改动 mono 的 gfx942 TP8 路径时必须本地跑这个测试"，并在与 #73472 的 rebase 中执行。建议 review 时追问 #73472 与本 PR 合入后由谁重跑 8 卡 digest。
 
-**⚠️【可维护性】fold 副本的 `w13_s` 的 shape `[E, rows, K/32 + 2]` 与它的内存布局不符，按专家或按行切片会静默读错字节** `[已验证]`
+**✅（已解决）⚠️【可维护性】fold 副本的 `w13_s` 的 shape `[E, rows, K/32 + 2]` 与它的内存布局不符，按专家或按行切片会静默读错字节** `[已验证]`
+
+> 复审：`4bfedf1ba9` 把 bases 拆成独立的 view，`w13_s` 恢复 `[E, rows, K/32]`，并新增 `check_fold_bases`（见 §5 复审表）。以下为上轮原文。
 
 - **问题**: `weights942.py:180-191` 的 `fold_copy` 先把**所有**行的 codes 拼在一起，再在末尾追加**所有** tile 的 bases（`torch.cat([codes_tile_rounds(codes).reshape(-1), tiles])`），然后 `.view(e, rows, kc + FOLD_TAIL)`。因此 `w13_s[e]` 对 e ≥ 1 并不是专家 e 的数据（偏移是 `e·rows·(kc+2)`，而真实的 codes 在 `e·rows·kc`），`w13_s[..., :kc]` 也不是各行的 codes。kernel 只用 `data_ptr()` 按扁平偏移读取，所以当前结果正确；但 `runner.py:225-230` 的 `check_942` 和 `is_folded`（`weights942.py:61-70`）都按这个 shape 做校验或判断，看起来像是 "每行 2 个尾部字节" 的布局。
 - **影响**: 当前读者只有 mono runner 和 large-step MoE（我在 main 上 grep `mono942` 确认），所以现在不会出错。但 #69290 正是要让 vLLM 的 MoE 读这份副本；以后任何按专家切片的使用者（调试/导出工具、EPLB 式的专家搬移、#69290 的变体）都会拿到错位的 scale 而不报错。作者计划用 `is_folded` 让两者互斥，可它本身也依赖这个 shape。
 - **行动**: 建议作者让 tensor 的 shape 反映布局：例如把 bases 作为单独的 tensor 存放（`mono942` 多一个元素，或 `w13_s` 保持 `[E, rows, K/32]`、另设 `w13_fold_bases`），或者至少把 scale 存成 1-D 并用显式标记判断是否 fold；同时在 `fold_copy` 的 docstring 中明确写出 "按专家切片无效"。
 
-**⚠️【兼容性】fast build 的 K2 需要全部 304 个 CU 同时常驻，main 原有的 48 个 CU 余量消失** `[推测]`
+**📝【兼容性】fast build 的 K2 需要全部 304 个 CU 同时常驻，main 原有的 48 个 CU 余量消失** `[推测]`（复审：由 ⚠️ 降为 📝，理由见 §5 复审表）
 
 - **问题**: mono kernel 依赖 "一个 launch 的 CTA 全部常驻"（README 第 95 行；`mono_decode.py` 中 CU 少于 BLOCKS 时拒绝启用，注释 "a partitioned GPU deadlocks"）。fast build 中 CTA 0..255 的 FFN seam slice 任务会自旋等待 CTA 256..303 写入的 AG 求和（`layer.py:1451-1462`），route 也放在 `bid >= BLOCKS` 的 CTA 上（`moe.py:4591`），因此 K2 要求 304 个 CTA 同时驻留。选择条件只检查设备属性报告的 CU 数（`num_compute_units == 304`）。
 - **影响**: main 的 256 CTA 在有少量 CU 被占用时仍能全部驻留；fast build 下，只要有任何 CU 不可用，K2 就必须等。具体来说，若 CU mask（例如 `HSA_CU_MASK`）让可用 CU 在 256 到 303 之间而设备属性仍报告 304，main 可以运行，本 PR 会永久挂住；若同一 GPU 上有其他进程或其他 stream 的 kernel 在跑，至少会出现明显的延迟抖动。是否 hang 取决于 K2 每个 CU 能否容纳 2 个 CTA（LDS/寄存器占用），我无法静态确认，因此标为推测。作者提到的 SIGTERM 关停 hang（#75114）在更短的 step 下更容易命中，也和这种跨 CTA 自旋有关。
@@ -191,19 +207,23 @@ sequenceDiagram
 
 ## 8. 结论 (Verdict)
 
-**⚠️ NEEDS WORK**
+**✅ LGTM**（复审，head `55c7bc8cbe`）
 
-改动范围严格限制在 gfx942 + TP8 + 全组 MI300X。我核对了新字段默认值、共享函数（`back_scratch`、`flag_copy`、`tuned_front`、gemv 新选项）、BLOCKS 之后的 CTA 屏蔽和 epoch 计数，没有发现会影响 gfx950、TP4 或其他 gfx942 GPU 的改动；单卡逐位测试在 CI MI300X 上确实运行并通过，MI355 TP4/TP8 CI 也通过。合入前建议处理两点：fold 副本 `w13_s` 的 shape 与布局不符（#69290 即将读取这份副本）；TP8 跨 rank 协议需要有一个持续执行的 8 卡验证方案（至少在与 #73472 rebase 时）。另请作者回答 304 CTA 常驻余量的问题。
+上轮两条已验证的 ⚠️ 都已处理：fold 副本的 bases 拆成独立 tensor，`w13_s` 的 shape 与布局一致，并有 `check_fold_bases` 兜底，所有读者和 reload 路径都已同步；TP8 跨 rank 路径无法进 CI，作者按上轮建议在 README 中写明 8 卡本地检查，并在新 head 上重跑了全部 8 卡测试。剩余均为备注（304 CU 常驻余量、性能数字口径、scratch 来源、回退日志）。合入前建议等 Buildkite #111812 跑完，并按作者承诺处理与 #73472 / #69290 的合入顺序。
+
+> 上轮结论（head `a5215fce34`）：⚠️ NEEDS WORK——fold 副本 `w13_s` 的 shape 与布局不符；TP8 跨 rank 协议需要持续执行的 8 卡验证方案。
 
 ## 9. 英文 Review 评论 (Copy-Paste English Comments)
 
-**C1** `tests/models/test_dsv41_mono_numerics.py:1401-1402` — ⚠️ comment
+> 复审：C1、C2 已于 2026-12-18 发到 PR 上（review 6404204288），作者均已处理并在行内回复；本轮无需新增评论。以下保留上轮原文。
+
+**C1** `tests/models/test_dsv41_mono_numerics.py:1401-1402` — ⚠️ comment（已处理）
 
 ```text
 This 8-GPU digest test is the main evidence for the fast build, but it can never run in CI: the MI300 pools in .buildkite are mi300_1/2/4 and mi300_dpx only, so it always skips. The single-GPU tests do run (I checked the MI300 kernels step log: 422 passed), but the cross-rank parts only execute at TP8: the reduce-scatter/all-gather in stage_rs_owner, the work of CTAs 256..303 (_seam_task, core_task, the route on bid >= BLOCKS) and the 304 epoch marks. A later change to first_task, the scratch layout or the epoch could break them with CI green. Could you ask for an optional or nightly 8-GPU MI300 step that runs just this test, or at least state in the README that it must be run locally (including on the #73472 rebase)?
 ```
 
-**C2** `vllm/models/deepseek_v41/amd/mono/weights942.py:180-191` — ⚠️ comment
+**C2** `vllm/models/deepseek_v41/amd/mono/weights942.py:180-191` — ⚠️ comment（已解决）
 
 ```text
 The folded w13_s is laid out as all rows' codes followed by all tiles' bases, but it is returned as .view(E, rows, K/32 + 2). So w13_s[e] for e >= 1 is not expert e (it starts at e*rows*(kc+2), the codes start at e*rows*kc), and w13_s[..., :kc] is not each row's codes. The kernels only use data_ptr(), so the results are correct today, but check_942 and is_folded validate this shape as if each row had a 2-byte tail. #69290 is about to read this copy, and anything that slices per expert would get misplaced scales without an error. Could you keep the bases in a separate tensor (or store the scales 1-D with an explicit folded marker), so that the shape matches the layout?
@@ -224,5 +244,5 @@ With ctas in the scratch key, the FFN launch (ctas=BLOCKS, front=False) no longe
 ## 10. 英文总结评论 (Overall Review Summary)
 
 ```text
-Thanks for the careful work. The fast build is tightly gated to gfx942 TP8 on MI300X, gfx950/TP4/MI325X keep main's kernels and layouts as far as I can trace, and the single-GPU bit-exact tests do run on the CI MI300X. Two things before merge: the folded w13_s has a shape that does not match its layout (all codes, then all bases), so per-expert readers such as #69290 would misread it silently; and the TP8 cross-rank path has no CI coverage, so please add an 8-GPU run or a documented local check. Changes requested for now.
+Thanks for the quick follow-up. The fold bases are now their own view with check_fold_bases guarding both readers, so w13_s slices by expert correctly and #69290 would fail loudly instead of misreading. The README's eight-MI300X section is a reasonable answer to the missing CI pool. LGTM once the current CI run is green.
 ```
