@@ -66,7 +66,14 @@ AgentX c512 end-to-end, DeepSeek-V4.1-Flash DEP8 on 8x MI355X (InferenceX #5677 
 | `90cf2537c6` | 372,231 | 147.31 | 168.32 | 5.94 | 1.26 / 3.36 |
 | + this PR + #75197 + Inferact/amd-kernels#52 | 376,969 (+1.3%) | 150.52 (+2.2%) | 175.08 (+4.0%) | 5.71 | 1.24 / 3.43 |
 
-This PR was not measured end to end on its own; the row above includes the follow-up that moves the placement into the router.
+The row above includes the follow-up that moves the placement into the router. This PR alone was measured end to end by @whx-sjtu ([comment](https://github.com/vllm-project/vllm/pull/75188#issuecomment-7886146835)): DeepSeek-V4.1-Flash PD on MI355X (2x DEP2 prefill + DEP8 decode with `aiter_mega_moe` and `lpt_2d` EPLB, R = 8), AgentX c512, 3600 s per arm, same two nodes back to back, ROCm nightly 124544149 without and with this PR (12712f5a):
+
+| | P90 interactivity (tok/s/user) | Throughput (tok/s/GPU) | ITL mean / p90 (ms) |
+|---|---|---|---|
+| nightly 124544149 | 231.3 | 280.8K | 4.09 / 4.32 |
+| + this PR | 238.2 (+3.0%) | 282.4K (+0.6%) | 3.96 / 4.19 |
+
+A decode trace of that base put `_eplb_place_experts` at 14-15 us per layer.
 
 ---
 
