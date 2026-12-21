@@ -1,32 +1,32 @@
 ---
 pr: 67368
 repo: vllm-project/vllm
-head_sha: fcc3b847099b820d42430526d080a5601828fc4b
-verdict: needs-work
-reviewed_at: 2026-12-18T04:13:46Z
+head_sha: a67c567067310ab79678b1b3921a3d1f9286adf4
+verdict: lgtm
+reviewed_at: 2026-12-20T03:05:00Z
 skill: vllm-rocm-pr-review
 ---
 
 # PR #67368: [ROCm][Perf][DSv4.1] Compute the indexer head weights inside the MXFP4 Q quant launch
 
-> **Author**: @okorzh-amd | **State**: OPEN | **Date**: 2026-11（最后一次 CI 2026-12-17）
+> **Author**: @okorzh-amd | **State**: OPEN | **Date**: 2026-11（最新提交 2026-12-18）
 > **Branch**: `okorzh/dsv41-idx-q-fuse` → `main` | **Labels**: rocm, ready, deepseek, quantization
-> **Changes**: +615 -53 lines across 10 files | **ROCm 相关性**: 部分相关（主体是 ROCm/gfx950 路径；共享文件 `deepseek_v41/attention.py` 和 NVIDIA `ampere/indexer.py` 各改了一个签名）
+> **Changes**: +583 -47 lines across 8 files | **ROCm 相关性**: 部分相关（主体是 ROCm/gfx950 路径；共享文件 `deepseek_v41/attention.py` 和 NVIDIA `ampere/indexer.py` 各改了一个签名）
 > 本报告分两部分：§1–6 为 PR 详细总结，§7–8 为 ROCm review 意见。
-> Review 基于 head `fcc3b847`，它是 CI bot 把 main（`c3ebe41157`，第二个父提交，已确认在 upstream/main 上）合入作者提交 `7da73facd6`（第一个父提交）得到的 merge commit。PR 的净改动按 `git diff fcc3b847^2 fcc3b847` 读取。静态审查，未运行 PR 代码。
+> **复审**：上一轮 review 基于 `fcc3b847`（2026-12-18，结论 needs-work）。作者之后 force-push：rebase 到 `63ccf8103b`（已确认在 upstream/main 上），并新增提交 `a67c567067`（"Keep aiter's Q quant when the weights are given"）。`git range-diff` 显示前三个提交内容未变，"Remove comments" 提交多删了两处注释，新增提交是本轮的主要改动。净改动按 `git diff 63ccf8103b a67c567067` 读取；与 upstream/main（`632a43f680`）三方合并无冲突。静态审查，未运行 PR 代码。
 
 ---
 
 ## 1. 总结 (Summary)
 
-DeepSeek-V4.1 在 ROCm（gfx950，MXFP4 indexer cache）上，每个 indexer 层要先单独跑一次 `weights_proj`（`[T, 5120] x [5120, 32]` bf16 GEMM），再调用 aiter 的 `q_rope_mxfp4_quant` 做 query 的 RoPE + MXFP4 量化。本 PR 把 aiter 的这个 Triton op 移植到 vLLM（新文件 `rocm_mxfp4_indexer_q.py`），并让它在同一个 launch 里顺带算出 per-head weights（每个 program 2 个 head、1 个 wave、K 按 1024 展开 5 次）。行数 ≤ 128 时，三个 ROCm 调用点（`_forward_csa2_full`、`_forward_csa2_reindex`、`--monokernel` 的 `index_select.select`）都跳过单独的 `weights_proj`。作者给出的微基准：7 行时每 step（8 层）省 12.8 µs（冷权重）；与 #67366/#67367 叠加的 e2e 中，TP8 C1 ITL p50 −61.6 µs（−1.24%）；单独 A/B 的 GSM8K 和 RULER NIAH 没有精度变化。
+DeepSeek-V4.1 在 ROCm（gfx950，MXFP4 indexer cache）上，每个 indexer 层要先单独跑一次 `weights_proj`（`[T, 5120] x [5120, 32]` bf16 GEMM），再调用 aiter 的 `q_rope_mxfp4_quant` 做 query 的 RoPE + MXFP4 量化。本 PR 新增一个 vLLM 内的 Triton kernel（`rocm_mxfp4_indexer_q.py`，移植自 aiter v0.1.28.post1 并加上投影），在同一个 launch 里算出 per-head weights（每个 program 2 个 head、1 个 wave、K 按 1024 展开 5 次）。行数 ≤ 128 时，三个 ROCm 调用点（`_forward_csa2_full`、`_forward_csa2_reindex`、`--monokernel` 的 `index_select.select`）都跳过单独的 `weights_proj`。本轮更新后，**只有投影时才走移植版**；已给出 weights 的调用（DSv4、> 128 行、gate 拒绝、akr 已算好 weights）重新调用 aiter 的 op，与 main 完全相同。作者给出的微基准：7 行时每 step（8 层）省 12.8 µs（冷权重）；与 #67366/#67367 叠加的 e2e 中，TP8 C1 ITL p50 −61.6 µs（−1.24%）。
 
 ## 2. 背景与动机 (Background & Motivation)
 
 - 低并发 decode（TP8 C1 + DSpark k=6，每 step 7 行）主要受 launch 数量限制。每层的 `weights_proj` 只有 32 个输出列，单独 launch 很不划算。作者实测 main 上这个 GEMM 在 6–9 行时走 split-K，结果既不是正确舍入，也不可复现。
-- aiter 侧有对应 PR ROCm/aiter#8244，它给 `q_rope_mxfp4_quant` 加了同样的投影（`hidden`、`weights_proj`、`proj_block_k` 参数）。@tuukkjs 问能不能直接用 aiter 的版本。作者实测后认为 aiter 的 launch（每个 program 4 个 head、K 循环不展开）在冷权重下比 main 还慢，所以先保留移植版，把 launch 改动提给 aiter，等 vLLM pin 到包含投影的 aiter 版本后再切换。作者当时说 "vLLM main also still pins v0.1.29.post1, which has no projection"。这一点已经过时，见 §7。
-- 精度：作者把本 PR 单独和它的 main base 做了 A/B（TP8 `--monokernel` C1 和 DP8 C128），GSM8K-1319 和 RULER NIAH 32K/64K/128K 都没有下降，McNemar p ≥ 0.125。
-- @dllehr-amd 要求列出 launch 尺寸。作者补充了 "Launch sizes" 一节：program 形状是编译期常量，grid 为 T × 16，与 ISL 无关；超过 128 行时退回 main 的两次 launch。
+- aiter 侧 ROCm/aiter#8244 已给 `q_rope_mxfp4_quant` 加了同样的投影参数，main 当前 pin 的 aiter v0.1.32 也已带上。作者此前的实测是：aiter 的投影 launch（每个 program 4 个 head、K 循环不展开）在冷权重下比 main 还慢，所以保留 vLLM 内的投影 kernel；改成 1 head/program + `tl.static_range` 后 aiter 可追平。这些数字来自作者本地运行，标为 `[unverified]`。
+- 上一轮 review 指出 "main 仍 pin v0.1.29.post1" 的理由已过时，并建议不投影时继续用 aiter 的 op。作者在新提交的 commit message 中确认 main pin v0.1.32，并把移植版收窄为只投影。
+- 精度：作者把本 PR 单独和它的 main base 做了 A/B（TP8 `--monokernel` C1 和 DP8 C128），GSM8K-1319 和 RULER NIAH 32K/64K/128K 都没有下降，McNemar p ≥ 0.125。这是在收窄之前测的；收窄后投影路径的 kernel 数学与 launch 参数未变，不投影路径回到 main 的 op，因此结论仍然适用。
 
 ## 3. 代码修改分析 (Code Change Analysis)
 
@@ -34,18 +34,19 @@ DeepSeek-V4.1 在 ROCm（gfx950，MXFP4 indexer cache）上，每个 indexer 层
 
 | 模块 | 文件 | 改动 |
 |------|------|------|
-| 新 kernel | `vllm/v1/attention/ops/rocm_mxfp4_indexer_q.py`（+305，新文件） | aiter v0.1.28.post1 `q_rope_mxfp4_quant` 的移植（RoPE、ceil-scale MXFP4 量化、gfx950 `v_cvt_scalef32_pk_fp4_f32` 打包），新增 `PROJECT` 分支：fp32 累加 `hidden @ weights_proj.T`，舍入到 hidden 的 dtype 后乘 scale；`can_project_weights()` 检查 dtype/stride/shape/K % 1024 |
-| op 封装 | `vllm/v1/attention/ops/rocm_paged_mxfp4_indexer.py`（+31/−9） | 去掉 aiter `q_rope_mxfp4_quant` 的导入（K store 仍用 aiter）；新增 `ROCM_MXFP4_Q_PROJECT_MAX_ROWS = 128` 和 `rocm_mxfp4_indexer_q_projects_weights()`（排除 `VLLM_BATCH_INVARIANT`）；`rocm_mxfp4_indexer_q_quant` 增加关键字参数 `hidden_states` / `weights_proj`，传了 weights 时忽略这两个参数 |
-| ROCm indexer | `vllm/models/deepseek_v41/amd/rocm.py`（+45/−13） | `DeepseekV41RocmMxfp4Indexer.projects_weights()`（LoRA 包装时为 False）；`forward_q` 在没有 weights 且不投影时自己跑 `weights_proj`；`_forward_csa2_full` 投影时 aux stream 1 不跑任何东西；`_forward_csa2_reindex` 投影时只跑 `_fused_wqa_wkv_gemm` |
+| 新 kernel | `vllm/v1/attention/ops/rocm_mxfp4_indexer_q.py`（+262，新文件） | 只保留投影路径：fp32 累加 `hidden @ weights_proj.T`，舍入到 hidden 的 dtype 后乘 scale，同一 launch 做 RoPE + ceil-scale MXFP4 量化（gfx950 `v_cvt_scalef32_pk_fp4_f32`）。入口改名为 `q_rope_mxfp4_quant_project`；`HAS_WEIGHTS`/`PROJECT` 分支与 `_launch_config` 已删除；`can_project_weights()` 检查 dtype/stride/shape/K % 1024 |
+| op 封装 | `vllm/v1/attention/ops/rocm_paged_mxfp4_indexer.py`（+40/−9） | 新增 `ROCM_MXFP4_Q_PROJECT_MAX_ROWS = 128` 和 `rocm_mxfp4_indexer_q_projects_weights()`（排除 `VLLM_BATCH_INVARIANT`）；`rocm_mxfp4_indexer_q_quant` 新增关键字参数 `hidden_states` / `weights_proj`：weights 为 None 时调用移植版，否则调用 aiter 的 `q_rope_mxfp4_quant`（与 main 相同） |
+| ROCm indexer | `vllm/models/deepseek_v41/amd/rocm.py`（+40/−8） | `DeepseekV41RocmMxfp4Indexer.projects_weights()`（LoRA 包装时为 False）；`forward_q` 在没有 weights 且不投影时自己跑 `weights_proj`；`_forward_csa2_full` 投影时 aux stream 1 不跑任何东西；`_forward_csa2_reindex` 投影时只跑 `_fused_wqa_wkv_gemm` |
 | mono decode | `vllm/models/deepseek_v41/amd/index_select.py`（+1/−2） | `queries()` 不再先算 weights，改为把 `normed` 传给 `forward_q` |
 | 共享基类 | `vllm/models/deepseek_v41/attention.py`（+8/−1） | `DeepseekV4Indexer.projects_weights()` 返回 False；`forward_q` 增加可选参数 `hidden_states`，weights 为 None 时自己跑 `weights_proj` |
 | NVIDIA | `.../nvidia/specialized_decode/ampere/indexer.py`（+5/−1） | `AmpereIndexer.forward_q` 签名和 fallback 与基类保持一致 |
-| DSv4 | `vllm/models/deepseek_v4/amd/rocm.py`（+1/−1） | 只改注释；但它调用的 `rocm_mxfp4_indexer_q_quant` 现在走移植版 |
-| 测试 | `tests/kernels/attention/test_rocm_paged_mxfp4_indexer.py`（+52）、`tests/kernels/test_compressor_kv_cache.py`（+56/−15）、`tests/models/test_dsv41_mono_decode.py`（+111/−11） | 与 aiter op 的逐位比较 + 投影误差界 + 行独立性；stream 顺序测试加 `projects` 参数；gate 与调用点的 mock 测试 |
+| 测试 | `tests/kernels/test_compressor_kv_cache.py`（+108/−15）、`tests/models/test_dsv41_mono_decode.py`（+119/−11） | 投影 kernel 与 aiter op 的逐位比较 + 误差界 + 行独立性（从 `tests/kernels/attention/` 搬到这里，只测 128 行）；stream 顺序测试加 `projects` 参数；gate 与 "每次调用到达哪个 op" 的 mock 测试 |
+
+与上一轮相比：`vllm/models/deepseek_v4/amd/rocm.py` 和 `tests/kernels/attention/test_rocm_paged_mxfp4_indexer.py` 已不在 PR 的净改动中（DSv4 回到 main 的路径）。
 
 ### 3.2 架构 / 流程图
 
-gate 与三个调用点：
+gate、调用点与 op 选择：
 
 ```mermaid
 flowchart TD
@@ -56,17 +57,13 @@ flowchart TD
     C -- 否 --> D{"非 BATCH_INVARIANT 且 T ≤ 128 且 can_project_weights"}
     D -- 否 --> N
     D -- 是 --> P["True"]
-    subgraph 调用点
-      csaFull["_forward_csa2_full：akr kv_score 优先；否则 projects → aux1 = None"]
-      csaReindex["_forward_csa2_reindex：projects → 只跑 _fused_wqa_wkv_gemm"]
-      monoSelect["index_select.select（monokernel）：weights 恒传 None"]
-    end
     P --> Q["forward_q(weights=None, hidden)"]
     N --> R["forward_q(weights=GEMM 结果)"]
     Q --> S{"forward_q 内部再次判断 projects_weights"}
-    S -- True --> K["移植版 kernel：PROJECT=True，一次 launch 输出 q/scale/weights"]
-    S -- False --> G["forward_q 自己跑 weights_proj，再量化"]
-    R --> quantPlain["移植版 kernel：PROJECT=False（DSv4 也走这里）"]
+    S -- True --> K["rocm_mxfp4_indexer_q_quant(weights=None)：移植版 q_rope_mxfp4_quant_project，一次 launch 输出 q/scale/weights"]
+    S -- False --> G["forward_q 自己跑 weights_proj"]
+    G --> AI
+    R --> AI["rocm_mxfp4_indexer_q_quant(weights 已给出)：aiter q_rope_mxfp4_quant（与 main 相同，DSv4 也走这里）"]
 ```
 
 `_forward_csa2_full` 的 stream 编排（投影时）：
@@ -86,34 +83,34 @@ sequenceDiagram
 
 ### 3.3 关键实现细节
 
-- **gate 在一次调用里自洽**：调用点和 `forward_q` 对同一个 `hidden_states` 各判断一次 `projects_weights`，条件只依赖 shape/dtype/stride/env，不会出现两边结论不同的情况。即使不同，也只会退回 `forward_q` 内部的 `weights_proj`，不会漏算或重复算 weights。
-- **数值顺序与 main 一致**：main 是 bf16 GEMM 输出，然后 aiter op 内 `w.to(fp32) * (softmax_scale * n_head**-0.5)`。移植版是 fp32 累加 → `.to(hidden dtype)` → `.to(fp32) * weights_scale`，scale 的乘积也相同（`rocm_mxfp4_indexer_q_quant` 未改）。差别只在 GEMM 内部的累加顺序和 split-K。
-- **launch 形状**：投影时固定 `BLOCK_H=2`、`num_warps=1`、`BLOCK_K=1024`，用 `tl.static_range` 展开 K；不投影时用与 aiter 相同的 `_launch_config`。grid 为 `(T, cdiv(H, BLOCK_H))`，按 token 切分，不需要行掩码；head 掩码覆盖 H 不是 2 的倍数的情况。
-- **输入约束**：`can_project_weights` 要求 2D、`stride(1)==1`（行 stride 任意）、bf16/fp16、两者同 dtype、`weights_proj.shape == (H, K)`、`K % 1024 == 0`；`q_rope_mxfp4_quant` 在投影时还会检查 `hidden.shape[0] == T`，不满足就抛 `ValueError`。
-- **CUDA 路径**：基类 `forward_q` 的新分支只在 weights 为 None 时执行。CUDA 上唯一的调用点 `DeepseekV4Indexer.forward`（`attention.py:1734`）总是传 weights；`AmpereIndexer.forward_q` 同理；`HopperIndexer` 不覆盖 `forward_q`。`projects_weights` 只在 ROCm 文件里被调用。
+- **op 选择只看 weights 是否为 None**：`rocm_mxfp4_indexer_q_quant`（`rocm_paged_mxfp4_indexer.py:194-233`）在 weights 为 None 时 assert `hidden_states`/`weights_proj` 非空并调用移植版；否则通过 `_aiter_indexer_cache_ops()`（main 已有的 `functools.cache` 懒加载）调用 aiter 的 op，参数与 main 完全相同。调用方只有在 gate 为 True 时才传 None，所以 "传 None 但 gate 拒绝" 的组合不会出现：`forward_q` 在 gate 为 False 时先自己算出 weights。
+- **移植 kernel 只剩一条路径**：`_q_rope_mxfp4_quant_kernel` 去掉了 `HAS_WEIGHTS`/`PROJECT` constexpr，总是投影并写 weights；launch 固定 `PROJECT_BLOCK_H=2`、`PROJECT_NUM_WARPS=1`、`PROJECT_BLOCK_K=1024`，grid 为 `(T, cdiv(H, 2))`。入口 `q_rope_mxfp4_quant_project` 在 `can_project_weights` 不通过或 `hidden.shape[0] != T` 时抛 `ValueError`。
+- **数值顺序与 main 一致**：main 是 bf16 GEMM 输出，然后 aiter op 内 `w.to(fp32) * scale`；移植版是 fp32 累加 → `.to(hidden dtype)` → `.to(fp32) * weights_scale`。差别只在 GEMM 内部的累加顺序和 split-K。
+- **CUDA 路径**：基类与 `AmpereIndexer` 的新分支只在 weights 为 None 时执行，CUDA 上的调用都传 weights；`projects_weights` 只在 ROCm 文件里被调用。
+- **测试**：`test_q_quant_matches_aiter_and_projects_weights`（`test_compressor_kv_cache.py:3661-3710`）在 gfx950 上用 128 行比较 query 字节/scale 与 aiter op、weights 与 fp64 精确点积的误差界、逐行单独 launch 与整批一致；`test_q_quant_gate_and_given_weights`（`test_dsv41_mono_decode.py`）mock 两个 op，断言给出 weights 时走 aiter、为 None 时走移植版。
 
 ## 4. 涉及的技术原理 (Technical Principles)
 
 - **DeepSeek sparse indexer**：每层用一个轻量的 MQA（32 个 head，head_dim 128）给已压缩的 KV 打分，选出 top-k。每个 head 的 logit 乘以 per-token 的 head weight（`weights_proj(hidden)`，再乘 `softmax_scale * n_head^-0.5`）后求和。gfx950 上 Q 量化为 MXFP4（e2m1 + 每 32 个值一个 E8M0 scale），由 aiter 的 paged MXFP4 MQA-logits kernel 读取。
-- **小 GEMM 融合进逐元素 kernel**：`[T, 5120] x [5120, 32]` 在 T ≤ 128 时是带宽受限的 GEMV，每行要读一次 320 KiB 的权重。把它放进已经按 (token, head 组) 切分的量化 kernel，可以省一次 launch 和一次 weights 的写回/读回，代价是每个 token 都要重读权重。所以只在行数小的时候划算，作者据此设了 128 行上限。
-- **E8M0 ceil scale**：`scale = 2^ceil(log2(amax / 6))`，保证不会饱和；`v_cvt_scalef32_pk_fp4_f32` 是 gfx950 指令，一次转换两个 FP4 值。ROCm 上 MXFP4 indexer cache 由 `dsa_indexer_uses_fp4` 限定为 CDNA4，所以这条 inline asm 不会在 gfx942 上编译。
-- **多 stream 与 HIP graph**：`execute_in_parallel` 中值为 None 的 aux 槽既不切换 stream，也不记录 done 事件，join 只等待实际启动的 stream。这个行为在 main 的 akr 分支里已经在用（`[akr_compressor_chain, None]`）。
+- **小 GEMM 融合进逐元素 kernel**：`[T, 5120] x [5120, 32]` 在 T ≤ 128 时是带宽受限的 GEMV。把它放进已经按 (token, head 组) 切分的量化 kernel，可以省一次 launch 和一次 weights 的写回/读回，代价是每个 token 都要重读 320 KiB 的权重，所以只在行数小的时候划算。
+- **E8M0 ceil scale**：`scale = 2^ceil(log2(amax / 6))`，保证不会饱和；`v_cvt_scalef32_pk_fp4_f32` 是 gfx950 指令。ROCm 上 MXFP4 indexer cache 由 `dsa_indexer_uses_fp4` 限定为 CDNA4，所以这条 inline asm 不会在 gfx942 上编译。
+- **多 stream 与 HIP graph**：`execute_in_parallel` 中值为 None 的 aux 槽既不切换 stream，也不记录 done 事件。这个行为在 main 的 akr 分支里已经在用（`[akr_compressor_chain, None]`）。
 
 ## 5. 评论区讨论亮点 (Discussion Highlights)
 
-- **@tuukkjs**：能否用 aiter 0.1.30 的 `q_rope_mxfp4_quant`（ROCm/aiter#8244）替代 vLLM 内的副本？
-- **@okorzh-amd** 回复：aiter 的 op 写出的 query 字节相同，weights 只有 bf16 最后一位的舍入差异（每个 launch 4096 个值里最多 3 个）。但冷权重下它在 C1 比 main 还慢（7 行：50.3 vs main 45.9 vs 本 PR 33.1 µs），原因是每个 program 4 个 head、K 循环不展开；改为 1 个 head/program + `tl.static_range` 后可追平。结论是先保留移植版，把 launch 改动提给 aiter，等 vLLM pin 到包含投影的 release 后再切换。数字来自作者本地运行，标为 `[unverified]`。
-- **@dllehr-amd**：要求说明 launch 尺寸是否随 batch/ISL 变化，并触发了 `/ci run`。作者补充 "Launch sizes" 一节：每个 program 的形状固定，只有 grid 随 T 增长，与 ISL 无关。
-- **CI**：Buildkite #111664（head `fcc3b847`）。`gh pr checks` 显示所有检查通过（仅 "Check format" 为 skipping），build 状态为 blocked（有一个等待手动输入的步骤）。但新 kernel 实际上没有在任何 CI 步骤中执行，见 §7 第一条。
+- **@tuukkjs**：能否用 aiter 0.1.30 的 `q_rope_mxfp4_quant`（ROCm/aiter#8244）替代 vLLM 内的副本？**@okorzh-amd** 回复：数学一致，但 aiter 的 launch 在冷权重下比 main 还慢，先保留移植版，等 vLLM pin 到带投影的 release 后再切换。该回复中 "main 仍 pin v0.1.29.post1" 的说法已过时，作者没有在讨论区更正，只在新提交的 commit message 中写明 main pin v0.1.32。
+- **@dllehr-amd**：要求说明 launch 尺寸是否随 batch/ISL 变化。作者补充了 "Launch sizes" 一节：每个 program 的形状固定，只有 grid 随 T 增长，与 ISL 无关。
+- **@shen-shanshan（2026-12-18，上一轮 review）**：两条 inline 意见——① 新 kernel 的测试只在 MI300 的 attention 步骤中且会被跳过，请加到 MI355 步骤；② 不投影时继续用 aiter 的 op 并更新描述。作者没有在 inline 回复，但提交 `a67c567067` 处理了①和②的代码部分（见 §7 复审表）；PR 描述没有更新。
+- **CI**：新 head `a67c5670` 只有 GitHub Actions 检查（pre-commit、DCO 等，全部通过），还没有 Buildkite 构建。上一个 head 的 build #111664 中 `(MI355) Miscellaneous Kernels` 3 个分片都已调度并通过，说明这个步骤对本 PR 是 per-PR 运行的；新测试要等下一次 `/ci run` 才会真正执行。
 
 ## 6. 风险与潜在问题 (Risk Analysis)
 
 | 风险 | 严重程度 | 说明 |
 |------|---------|------|
-| 新 Triton kernel 和 DSv4 量化路径的替换没有 CI 执行 | Medium | 见 §7 ⚠️【测试】 |
-| 与 aiter 的重复实现，替换理由已过时，且 DSv4 被顺带改了路径 | Medium | 见 §7 ⚠️【可维护性】 |
-| CUDA / gfx942 / 非 MXFP4 路径回归 | Low | 已逐项核对，行为与 main 相同（见 §7 "已核对"） |
-| gate 不限定 shape，launch 参数只在 32 head × K=5120 上调过 | Low | 见 §7 📝【设计】 |
+| 新 kernel 尚未在新 head 的 CI 中执行 | Low | 测试已放进 per-PR 运行的 MI355 步骤，但新 head 还没有 Buildkite 构建；合入前需要一次 `/ci run` |
+| 保留副本的理由与切换条件只写在 commit message 里 | Low | 见 §7 📝【注释/文档】 |
+| gate 不限定 shape，launch 参数只在 32 head × K=5120 上调过 | Low | 见 §7 📝【设计】（上一轮未处理） |
+| CUDA / gfx942 / DSv4 / 大 T 路径回归 | Low | 已逐项核对，行为与 main 相同 |
 | 性能数字无法复现；e2e 只在叠加栈上测过 | Low | 见 §7 📝【性能】 |
 | weights 与 main 有舍入差异（6–9 行时约 59% 的值变化） | Low | main 的 split-K 结果本身不可复现；作者单独 A/B 的 GSM8K 与 NIAH 未下降 |
 
@@ -121,83 +118,87 @@ sequenceDiagram
 
 ## 7. Review 意见 (Findings)
 
+### 复审：上一轮意见处理情况
+
+| 旧意见 | 状态 | 证据 |
+|--------|------|------|
+| ⚠️【测试】新 kernel 在 CI 中没有被执行 | ✅已解决（待新 head 的 CI 确认） | 测试搬到 `tests/kernels/test_compressor_kv_cache.py:3661-3710`（`skipif(not _on_gfx950())`）。upstream/main 的 `.buildkite/test_areas/kernels.yaml` 中 `(MI355) Miscellaneous Kernels`（`mi355_1`）显式列出该文件，source deps 含 `vllm/` 与 `tests/kernels/`；build #111664 中该步骤 3 个分片均已运行并通过。新 head 尚无 Buildkite 构建 |
+| ⚠️【可维护性】移植理由过时；不投影路径（含 DSv4）没必要换成副本 | ⚠️部分 | 代码已改：`rocm_paged_mxfp4_indexer.py:213-232` 给出 weights 时调用 aiter 的 `q_rope_mxfp4_quant`，`deepseek_v4/amd/rocm.py` 不再在净 diff 中，移植版删掉了 `HAS_WEIGHTS`/`_launch_config`。未改：PR 描述与 `rocm_mxfp4_indexer_q.py:4-9` 文件头都没写明 "aiter 已有投影、保留副本只因 launch 性能" 以及切换条件，也没有 aiter 侧 launch 改动 PR 的链接 |
+| 📝【设计】gate 不限定 shape | ❌未解决 | `rocm_mxfp4_indexer_q.py:249-262` 的 `can_project_weights` 与 `rocm_paged_mxfp4_indexer.py:181` 的 128 行上限未变，旁边也没有测量范围注释 |
+| 📝【性能】数字不可追溯，描述有过时信息 | ❌未解决 | 描述仍写 "#67366 and #67367 (both open)"，两者已于 12-16、12-17 合入；微基准仍无脚本 |
+| 📝【可维护性】两个 CSA 调用点对 akr `kv_score` 的优先级相反，建议加注释 | ❌未解决 | `rocm.py:1103` 的 reindex 分支没有注释；另外 "Remove comments" 提交删掉了 `_forward_csa2_full` docstring 中 "(unless the Q quant computes the weights)"，见下方新 📝 |
+
+### 本轮意见汇总
+
 | 类型 | 🔴 | ⚠️ | 📝 |
 |------|----|----|----|
-| 测试 | — | 1 | — |
-| 可维护性 | — | 1 | 1 |
+| 注释/文档 | — | — | 2 |
 | 设计 | — | — | 1 |
 | 性能 | — | — | 1 |
 
 另外核对过、**没有问题**的点（不单列 finding）：
 
-- **CUDA 路径不变**：`git grep "def forward_q"` 在 PR head 上只有基类、ROCm MXFP4 indexer 和 `AmpereIndexer` 三处定义；`HopperIndexer`、`DeepseekV41Gfx942Indexer`、`DeepseekV4CPUIndexer`、DSv4 的 `DeepseekV4RocmMxfp4Indexer` 都不覆盖 `forward_q`，签名不会失配。CUDA 上的调用都传入 weights，新分支执行不到。`projects_weights` 只在 `deepseek_v41/amd/rocm.py` 中被调用。
-- **gfx942 / monokernel**：gfx942 mono 使用基类 `DeepseekV4Indexer`（`mono_decode.py:611`），`index_select` 传 None 后由基类 `forward_q` 自己算 `weights_proj`，执行顺序和 stream 与 main 相同（gfx942 不 fork，`_side_streams` 只对 `rocm_mxfp4` 返回 stream）。
-- **gate 与调用点一致**：同一个 `hidden_states` 判断两次，条件只依赖 shape/dtype/stride/env；DSv4.1 AMD 模型没有 `@support_torch_compile`，不存在 dynamo 对 `shape[0] <= 128` 做特化的问题；CUDA graph 捕获时 T 是固定的 padded 尺寸，回放时 gate 结论不变。
-- **weights_proj 的权重**：`ReplicatedLinear(bias=False, quant_config=None)`，因此总是未量化的 bf16 `[n_head, hidden]`，不会被 TP 切分。ROCm 上 `process_weights_after_loading` 只在 gfx11 上做行 padding（`maybe_pad_weight_avoid_cache_aliasing`），这种情况下 `stride(0)` 变大，kernel 用 `proj_stride` 处理；dtype 或 stride 不满足时回退。LoRA 包装被显式排除。
-- **scale 一致**：`softmax_scale * n_head**-0.5` 的传递未改；投影值先舍入到 hidden dtype 再乘 scale，与 main 的 "bf16 GEMM 输出 → op 内乘 scale" 顺序相同。
-- **stream**：`_forward_csa2_full` 投影时 aux 槽 1 为 None，`execute_in_parallel` 跳过该槽，不记录也不等待 `done[1]`；`hidden_states` 在 start_event 之前已在默认 stream 上就绪，reindex 路径中 aux stream 0 上的 `forward_q` 读取它是安全的。
-- **akr 路由**：开启 `kv_score` 路由时，`_forward_csa2_full` 仍优先使用 akr 的 kv_score+weights 单次 launch（weights 非 None，量化封装会丢弃 `hidden_states`），不会重复计算。
-- **inline asm**：`v_cvt_scalef32_pk_fp4_f32` 只在 gfx950 上存在，而 ROCm 的 MXFP4 indexer cache 在 `dsa_indexer_uses_fp4` 中要求 CDNA4，否则直接报错。
+- **给出 weights 的路径与 main 逐字一致**：`git diff 63ccf8103b a67c5670 -- vllm/v1/attention/ops/rocm_paged_mxfp4_indexer.py` 中 else 分支的调用参数、`_aiter_indexer_cache_ops()` 的使用与 main 完全相同；DSv4 的 `_q_rope_quant`（`deepseek_v4/amd/rocm.py:2072`）总是传 weights，`tests/kernels/attention/test_rocm_paged_mxfp4_indexer.py:686` 也传 weights，两者都回到 aiter op。
+- **不会出现 "weights 为 None 但 gate 拒绝"**：三个调用点只在 `projects_weights` 为 True 时传 None；`forward_q` 再判断一次，为 False 就先自己算 weights。条件只依赖 shape/dtype/stride/env，同一个 `hidden_states` 两次判断结论一致；移植版入口还会对不满足条件的输入抛 `ValueError`，不会静默算错。
+- **移植 kernel 的收窄是纯删除**：投影分支的循环、舍入、scale 乘法与上一轮逐行相同，只是去掉了 `if PROJECT` / `if HAS_WEIGHTS` 包裹；`weights_out` 现在总会分配，`num_tokens == 0` 时提前返回。
+- **新测试**：mock 测试把 `_aiter_indexer_cache_ops` 替换为返回 `(None, aiter_quant)` 的 lambda，只影响 Q quant；断言 `calls == ["aiter", "project"]` 覆盖了两条分支。kernel 测试只在 128 行上跑，但逐行单独 launch（T=1）也覆盖了单行的 grid；grid 只沿 T 切分、每个 program 不依赖 T，所以 7 行等中间尺寸不需要单独的数值用例。
+- **CUDA / gfx942 / LoRA / akr / stream**：相关代码自上一轮未变，结论同上一轮（基类与 `AmpereIndexer` 的新分支在 CUDA 上执行不到；gfx942 mono 走基类 `forward_q`；LoRA 包装被排除；akr `kv_score` 路由在 `_forward_csa2_full` 中优先；aux 槽为 None 时不记录也不等待事件）。`hidden_states` 在 mHC seam 下是附带 MXFP8 属性的 bf16 张量，gate 读取的 shape/dtype/stride 仍是 bf16 张量本身。
+- **rebase**：与 upstream/main 三方合并无冲突；base 之后 main 对 `deepseek_v41/` 只改了 `amd/model.py` 的 lm_head，与本 PR 无关。
 
 ---
 
-**⚠️【测试】新 Triton kernel（以及 DSv4 换到移植版的路径）在 CI 中没有被执行过** `[已验证]`
+**📝【注释/文档】保留副本的理由与切换条件只在 commit message 中，PR 描述和文件头仍未说明** `[已验证]`
 
-- **问题**: 唯一会运行真实 kernel 的测试是 `tests/kernels/attention/test_rocm_paged_mxfp4_indexer.py:918-966` 的 `test_q_quant_matches_aiter_and_projects_weights`，但这个文件在模块级做了 `if get_cdna_version() != 4: pytest.skip("CDNA4-only")`（第 49–50 行）。`.buildkite` 中收集 `tests/kernels/attention` 的 AMD 步骤是 `(MI300) Attention Kernels`（`mi300_1`，gfx942）；MI355 DPX 的同名步骤只存在于 `test-amd.yaml`，本次 build 没有调度。我下载了 build #111664 中 7 个 MI300 Attention Kernels 分片的日志，里面没有出现这个文件的任何用例。`(MI355) DeepSeek-V4.1 Mono Decode Numerics` 中真正启用 MXFP4 indexer 的 `test_dsv41_mono_layers.py` 用例全部 SKIPPED（"not a case of cdna4" / "needs 8 GPUs"）。其余新增测试（`test_select_skips_weights_proj_*`、`test_q_quant_gate_and_given_weights`、csa2 stream 测试）都对量化函数做了 monkeypatch。
-- **影响**: 新 kernel 的投影分支、`static_range` 展开、`num_warps=1` 的 launch，以及 DSv4（`deepseek_v4/amd/rocm.py` 的 `_q_rope_quant`）和所有 prefill 调用从 aiter op 换到移植版这件事，都只经过作者本地验证。以后 aiter 升级、Triton 升级或有人修改这个文件，CI 全绿也发现不了 query 字节或 weights 的变化。这个测试与 aiter op 逐位比较、用 fp64 误差界检查投影，本身设计得不错，可惜没有在 MI355 上跑。
-- **行动**: 建议作者把 `tests/kernels/attention/test_rocm_paged_mxfp4_indexer.py`（至少 `-k test_q_quant_matches_aiter_and_projects_weights`）加入一个 MI355 步骤，例如 `(MI355) Miscellaneous Kernels` 的显式列表（它已经包含 `test_compressor_kv_cache.py`），并在 PR 中附上一次 MI355 上的运行结果。
+- **问题**: 代码已按上一轮意见收窄，但 `rocm_mxfp4_indexer_q.py:4-9` 的文件头只写了 "Portions adapted from ROCm/aiter v0.1.28.post1"，没有说明 aiter v0.1.32 已经有投影、保留这份投影 kernel 只是因为 launch 性能，也没有写何时删除。PR 描述同样没有提到这一点，讨论区里 "main 仍 pin v0.1.29.post1" 的回复也没有更正。`rocm_mxfp4_indexer_q_quant` 的 docstring（`rocm_paged_mxfp4_indexer.py:207`）仍写 "on aiter's op"，而投影时实际走的是 vLLM 内的 kernel。另外移植来源是 v0.1.28.post1，`_mxfp4_ceil_scale_from_amax`（`rocm_mxfp4_indexer_q.py:41-45`）与 aiter 当前实现已有差异；现在 CI 测试会在 128 行随机输入上逐位对比 aiter，有限值输入下的分叉可以被发现。
+- **影响**: 不影响正确性。但以后的维护者只读代码和 PR 描述，看不出这份 kernel 是临时的，也不知道切回 aiter 的条件。
+- **行动**: 建议作者在文件头加两三句说明（aiter 已有投影；保留原因是 2 head/program + `static_range` 的 launch；aiter 合入对应 launch 改动并被 vLLM pin 后删除本文件），附上 aiter 侧 PR 链接；同时更新 PR 描述和 `rocm_mxfp4_indexer_q_quant` 的 docstring。
 
-**⚠️【可维护性】移植 aiter op 的理由已经过时：main 已 pin 到带投影的 aiter，且非投影路径（含 DSv4）没有必要换成副本** `[已验证]`
+**📝【设计】gate 不限定 shape，而 launch 参数和 128 行上限只在 32 head × K=5120 上测过（上一轮未处理）** `[已验证]`（其他 shape 的性能影响为 `[推测]`）
 
-- **问题**: 作者在讨论中说 "vLLM main also still pins v0.1.29.post1, which has no projection"。实际上 main 在 #69442（12-04）升级到 v0.1.30.post2，之后是 v0.1.31.post1（PR head 上的 `docker/Dockerfile.rocm_base:12`），upstream/main 现在是 v0.1.32（#74328）。我读了本机安装的 aiter 0.1.31.post1，并从 GitHub 取了 v0.1.32 tag 的 `aiter/ops/triton/rope/q_rope_mxfp4_quant.py` 和对应的 kernel 文件，两者完全相同，都已经有 `hidden` / `weights_proj` / `proj_block_k` 参数，launch 仍是 `_launch_config`（≤ 8192 行时 4 个 head）加不展开的 `range` 循环。因此剩下的理由只有 launch 性能。但 `rocm_paged_mxfp4_indexer.py:211-221` 让**所有**调用都走移植版，包括不投影的情况（DSv4 indexer、> 128 行、akr 已给出 weights），而这些情况下移植版与 aiter 的 kernel 没有性能差别。PR 描述里也没有提到 DSv4 被改到新路径。移植版来自 v0.1.28.post1，已经和 aiter 当前代码不同：例如 `_mxfp4_ceil_scale_from_amax`（`rocm_mxfp4_indexer_q.py:41-45`）没有 aiter 现在的 `MAX_SCALE_E8M0` 参数和 Inf/NaN 分支，打包时也没有 aiter 的非 CDNA4 fallback。
-- **影响**: 两份实现会继续分叉，以后 aiter 修复的问题（scale 边界、新架构）不会自动进入 vLLM；DSv4 的用户在没有任何收益的情况下换了量化实现。对后续 "切回 aiter" 的跟踪也失去了条件：条件 "vLLM pin 到有投影的 release" 其实已经满足。
-- **行动**: 建议作者 ① 只在投影时调用移植版，不投影时继续用 aiter 的 `q_rope_mxfp4_quant`（这样 DSv4 和大 T 路径与 main 完全一致）；② 更新 PR 描述和文件头注释：写明当前 pin 的 aiter 已有投影，保留副本只是因为 launch 性能，并附上提给 aiter 的 launch 改动 PR 链接和切换条件（例如 "aiter 合入 1 head/program + static_range 后删除本文件"）。
-
-**📝【设计】gate 不限定 shape，而 launch 参数和 128 行上限只在 32 head × K=5120 上测过** `[已验证]`（其他 shape 的性能影响为 `[推测]`）
-
-- **问题**: `can_project_weights`（`rocm_mxfp4_indexer_q.py:292-305`）接受任意 `n_head` 和任意 1024 倍数的 K，`ROCM_MXFP4_Q_PROJECT_MAX_ROWS = 128`（`rocm_paged_mxfp4_indexer.py:179`）也与 shape 无关。作者在讨论中说明只在 gfx950、32 head、K = 5120、1–128 行上测过。
-- **影响**: 正确性没有问题（误差界测试与 shape 无关）。但如果有 64 head 或 K = 7168 的 DSv4.1 变体，每行要重读的权重是现在的 2.8 倍，128 行上限下可能比两次 launch 更慢。
+- **问题**: `can_project_weights`（`rocm_mxfp4_indexer_q.py:249-262`）接受任意 `n_head` 和任意 1024 倍数的 K，`ROCM_MXFP4_Q_PROJECT_MAX_ROWS = 128`（`rocm_paged_mxfp4_indexer.py:181`）也与 shape 无关。作者在讨论中说明只在 gfx950、32 head、K = 5120、1–128 行上测过。
+- **影响**: 正确性没有问题。若有 64 head 或 K = 7168 的变体，每行重读的权重变大，128 行上限下可能比两次 launch 更慢。
 - **行动**: 建议作者把 gate 限定为测过的 `(n_head, K)`，或者在常量旁注释它的测量范围。
 
-**📝【性能】性能数字无法追溯，e2e 只在叠加栈上测过，描述中有过时信息** `[已验证]`
+**📝【注释/文档】`_forward_csa2_full` 的 docstring 与投影时的行为不符；reindex 分支的 akr 优先级仍没有注释** `[已验证]`
 
-- **问题**: 微基准来自 "internal harness"，没有脚本；aiter 0.1.27 两列是在旧 base（`9b173af5a9` + #67364）上测的，rebase 后没有重跑；e2e 的 −61.6 µs 是 #67366 + #67367 + 本 PR 的叠加结果，本 PR 单独的 e2e 没有测。描述说 #67366 和 #67367 "both open"，实际两者已分别在 12-16 和 12-17 合入。本 review 视这些数字为 `[unverified]`。
-- **影响**: 按作者自己的表格，7 行冷权重每 step 省 12.8 µs，大约是 4.9 ms ITL 的 0.26%（我的换算）。收益真实但很小，读者容易把叠加栈的 −1.24% 当成本 PR 的收益。
-- **行动**: 建议作者更新描述（#67366/#67367 已合入），注明 e2e 数字属于叠加栈；如果方便，附上微基准脚本或以 nightly 镜像重跑的一列完整数据。
+- **问题**: "Remove comments" 提交删掉了 `_forward_csa2_full` docstring（`rocm.py:1006-1011`）中的 "(unless the Q quant computes the weights)"，现在它写的是 "the indexer weights projection run fully in parallel"，但 `rocm.py:1064-1067` 在投影时让 aux 槽 1 什么也不跑。上一轮建议的说明也没有加上：`_forward_csa2_reindex`（`rocm.py:1103`）投影时绕过 `_run_parallel_input_projections` 中的 akr `kv_score` 分支，而 `_forward_csa2_full` 是 akr 优先。
+- **影响**: 不影响行为，但读者会误以为投影时 aux stream 1 仍在跑 `weights_proj`，也可能把两个调用点的优先级 "统一" 掉。
+- **行动**: 建议作者在 `rocm.py:1064` 和 `rocm.py:1103` 各加一行注释：投影时 Q quant launch 会算 weights；reindex 层没有 compressor，投影可以省掉 akr 的 kv_score+weights launch，所以这里投影优先。
 
-**📝【可维护性】两个 CSA 调用点对 akr `kv_score` 路由的优先级相反，建议加一句注释** `[已验证]`
+**📝【性能】性能数字无法追溯，描述中仍有过时信息（上一轮未处理）** `[已验证]`
 
-- **问题**: `_forward_csa2_full` 先判断 `akr_attn.kv_score_serves`，再判断 `projects_weights`（`rocm.py:1053-1069`）；`_forward_csa2_reindex` 先判断 `projects_weights`（`rocm.py:1103`），投影时绕过 `_run_parallel_input_projections` 中的 akr `kv_score` 分支。两种顺序都对：前者 akr 的 launch 本来就同时算 kv_score，后者 indexer-only 层只剩 weights，投影能省一次 launch。
-- **行动**: 建议作者在 reindex 分支加一句注释，说明为什么这里投影优先于 akr 的 `kv_score` 路由，避免以后有人把两边 "统一"。
+- **问题**: 微基准来自 "internal harness"，没有脚本；aiter 0.1.27 两列在旧 base 上测，rebase 后没有重跑；e2e 的 −61.6 µs 是 #67366 + #67367 + 本 PR 的叠加结果。描述仍写 #67366 和 #67367 "both open"，两者已分别在 12-16 和 12-17 合入。本 review 视这些数字为 `[unverified]`。收窄后投影路径的 launch 未变，所以 ≤ 128 行的数字仍然适用；> 128 行现在就是 main 的路径。
+- **影响**: 按作者的表格，7 行冷权重每 step 省 12.8 µs，约为 4.9 ms ITL 的 0.26%（我的换算）。读者容易把叠加栈的 −1.24% 当成本 PR 的收益。
+- **行动**: 建议作者更新描述（#67366/#67367 已合入），注明 e2e 数字属于叠加栈。
 
 ## 8. 结论 (Verdict)
 
-**⚠️ NEEDS WORK**
+**✅ LGTM**（附 4 条 📝 建议）
 
-数值设计是可靠的：投影值的舍入与 scale 顺序与 main 一致，query 字节与 aiter op 逐位相同（按作者的测试），gate 在每个调用点内自洽，CUDA、gfx942 和非 MXFP4 路径的行为与 main 相同，stream 编排也正确。合入前建议处理两点：新 kernel 目前在 CI 中一次都没有执行（测试只在会跳过它的 MI300 步骤里），需要加到 MI355 步骤；"aiter 还没有投影" 的理由已经过时，至少应让不投影的调用（包括 DSv4）继续使用 aiter 的 op，并更新描述，写明保留副本的真实原因和切换条件。
+上一轮的两条 ⚠️ 在代码上都已处理：投影 kernel 的测试进入了 per-PR 运行的 `(MI355) Miscellaneous Kernels`，给出 weights 的调用（含 DSv4、> 128 行）回到 aiter 的 op，与 main 逐字一致，移植版只剩投影路径。剩下的都是文档和注释：文件头与 PR 描述应写明保留副本的原因和删除条件、更新过时的 PR 编号状态、修正 `_forward_csa2_full` 的 docstring；gate 的 shape 范围可以顺手加注释。合入前请跑一次 `/ci run`，确认新测试在 MI355 上通过。
 
 ## 9. 英文 Review 评论 (Copy-Paste English Comments)
 
-**C1** `tests/kernels/attention/test_rocm_paged_mxfp4_indexer.py:918-920` — ⚠️ comment
+**C1** `vllm/v1/attention/ops/rocm_mxfp4_indexer_q.py:4-9` — 📝 nit
 
 ```text
-This is the only test that runs the new kernel, but the module skips off CDNA4 and tests/kernels/attention is only scheduled on MI300, so it never ran in build #111664 (the MXFP4 cases of test_dsv41_mono_layers.py were all skipped too). Could you add this test to an MI355 step, e.g. the explicit list of "(MI355) Miscellaneous Kernels"?
+Thanks for narrowing the port to the projecting launch; the given-weights path now matches main. Could you note here (and in the PR description) that aiter v0.1.32 already projects, that this copy stays only for the 2-head / static_range launch, and that it goes away once aiter ships that launch, with a link to the aiter PR?
 ```
 
-**C2** `vllm/v1/attention/ops/rocm_paged_mxfp4_indexer.py:211-221` — ⚠️ comment
-
-```text
-Main no longer pins v0.1.29.post1: the head has v0.1.31.post1 and main has v0.1.32, and both already ship the projecting q_rope_mxfp4_quant, so only the launch speed is left as a reason for the copy. Could you call the port only when projecting and keep aiter's op otherwise (DSv4, >128 rows, given weights), and update the description with the aiter PR for the launch change?
-```
-
-**C3** `vllm/v1/attention/ops/rocm_paged_mxfp4_indexer.py:179-189` — 📝 nit
+**C2** `vllm/v1/attention/ops/rocm_paged_mxfp4_indexer.py:181-191` — 📝 nit
 
 ```text
 The 128-row cap and the 2-head/1-wave launch were measured for 32 heads x K=5120 only, but the gate accepts any head count and any K that is a multiple of 1024. Consider restricting it to the measured shape, or noting the measured range next to the constant.
 ```
 
+**C3** `vllm/models/deepseek_v41/amd/rocm.py:1103` — 📝 nit
+
+```text
+The "Remove comments" commit dropped "(unless the Q quant computes the weights)" from the _forward_csa2_full docstring, so it now says the weights projection always runs on aux stream 1. Could you restore that note, and add one line here on why projecting takes priority over the akr kv_score route in the reindex layers?
+```
+
 ## 10. 英文总结评论 (Overall Review Summary)
 
 ```text
-The fused projection matches main's rounding and scaling, the gate is consistent at every call site, and CUDA/gfx942 paths are unchanged. Two asks: the new kernel never runs in CI, so please add its test to an MI355 step; and since main's aiter already projects, use aiter's op when not projecting. Changes requested.
+Thanks for the update. The port now runs only when projecting, so DSv4, steps above 128 rows and given weights use aiter's op exactly as main does, and the kernel test moved into the MI355 Miscellaneous Kernels step. The projection matches main's rounding and scaling, and CUDA/gfx942 paths are unchanged. Remaining notes are documentation only: say in the file header and description why the copy stays and when it goes, and refresh the stale docstring and PR references. Approve once a /ci run shows the new test passing on MI355.
 ```
