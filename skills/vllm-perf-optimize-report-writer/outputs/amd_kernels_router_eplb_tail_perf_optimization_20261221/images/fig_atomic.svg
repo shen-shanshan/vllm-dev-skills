@@ -1,0 +1,37 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='940' height='380' viewBox='0 0 940 380'><rect width='100%' height='100%' fill='white'/>
+<text x='470' y='28' font-size='18' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">atomic：很多 wave 同时给同一个计数器 +1，只能排队一个一个加</text>
+<rect x='30' y='60' width='120' height='36' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='90.0' y='82.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>wave（token 3）</text>
+<defs><marker id='m94016260' markerWidth='10' markerHeight='8' refX='9' refY='4' orient='auto'><path d='M0,0 L10,4 L0,8 z' fill='#1e88e5'/></marker></defs><line x1='150' y1='78' x2='360' y2='190' stroke='#1e88e5' stroke-width='1.4' marker-end='url(#m94016260)'/>
+<rect x='30' y='106' width='120' height='36' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='90.0' y='128.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>wave（token 40）</text>
+<defs><marker id='m68756917' markerWidth='10' markerHeight='8' refX='9' refY='4' orient='auto'><path d='M0,0 L10,4 L0,8 z' fill='#1e88e5'/></marker></defs><line x1='150' y1='124' x2='360' y2='190' stroke='#1e88e5' stroke-width='1.4' marker-end='url(#m68756917)'/>
+<rect x='30' y='152' width='120' height='36' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='90.0' y='174.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>wave（token 77）</text>
+<defs><marker id='m30319058' markerWidth='10' markerHeight='8' refX='9' refY='4' orient='auto'><path d='M0,0 L10,4 L0,8 z' fill='#1e88e5'/></marker></defs><line x1='150' y1='170' x2='360' y2='190' stroke='#1e88e5' stroke-width='1.4' marker-end='url(#m30319058)'/>
+<rect x='30' y='198' width='120' height='36' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='90.0' y='220.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>wave（token 114）</text>
+<defs><marker id='m56831880' markerWidth='10' markerHeight='8' refX='9' refY='4' orient='auto'><path d='M0,0 L10,4 L0,8 z' fill='#1e88e5'/></marker></defs><line x1='150' y1='216' x2='360' y2='190' stroke='#1e88e5' stroke-width='1.4' marker-end='url(#m56831880)'/>
+<rect x='30' y='244' width='120' height='36' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='90.0' y='266.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>wave（token 151）</text>
+<defs><marker id='m95867542' markerWidth='10' markerHeight='8' refX='9' refY='4' orient='auto'><path d='M0,0 L10,4 L0,8 z' fill='#1e88e5'/></marker></defs><line x1='150' y1='262' x2='360' y2='190' stroke='#1e88e5' stroke-width='1.4' marker-end='url(#m95867542)'/>
+<rect x='30' y='290' width='120' height='36' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='90.0' y='312.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>wave（token 188）</text>
+<defs><marker id='m98041440' markerWidth='10' markerHeight='8' refX='9' refY='4' orient='auto'><path d='M0,0 L10,4 L0,8 z' fill='#1e88e5'/></marker></defs><line x1='150' y1='308' x2='360' y2='190' stroke='#1e88e5' stroke-width='1.4' marker-end='url(#m98041440)'/>
+<rect x='360' y='160' width='200' height='60' rx='6' fill='#ffe0b2' stroke='#ef6c00' stroke-width='1.5'/>
+<text x='460.0' y='185.9' font-size='14' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">expert_load[slot 20]</text>
+<text x='460.0' y='203.9' font-size='14' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">+= 1</text>
+<text x='460' y='245' font-size='13' text-anchor='middle' fill='#c62828' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>这些 +1 在 L2 缓存里对同一地址串行执行</text>
+<rect x='600' y='70' width='320' height='130' rx='6' fill='#fff9c4' stroke='#37474f' stroke-width='1.5'/>
+<text x='760.0' y='115.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>为什么不能普通地「读-加-写」？</text>
+<text x='760.0' y='131.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>两个 wave 同时读到 5，各自加 1 写回 6，</text>
+<text x='760.0' y='147.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>就少计了一次。atomic 保证「读-加-写」</text>
+<text x='760.0' y='163.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>不被打断，代价是同一地址要排队。</text>
+<rect x='600' y='220' width='320' height='130' rx='6' fill='#ffcdd2' stroke='#c62828' stroke-width='1.5'/>
+<text x='760.0' y='257.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>行数越多，排队越长：</text>
+<text x='760.0' y='273.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>132 行：792 次 +1，分到 392 个 slot</text>
+<text x='760.0' y='289.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>1024 行：6144 次 +1，平均每个 slot ~16 次</text>
+<text x='760.0' y='305.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>draft 层 1024 行：3072 次，只有 136 个 slot</text>
+<text x='760.0' y='321.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>→ 平均每个 slot ~23 次，更挤</text>
+<text x='300' y='360' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>record 打开时才计数；kernel 要等所有 atomic 写完才算结束</text>
+</svg>

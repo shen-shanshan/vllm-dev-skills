@@ -1,6 +1,6 @@
 <svg xmlns='http://www.w3.org/2000/svg' width='432' height='390' viewBox='0 0 432 390' font-family='Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif'>
 <rect width='432' height='390' fill='white'/>
-<text x='216.0' y='24' font-size='16' font-weight='bold' text-anchor='middle'>只看映射链（record 关，不做 atomic）</text>
+<text x='216.0' y='24' font-size='16' font-weight='bold' text-anchor='middle'>映射链开销（record 关）</text>
 <rect x='70' y='38' width='12' height='12' fill='#9aa0a6'/>
 <text x='86' y='49' font-size='12'>改前 d9bb8c7</text>
 <rect x='192' y='38' width='12' height='12' fill='#4e79a7'/>

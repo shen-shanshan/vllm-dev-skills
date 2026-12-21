@@ -1,3 +1,28 @@
-{"title": "top-6 router 中 EPLB 的额外开销（record 开，40 层 graph replay）", "unit": "us/层", "higher_is_better": false,
- "groups": ["132 行", "198 行", "1024 行"],
- "series": [{"name": "改前 d9bb8c7", "values": [0.84, 1.17, 4.67]}, {"name": "改后 687afaa", "values": [0.75, 1.06, 4.73]}]}
+{
+ "title": "EPLB 额外开销（record 开）",
+ "unit": "us/层",
+ "higher_is_better": false,
+ "groups": [
+  "132 行",
+  "198 行",
+  "1024 行"
+ ],
+ "series": [
+  {
+   "name": "改前 d9bb8c7",
+   "values": [
+    0.84,
+    1.17,
+    4.67
+   ]
+  },
+  {
+   "name": "改后 687afaa",
+   "values": [
+    0.75,
+    1.06,
+    4.73
+   ]
+  }
+ ]
+}

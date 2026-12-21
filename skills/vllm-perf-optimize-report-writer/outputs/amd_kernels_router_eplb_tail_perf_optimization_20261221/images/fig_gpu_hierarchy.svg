@@ -1,0 +1,189 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='920' height='360' viewBox='0 0 920 360'><rect width='100%' height='100%' fill='white'/>
+<text x='460' y='28' font-size='18' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">GPU 的执行层级，以及这个 top-k kernel 怎么用它</text>
+<rect x='20' y='50' width='400' height='290' rx='6' fill='#eceff1' stroke='#37474f' stroke-width='1.5'/>
+<text x='220' y='72' font-size='14' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">MI355X：256 个 CU（计算单元）</text>
+<rect x='40' y='86' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='40' y='122' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='40' y='158' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='40' y='194' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='40' y='230' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='40' y='266' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='86' y='86' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='86' y='122' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='86' y='158' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='86' y='194' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='86' y='230' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='86' y='266' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='132' y='86' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='132' y='122' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='132' y='158' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='132' y='194' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='132' y='230' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='132' y='266' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='178' y='86' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='178' y='122' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='178' y='158' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='178' y='194' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='178' y='230' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='178' y='266' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='224' y='86' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='224' y='122' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='224' y='158' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='224' y='194' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='224' y='230' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='224' y='266' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='270' y='86' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='270' y='122' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='270' y='158' width='38' height='28' rx='3' fill='#ffe0b2' stroke='#37474f' stroke-width='1'/>
+<rect x='270' y='194' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<rect x='270' y='230' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<rect x='270' y='266' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<rect x='316' y='86' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<rect x='316' y='122' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<rect x='316' y='158' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<rect x='316' y='194' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<rect x='316' y='230' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<rect x='316' y='266' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<rect x='362' y='86' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<rect x='362' y='122' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<rect x='362' y='158' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<rect x='362' y='194' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<rect x='362' y='230' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<rect x='362' y='266' width='38' height='28' rx='3' fill='#ffffff' stroke='#37474f' stroke-width='1'/>
+<text x='220' y='316' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>图中 48 格代表 256 个 CU；橙色 ≈ 132 行时被占用的比例</text>
+<defs><marker id='m28241315' markerWidth='10' markerHeight='8' refX='9' refY='4' orient='auto'><path d='M0,0 L10,4 L0,8 z' fill='#37474f'/></marker></defs><line x1='425' y1='190' x2='470' y2='190' stroke='#37474f' stroke-width='1.8' marker-end='url(#m28241315)'/>
+<rect x='475' y='50' width='425' height='290' rx='6' fill='#ffffff' stroke='#37474f' stroke-width='1.5'/>
+<text x='688' y='72' font-size='14' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">一个 workgroup = 1 个 wave = 64 个 lane</text>
+<rect x='495' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='505.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>0</text>
+<rect x='519' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='529.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>1</text>
+<rect x='543' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='553.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>2</text>
+<rect x='567' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='577.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>3</text>
+<rect x='591' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='601.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>4</text>
+<rect x='615' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='625.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>5</text>
+<rect x='639' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='649.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>6</text>
+<rect x='663' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='673.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>7</text>
+<rect x='687' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='697.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>8</text>
+<rect x='711' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='721.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>9</text>
+<rect x='735' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='745.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>10</text>
+<rect x='759' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='769.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>11</text>
+<rect x='783' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='793.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>12</text>
+<rect x='807' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='817.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>13</text>
+<rect x='831' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='841.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>14</text>
+<rect x='855' y='90' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='865.0' y='104.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>15</text>
+<rect x='495' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='505.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>16</text>
+<rect x='519' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='529.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>17</text>
+<rect x='543' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='553.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>18</text>
+<rect x='567' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='577.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>19</text>
+<rect x='591' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='601.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>20</text>
+<rect x='615' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='625.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>21</text>
+<rect x='639' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='649.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>22</text>
+<rect x='663' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='673.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>23</text>
+<rect x='687' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='697.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>24</text>
+<rect x='711' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='721.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>25</text>
+<rect x='735' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='745.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>26</text>
+<rect x='759' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='769.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>27</text>
+<rect x='783' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='793.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>28</text>
+<rect x='807' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='817.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>29</text>
+<rect x='831' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='841.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>30</text>
+<rect x='855' y='120' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='865.0' y='134.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>31</text>
+<rect x='495' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='505.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>32</text>
+<rect x='519' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='529.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>33</text>
+<rect x='543' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='553.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>34</text>
+<rect x='567' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='577.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>35</text>
+<rect x='591' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='601.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>36</text>
+<rect x='615' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='625.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>37</text>
+<rect x='639' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='649.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>38</text>
+<rect x='663' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='673.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>39</text>
+<rect x='687' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='697.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>40</text>
+<rect x='711' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='721.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>41</text>
+<rect x='735' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='745.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>42</text>
+<rect x='759' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='769.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>43</text>
+<rect x='783' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='793.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>44</text>
+<rect x='807' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='817.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>45</text>
+<rect x='831' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='841.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>46</text>
+<rect x='855' y='150' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='865.0' y='164.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>47</text>
+<rect x='495' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='505.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>48</text>
+<rect x='519' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='529.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>49</text>
+<rect x='543' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='553.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>50</text>
+<rect x='567' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='577.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>51</text>
+<rect x='591' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='601.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>52</text>
+<rect x='615' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='625.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>53</text>
+<rect x='639' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='649.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>54</text>
+<rect x='663' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='673.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>55</text>
+<rect x='687' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='697.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>56</text>
+<rect x='711' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='721.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>57</text>
+<rect x='735' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='745.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>58</text>
+<rect x='759' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='769.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>59</text>
+<rect x='783' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='793.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>60</text>
+<rect x='807' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='817.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>61</text>
+<rect x='831' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='841.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>62</text>
+<rect x='855' y='180' width='20' height='22' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='865.0' y='194.15' font-size='9' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>63</text>
+<text x='688' y='228' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>64 个 lane 同时执行同一条指令（SIMD），各自有自己的寄存器</text>
+<text x='688' y='254' font-size='13' text-anchor='middle' fill='#ef6c00' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">这个 kernel：一个 token 交给一个 wave</text>
+<text x='688' y='278' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>132 行 → 132 个 wave，256 个 CU 一次就能全部装下</text>
+<text x='688' y='302' font-size='13' text-anchor='middle' fill='#c62828' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">→ kernel 用时 ≈ 启动开销 + 一个 wave 从头到尾的时间</text>
+</svg>

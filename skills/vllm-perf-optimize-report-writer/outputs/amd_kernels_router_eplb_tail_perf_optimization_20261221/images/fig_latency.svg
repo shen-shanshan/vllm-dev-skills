@@ -1,0 +1,24 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='940' height='380' viewBox='0 0 940 380'><rect width='100%' height='100%' fill='white'/>
+<text x='470' y='28' font-size='18' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">访存延迟：独立的读可以「一起在路上」，有依赖的读只能「排队等」</text>
+<text x='470' y='54' font-size='12' text-anchor='middle' fill='#607d8b' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>（示意图，长度不代表实测时间）</text>
+<text x='30' y='92' font-size='14' text-anchor='start' fill='#2e7d32' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">独立的 3 次读：</text>
+<rect x='170' y='74' width='300' height='30' rx='6' fill='#c8e6c9' stroke='#37474f' stroke-width='1.5'/>
+<text x='320.0' y='93.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>读 partials（在路上）</text>
+<rect x='182' y='108' width='300' height='30' rx='6' fill='#c8e6c9' stroke='#37474f' stroke-width='1.5'/>
+<text x='332.0' y='127.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>读 bias（在路上）</text>
+<rect x='194' y='142' width='300' height='30' rx='6' fill='#c8e6c9' stroke='#37474f' stroke-width='1.5'/>
+<text x='344.0' y='161.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>读 rc[6 个]（在路上）</text>
+<text x='700' y='112' font-size='13' text-anchor='middle' fill='#2e7d32' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>三次同时发出，</text>
+<text x='700' y='129' font-size='13' text-anchor='middle' fill='#2e7d32' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>总共只等 ≈ 一次往返</text>
+<text x='30' y='222' font-size='14' text-anchor='start' fill='#c62828' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">有依赖的 2 次读：</text>
+<rect x='170' y='204' width='300' height='30' rx='6' fill='#ffcdd2' stroke='#c62828' stroke-width='1.5'/>
+<text x='320.0' y='223.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>读 rc[17]（在路上）</text>
+<rect x='470' y='204' width='60' height='30' rx='6' fill='#eceff1' stroke='#37474f' stroke-width='1.5'/>
+<text x='500.0' y='223.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>取模</text>
+<rect x='530' y='238' width='300' height='30' rx='6' fill='#ffcdd2' stroke='#c62828' stroke-width='1.5'/>
+<text x='680.0' y='257.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>读 map[17][slot]（在路上）</text>
+<defs><marker id='m99650681' markerWidth='10' markerHeight='8' refX='9' refY='4' orient='auto'><path d='M0,0 L10,4 L0,8 z' fill='#c62828'/></marker></defs><line x1='500' y1='234' x2='530' y2='252' stroke='#c62828' stroke-width='1.8' marker-end='url(#m99650681)'/>
+<text x='470' y='300' font-size='13' text-anchor='middle' fill='#c62828' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>第二次读的地址要用第一次读回来的数算出来，只能等第一次回来才能发出 → 等两次往返</text>
+<text x='470' y='330' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>类比：网购时一次下单 3 件，3 件同时在路上；如果要等第 1 件到货才知道第 2 件买什么，就得等两轮快递</text>
+<text x='470' y='356' font-size='12' text-anchor='middle' fill='#607d8b' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>GPU 上：buffer_load 发出后不阻塞，到用结果的地方才由 s_waitcnt 等待</text>
+</svg>

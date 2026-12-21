@@ -1,0 +1,39 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='900' height='380' viewBox='0 0 900 380'><rect width='100%' height='100%' fill='white'/>
+<text x='450' y='28' font-size='18' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">改后每层 EPLB 开销拆成两部分（实测，top-6，us/层）</text>
+<line x1='120' y1='320' x2='820' y2='320' stroke='#37474f' stroke-width='1.5'/>
+<line x1='115' y1='320' x2='820' y2='320' stroke='#e0e0e0' stroke-width='1'/>
+<text x='105' y='325' font-size='12' text-anchor='end' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>0</text>
+<line x1='115' y1='268' x2='820' y2='268' stroke='#e0e0e0' stroke-width='1'/>
+<text x='105' y='273' font-size='12' text-anchor='end' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>1</text>
+<line x1='115' y1='216' x2='820' y2='216' stroke='#e0e0e0' stroke-width='1'/>
+<text x='105' y='221' font-size='12' text-anchor='end' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>2</text>
+<line x1='115' y1='164' x2='820' y2='164' stroke='#e0e0e0' stroke-width='1'/>
+<text x='105' y='169' font-size='12' text-anchor='end' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>3</text>
+<line x1='115' y1='112' x2='820' y2='112' stroke='#e0e0e0' stroke-width='1'/>
+<text x='105' y='117' font-size='12' text-anchor='end' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>4</text>
+<line x1='115' y1='60' x2='820' y2='60' stroke='#e0e0e0' stroke-width='1'/>
+<text x='105' y='65' font-size='12' text-anchor='end' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>5</text>
+<rect x='190' y='303.36' width='90' height='16.64' rx='0' fill='#bbdefb' stroke='#1e88e5' stroke-width='1.5'/>
+<rect x='190' y='281.0' width='90' height='22.36' rx='0' fill='#ffcdd2' stroke='#c62828' stroke-width='1.5'/>
+<text x='235' y='340' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>132 行</text>
+<text x='320' y='287.0' font-size='12' text-anchor='start' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">合计 0.75</text>
+<text x='320' y='305.0' font-size='12' text-anchor='start' fill='#c62828' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>atomic 0.43</text>
+<text x='320' y='323.0' font-size='12' text-anchor='start' fill='#1e88e5' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>映射 0.32</text>
+<rect x='410' y='297.12' width='90' height='22.88' rx='0' fill='#bbdefb' stroke='#1e88e5' stroke-width='1.5'/>
+<rect x='410' y='264.88' width='90' height='32.24000000000001' rx='0' fill='#ffcdd2' stroke='#c62828' stroke-width='1.5'/>
+<text x='455' y='340' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>198 行</text>
+<text x='540' y='270.88' font-size='12' text-anchor='start' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">合计 1.06</text>
+<text x='540' y='288.88' font-size='12' text-anchor='start' fill='#c62828' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>atomic 0.62</text>
+<text x='540' y='306.88' font-size='12' text-anchor='start' fill='#1e88e5' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>映射 0.44</text>
+<rect x='630' y='295.56' width='90' height='24.439999999999998' rx='0' fill='#bbdefb' stroke='#1e88e5' stroke-width='1.5'/>
+<rect x='630' y='74.03999999999996' width='90' height='221.52000000000004' rx='0' fill='#ffcdd2' stroke='#c62828' stroke-width='1.5'/>
+<text x='675' y='340' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>1024 行</text>
+<text x='760' y='80.03999999999996' font-size='12' text-anchor='start' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">合计 4.73</text>
+<text x='760' y='98.03999999999996' font-size='12' text-anchor='start' fill='#c62828' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>atomic 4.26</text>
+<text x='760' y='116.03999999999996' font-size='12' text-anchor='start' fill='#1e88e5' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>映射 0.47</text>
+<rect x='130' y='46' width='16' height='14' rx='0' fill='#bbdefb' stroke='#1e88e5' stroke-width='1.5'/>
+<text x='152' y='58' font-size='12' text-anchor='start' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>映射链（= record 关的开销）</text>
+<rect x='130' y='66' width='16' height='14' rx='0' fill='#ffcdd2' stroke='#c62828' stroke-width='1.5'/>
+<text x='152' y='78' font-size='12' text-anchor='start' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>atomic 计数（= record 开 − record 关）</text>
+<text x='450' y='360' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>本次三处优化只缩短了蓝色部分；红色的 atomic 基本没变（改前 0.41 / 0.61 / 4.10，差别在噪声内）</text>
+</svg>

@@ -1,166 +1,217 @@
-# amd-kernels router 中 EPLB 放置的尾部优化复盘：把 top-k 之后的依赖链缩短到一次访存
+# 从零看懂 router 里的 EPLB 放置优化：为什么「少等一次内存」能省 0.1 us
 
-> **优化对象**: `amd_kernels` 的 sqrt-softplus router top-k kernel（DeepSeek-V4.1-Flash 主模型 top-6 / 384 专家，DSpark draft top-3 / 128 专家）中可选的 EPLB 放置，MI355X（gfx950），DEP8 decode（每卡 132 / 198 行）
+> **优化对象**: `amd_kernels` 的 sqrt-softplus router top-k kernel（DeepSeek-V4.1-Flash 主模型 top-6 / 384 专家，DSpark draft 层 top-3 / 128 专家）中可选的 EPLB 放置，MI355X（gfx950），DEP8 decode（每卡 132 / 198 行）
 > **代码版本**: Inferact/amd-kernels#52 分支 `eplb-router-place` @ `687afaa`（基线：`d9bb8c7` = 初版 `dc3d30f` + benenzhu 的修复 shen-shanshan/amd-kernels#1）
-> **相关 PR / 分支**: [Inferact/amd-kernels#52](https://github.com/Inferact/amd-kernels/pull/52)（本次改动 = whx-sjtu review 第 3 条）、vllm-project/vllm#75197（vLLM 侧调用）、vllm-project/vllm#75188（vLLM 自己的放置 kernel 向量化）
+> **相关 PR**: [Inferact/amd-kernels#52](https://github.com/Inferact/amd-kernels/pull/52)（本次 = whx-sjtu review 第 3 条）、vllm-project/vllm#75197（vLLM 侧调用）、vllm-project/vllm#75188（vLLM 自己的放置 kernel 向量化）
 > **最后更新**: 2026-12-21
 
-本文只讲 review 第 3 条里的三处改动，以及改完后测出来的「剩下的开销主要是 atomic」。三处改动是一起实现、一起测量的，**没有单独测过每一处的收益**。文中每一处的收益分析都基于汇编（ISA）对比和推理，凡是估算都标了 `（估算）`。
+## 阅读指南
+
+这篇教程讲的是 review 第 3 条里的三处小改动：
+- **A**：副本数（replica count）跟着 bias 一起预加载，选中专家时用 `readlane` 取出；
+- **B**：取模从 64 位换成 32 位无符号；
+- **C**：`record` 和 `unpadded` 两个标量提前到 kernel 入口加载。
+
+另外还会讲改完之后测出来的一个结论：**剩下的开销主要来自 atomic**。
+
+这三处改动加起来，只让每层快了大约 0.1 us。但它背后的道理很通用：**在小 kernel 里，决定速度的是「要串行等几次内存」，而不是「要算多少条指令」**。为了把这件事讲清楚，第 1 章会从 MoE 是什么讲起，一路铺到 GPU 怎么执行、内存延迟怎么来的。已经熟悉的小节可以跳过。
+
+全文用同一个例子串起来：**第 3 行的 token 选中了专家 17，专家 17 有 3 个副本。**
+
+> **数据说明**：文中的实测数字都来自本次会话在 MI355X 上的测量。三处改动是一起改、一起测的，**没有单独测过每一处的收益**；每一处各自贡献多少，是根据汇编（ISA）对比推断的。示意图和估算都会标注出来。
 
 ---
 
-## 0. 一图看懂（TL;DR）
+## 0. 先看结论
 
-```mermaid
-flowchart LR
-    G["router GEMM kernel<br/>x · Wᵀ → partials"] --> K
-    subgraph K["top-k kernel（一个 wave 负责一个 token）"]
-        direction TB
-        L["入口：加载 partials、bias"] --> R["6 轮 wave argmax<br/>选出 6 个专家"]
-        R --> T["尾部：EPLB 放置<br/>logical id → physical slot<br/>atomic 计数 load"]
-        T --> S["写出 ids / weights"]
-        P1["A：replica count 随 bias 预加载<br/>每轮用 readlane 取出"]:::opt
-        P3["C：record / unpadded<br/>在入口加载"]:::opt
-        P2["B：32 位无符号取模"]:::opt
-        P1 -.-> L
-        P3 -.-> L
-        P2 -.-> T
-    end
-    classDef opt fill:#ffe0b2,stroke:#e65100
-```
+![一图看懂改前改后](images/fig_chain_before_after.svg)
 
-| 优化 | 解决的问题 | 做法一句话 | 收益 |
-|---|---|---|---|
-| A. replica count 预加载 + `readlane` 选取 | top-k 结束后要先读 `replica_count[id]`，再读映射表：两次串行访存 | 每个 lane 在入口顺手读入自己负责的 6 个专家的副本数，选中专家时和权重一样用 `readlane` 取出 | 三处合计（record 关）：132 / 198 行 **+0.43 → +0.32 / +0.56 → +0.44 us/层**；record 开：**+0.84 → +0.75 / +1.17 → +1.06 us/层** |
-| B. 32 位无符号取模 | `hash % rc` 用 64 位有符号取模，编译出约 100 条指令的展开和一个运行时分支 | 证明 hash < 2³²、0 < rc < 2³¹，改用 32 位 `remui` | 同上（合计） |
-| C. 标量入口加载 | `record` 标志要等取模算完才发出加载 | 与 partials 一起在入口发出 | 同上（合计） |
-| 剩余开销分析 | — | record 开减 record 关 = 计 load 的 atomic | atomic：132 / 198 / 1024 行约 **0.43 / 0.62 / 4.26 us/层** |
+| 改动 | 一句话原理 | 生活类比 |
+|---|---|---|
+| A. 副本数预加载 | 每个线程负责哪几个专家是固定的，它们的副本数可以一开始就读进来，不必等选完再查 | 考试前把可能用到的公式全抄在草稿纸上，用时直接看，不用再去翻书 |
+| B. 32 位无符号取模 | 数值范围允许，就用更窄的类型，省掉编译器为 64 位插入的分支 | 算零钱时不用掏计算器 |
+| C. 标量入口加载 | 和选哪个专家无关的东西，开头就读 | 出门前先看天气，而不是走到门口才看 |
 
-![record 开](images/record_on.svg)
+实测（MI355X，40 层 CUDA graph 回放，每层的额外开销）：
 
-> **一句话记住**：在一个只有一百多个 wave、每个 wave 都要走完同一条关键路径的小 kernel 里，**省掉一次串行的访存往返**，比省掉一百条算术指令更值钱。
+| 行数 | 只看映射（record 关）改前 → 改后 | 总开销（record 开）改前 → 改后 |
+|---:|---:|---:|
+| 132 | 0.43 → **0.32 us**（−26%） | 0.84 → **0.75 us** |
+| 198 | 0.56 → **0.44 us**（−21%） | 1.17 → **1.06 us** |
+
+![改后开销拆分](images/fig_cost_split.svg)
+
+> **一句话记住**：改前，top-k 之后要「等内存 → 算 → 再等内存」；改后，只剩「等内存」一次。剩下的开销大部分是 atomic，这次没有碰它。
 
 ---
 
-## 1. 基础知识
+## 1. 背景知识
 
-### 1.1 EPLB 的「放置」做什么
+### 1.1 MoE 和 router：每个 token 只找 6 个专家
 
-MoE 的 router 选出的是**逻辑专家** id（0–383）。开启 EPLB（Expert Parallelism Load Balancer）后，热门专家会在多张卡上各放一份副本，于是每个逻辑专家对应 1 到 R+1 个**物理 slot**。每一步都要为每个 token 的每个选择决定用哪一份副本，这一步就是「放置」（placement）。vLLM 的 `eplb_map_and_record` 定义了它的语义：
+DeepSeek-V4.1-Flash 是 MoE（Mixture of Experts，混合专家）模型。每个 MoE 层里有 384 个「专家」，每个专家是一个小的前馈网络。每个 token 不会经过所有专家，而是由 **router（路由器）** 挑出最合适的 6 个，只让这 6 个专家处理它。
 
-$$
-\text{phys} = \text{map}\big[\text{id},\ \text{hash}(t) \bmod \text{replica\_count}[\text{id}]\big],\qquad
-\text{hash}(t) = (t \times 2654435769) \bmod 2^{32}
-$$
+![MoE router](images/fig_moe_router.svg)
 
-- `t` 是 token 在 batch 里的行号，2654435769 = ⌊2³²/φ⌋，是 Knuth 乘法哈希的常数。同一行总选同一份副本，不同行均匀地分散到各份副本上。
-- `record` 打开时，还要把每个选择计入该物理 slot 的负载 `expert_load[phys] += 1`。EPLB 之后据此重新排布专家。多个 token 会同时写同一个 slot，所以要用 **atomic add**。
-- `unpadded`：只统计真实 token 的行，CUDA graph padding 出来的行不计入。
+router 做三件事：
+1. **打分**：token 的隐藏向量 `x`（5120 维）乘以 router 权重 `W`（384 × 5120），得到 384 个分数（logit）。这是一个小矩阵乘法（GEMM）。
+2. **变换**：`score = sqrt(softplus(logit))`，这是 DeepSeek-V4 的打分函数。
+3. **选 top-6**：给每个专家加一个 `bias`（用来平衡负载的偏置），取 `score + bias` 最大的 6 个。输出专家编号 `topk_ids` 和权重 `topk_weights`。
 
-两张表都是 vLLM 的 int64 tensor：`logical_to_physical_map [E, R+1]` 和 `logical_replica_count [E]`。动态 EPLB 会原地改写它们。
+DSpark draft 层（投机解码的草稿模型）结构相同，只是 128 个专家选 3 个。
 
-**和本次优化的关系**：放置要依次读 `replica_count[id]` 和 `map[id, slot]` 两张表，中间还要算一次取模。这三步首尾相接，后一步要用前一步的结果。
+在 vLLM 的 ROCm 路径上，这一步由 `amd_kernels` 库里的两个 GPU kernel 完成：一个算 GEMM，一个做 top-k。**本文的所有改动都在第二个 kernel（top-k kernel）里。**
 
-### 1.2 router top-k kernel 的结构
+### 1.2 专家并行：专家分散在 8 张卡上，就会有「忙闲不均」
 
-这个 kernel 一个 workgroup 只有一个 wave（64 个 lane），负责一个 token：
+384 个专家放不进一张卡，DEP8 部署把它们平均分到 8 张 GPU 上，叫 **专家并行（EP, Expert Parallelism）**。每个 token 选好 6 个专家后，要被发送到这些专家所在的卡上去计算。
 
-```
-384 个专家平均分给 64 个 lane，每个 lane 6 个连续专家（EPL = 6）：
-lane 0: 专家 0..5    lane 1: 专家 6..11   ...   lane 63: 专家 378..383
+问题是：专家的「人气」差别很大。如果某个热门专家恰好在 GPU 2 上，GPU 2 就会收到比别人多得多的 token。而一步推理要等所有卡都算完，于是**整步的时间取决于最忙的那张卡**。
 
-1. 入口：每个 lane 读自己 6 个专家的 ksp 份 GEMM partials 和 6 个 bias
-2. 算 score = sqrt(softplus(logit))，候选值 ch[i] = score + bias
-3. 做 6 轮（TOPK=6）wave 内 argmax：
-   - lane 内：6 个候选里取最大，记下下标 bi
-   - 跨 lane：DPP 归约树求出全 wave 的最大值 vmax
-   - ballot + cttz：找出持有 vmax 的最小 lane 号 win（同值时取 id 最小）
-   - readlane(…, win)：从赢家 lane 取出 专家 id、权重 w 等，广播给全 wave
-   - 第 k 轮的结果放在 lane k（out_id / out_w），赢家把该候选置为 -inf
-4. 尾部：lane 0..5 各自持有一个选中的专家，做 EPLB 放置、写出结果
-```
+![EP 负载不均与 EPLB](images/fig_ep_eplb.svg)
 
-`v_readlane_b32 sdst, vsrc, lane` 把某一个 lane 的寄存器值读到标量寄存器，相当于「把赢家手里的数据广播出来」。这个 kernel 原本就用它取赢家的权重：先在 lane 内用 `bi` 选出对应 bias（`bsel`），再 `readlane(mv - bsel, win)`。**优化 A 就是照搬这个现成的模式。**
+### 1.3 EPLB：给热门专家「开分店」
 
-### 1.3 GPU 的访存是「发出后不等」，等待发生在使用时
+**EPLB（Expert Parallelism Load Balancer）** 的思路是：给热门专家多复制几份，放到比较空闲的卡上，让它的请求分散到多个副本。就像一家网红店在城市各处开分店，顾客就近去任意一家。
 
-AMD GPU 上，`buffer_load` / `global_load` 发出后 wave 继续执行，直到某条指令要用到加载结果，前面才会有一条 `s_waitcnt vmcnt(N)`，等待未完成的向量访存降到 N 个以下。这带来两个推论：
+于是要区分两套编号：
+- **逻辑专家**（logical expert）：模型里的专家编号 0–383，router 选出来的就是它。
+- **物理 slot**（physical slot）：部署后实际存在的每一份副本，例如 384 个专家加 8 个冗余副本共 392 个 slot，每张卡 49 个。
 
-- **彼此独立的加载可以同时在路上**，总等待时间约等于一次往返延迟。
-- **有依赖的加载只能串行**：第二次加载的地址依赖第一次的结果，就必须等第一次返回后才能发出。总等待 = 往返延迟 × 链长。
+vLLM 用两张表描述「哪个逻辑专家有几份、每份在哪」：
 
-所以分析一个延迟受限的 kernel 时，关键是数**关键路径上有几次串行的访存往返**，而不是数总共有几次访存。
+![映射表和放置计算](images/fig_mapping.svg)
 
-### 1.4 为什么这个 kernel 是延迟受限的
+- `replica_count[E]`：每个逻辑专家有几个副本。专家 17 有 3 个。
+- `logical_to_physical_map[E, R+1]`：每个副本对应哪个物理 slot。专家 17 的三个副本在 slot 20（GPU0）、135（GPU2）、260（GPU5），没有用到的位置填 -1。
 
-DEP8 decode 时每卡 132 / 198 行，top-k kernel 就只有 132 / 198 个 workgroup，每个只有 1 个 wave。MI355X 有 256 个 CU，所有 wave 一次就能全部铺上，不存在排队。于是：
+### 1.4 「放置」：每个 token 用哪一个副本？
+
+router 选出逻辑专家 17 之后，还要决定这个 token 去哪个副本，这一步叫 **放置（placement）**。vLLM 的规则（`eplb_map_and_record`）是按 token 的行号 `t` 做哈希：
 
 $$
-T_\text{kernel} \approx T_\text{launch} + T_\text{一个 wave 的关键路径}
+\text{slot} = \text{map}\big[17,\ \text{hash}(t) \bmod 3\big],\qquad \text{hash}(t) = (t \times 2654435769) \bmod 2^{32}
 $$
 
-吞吐（带宽、ALU 利用率）在这里几乎不起作用，起作用的是单个 wave 从开始到结束要串行等待多少次。README 中这个 top-k launch 本身约 3.6 us。EPLB 放置接在它的尾部，正好加长了这条关键路径。
+2654435769 ≈ 2³² / 黄金分割比，是 Knuth 提出的乘法哈希常数。它能让连续的行号被打散得很均匀。上图下半部分是真实计算出来的例子：
+- 第 1 行 → hash % 3 = 0 → 第 0 份 → slot 20（GPU0）；
+- 第 3 行 → hash % 3 = 2 → 第 2 份 → slot 260（GPU5）。
 
-### 1.5 GPU 没有整数除法指令
+放置还有第二个任务：**记账**。打开 `record` 时，每做一次放置，就给该 slot 的计数器 `expert_load[slot]` 加 1。EPLB 过一段时间会根据这些计数重新安排副本。`unpadded` 告诉 kernel 前多少行是真实 token，后面的 padding 行不计入。
 
-CDNA 没有整数除法和取模的硬件指令。编译器会把 `a % b` 展开成「浮点倒数近似 + 牛顿迭代 + 乘法修正」：
-- 32 位版本约 15–20 条指令；
-- 64 位版本要拼出 64 位乘法，约 100 条。
+> **这和本次优化的关系**：放置要先查 `replica_count`，算一次取模，再查 `map`，最后给计数器加 1。这几步一步接一步，后一步要用前一步的结果。
 
-LLVM 还有一个 **BypassSlowDivision** 优化：对 64 位除法先在运行时检查两个操作数的高 32 位是否都为 0。都为 0 就跳到 32 位快路径，否则走 64 位慢路径。第 4 章会看到它在旧代码里实际生效了。
+### 1.5 GPU 是怎么执行的：CU、wave 和 lane
+
+![GPU 执行层级](images/fig_gpu_hierarchy.svg)
+
+- MI355X 有 **256 个 CU**（Compute Unit，计算单元），可以理解为 256 个独立的小车间。
+- GPU 程序（kernel）被分成很多 **workgroup**，每个 workgroup 被分配到一个 CU 上运行。
+- 在 AMD GPU 上，一个 workgroup 由若干个 **wave** 组成。一个 wave 有 **64 个 lane**（可以理解为 64 个线程），它们**同时执行同一条指令**，但各自处理自己寄存器里的数据。这种方式叫 SIMD。
+
+这个 top-k kernel 的设计很简单：**一个 token 交给一个 wave**。132 行就启动 132 个 wave，每个 wave 占一个 CU，256 个 CU 一次就能全部装下，没有任何排队。
+
+> **关键洞察**：既然所有 wave 同时开跑、同时结束，那么 kernel 用时 ≈ 启动开销 + **一个 wave 从头到尾的时间**。要让 kernel 变快，就得缩短「一个 wave 要走的那条路」。这条路叫 **关键路径**。
+
+### 1.6 一个 wave 怎么选出 top-6
+
+![一个 wave 选 top-6](images/fig_wave_topk.svg)
+
+384 个专家平均分给 64 个 lane，每个 lane 管 6 个**连续**的专家：lane 0 管 0–5，lane 2 管 12–17，……，lane 63 管 378–383。入口处，每个 lane 把自己 6 个专家的 GEMM 结果和 6 个 bias 读进寄存器。
+
+然后做 6 轮「选最大」，每一轮：
+1. **lane 内比较**：每个 lane 在自己的 6 个候选里找最大的，记下是第几个（`bi`）。
+2. **跨 lane 比较**：64 个 lane 之间比出全 wave 最大的值，找到持有它的 lane（`win`）。这一步用 DPP 指令让 lane 之间直接交换数据，几步就能比完。
+3. **广播**：用 `v_readlane` 指令从赢家 lane 把「专家编号、权重」读出来，所有 lane 都能看到。
+4. **存放**：第 k 轮的结果放在 lane k，所以 6 轮之后 lane 0..5 各拿着一个选中的专家。
+5. **划掉**：赢家把这个候选设成负无穷，下一轮就不会再选中它。
+
+`v_readlane`（read lane）的作用是**把某一个 lane 寄存器里的值复制出来，给整个 wave 用**，就像老师点名让某个同学把答案念给全班听。
+
+注意第 3 步取权重的方式：赢家 lane 先在自己的 6 个 bias 里按 `bi` 挑出对应的那个，算好权重，再通过 `readlane` 广播出来。**优化 A 就是照搬这个现成的做法。**
+
+### 1.7 内存延迟：发出读请求后不用干等，但「用的时候」必须等
+
+GPU 从显存或缓存读数据要花几百个时钟周期。AMD GPU 的处理方式是：
+- 读指令（`buffer_load`）**发出后 wave 不停下来**，继续执行后面不依赖这个数据的指令；
+- 到了真正要用这个数据的地方，编译器会插一条 `s_waitcnt` 指令，在那里等数据返回。
+
+由此得出一个非常重要的规律：
+
+![访存延迟与依赖](images/fig_latency.svg)
+
+- **互不相关的几次读**可以一起发出、同时在路上，总共只等大约一次往返的时间。
+- **有依赖的读**（第二次读的地址要用第一次读回来的数算出来）只能排队：第一次读回来，算出地址，才能发第二次。等待时间翻倍。
+
+> **类比**：网购时一次下单 3 件，3 件同时在路上；但如果要等第 1 件到货、看了说明书才知道第 2 件该买什么，就得等两轮快递。
+
+所以分析这种小 kernel 时，要数的是 **关键路径上有几次「排队等内存」**，而不是一共读了几次。
+
+### 1.8 GPU 上的整数除法很贵
+
+GPU 有很快的乘法和加法，但**没有整数除法和取模指令**。编译器会把 `a % b` 翻译成一长串指令：先用浮点数求倒数的近似值，再迭代修正。
+- 32 位取模：约 15–20 条指令。
+- 64 位取模：要用 32 位指令拼出 64 位乘法，约 100 多条。
+
+编译器（LLVM）还有一个优化叫 **BypassSlowDivision**：遇到 64 位除法时，先在运行时检查两个数的高 32 位是不是都为 0。如果是，就跳到 32 位的快速版本。这一点在第 4 章会派上用场。
+
+### 1.9 atomic：多人同时改一个数，必须排队
+
+![atomic](images/fig_atomic.svg)
+
+记账时，很多 wave 可能同时要给同一个计数器 `expert_load[20]` 加 1。如果大家都「读出来、加 1、写回去」，两个 wave 同时读到 5、各自写回 6，就少记了一次。**atomic add（原子加）** 保证「读-加-写」作为一个整体完成，不会被打断。代价是：**对同一个地址的 atomic 必须一个接一个地执行**。
+
+> **这和本次优化的关系**：atomic 是放置的最后一步，第 7 章会看到，改完之后剩下的开销大部分在这里。
 
 ---
 
-## 2. 基线：改动前的尾部长什么样
+## 2. 问题：改前 top-k 之后要「等两次内存」
 
-### 2.1 代码（`d9bb8c7`）
+### 2.1 改前的代码
 
-`amd_kernels/moe/router_sqrtsoftplus_top6_h5120_e384/kernel.py` 的 `_eplb_place` 在 6 轮 argmax **之后**才被调用：
+`amd_kernels/moe/router_sqrtsoftplus_top6_h5120_e384/kernel.py`（`d9bb8c7`）里，放置函数 `_eplb_place` 在 6 轮选择**全部结束后**才被调用：
 
 ```python
 def _eplb_place(out_id, keep, t, arg_map, arg_rc, arg_rec, arg_unpad, i32_stride, i32_nphys, eplb):
     valid = keep & (out_id >= 0) & (out_id < E)
     sid = valid.select(out_id, fx.Int32(0))
     ...
-    rc = fx.Int32(buffer_ops.buffer_load(rcr, sid * 2, ...))          # ① 依赖 out_id 的加载
+    rc = fx.Int32(buffer_ops.buffer_load(rcr, sid * 2, ...))          # ① 查副本数：地址依赖 out_id
     valid = valid & (rc > 0)
     rc = valid.select(rc, fx.Int32(1))
     slot = fx.Int32(((fx.Int64(t) * fx.Int64(KNUTH)) & 0xFFFFFFFF) % fx.Int64(rc))   # ② 64 位取模
-    phys = fx.Int32(buffer_ops.buffer_load(mr, (sid * i32_stride + slot) * 2, ...))  # ③ 依赖 slot 的加载
+    phys = fx.Int32(buffer_ops.buffer_load(mr, (sid * i32_stride + slot) * 2, ...))  # ③ 查映射表：地址依赖 slot
     ...
-    count = (buffer_load(rr, 0, dtype=fx.Int8) != 0) & ...            # ④ record 标志此时才加载
+    count = (buffer_load(rr, 0, dtype=fx.Int8) != 0) & ...            # ④ 到这里才读 record
     if eplb == 2:
-        count = count & (t < buffer_load(ur, 0, ...))                  # ④ unpadded 同上
+        count = count & (t < buffer_load(ur, 0, ...))                  # ④ 和 unpadded
     return phys, count
 ```
 
-依赖关系：
+用例子走一遍，lane 0 拿到了专家 17：
 
-```mermaid
-flowchart LR
-    A["6 轮 argmax 结束<br/>lane k 得到 out_id"] --> B["① load replica_count[id]"]
-    B -->|"等一次访存往返"| C["② 64 位 hash % rc<br/>（含运行时分支）"]
-    C --> D["③ load map[id, slot]"]
-    D -->|"再等一次访存往返"| E["atomic add load[phys]"]
-    C --> F["④ load record / unpadded"]
-    F --> E
-    style B fill:#ffcdd2
-    style C fill:#ffcdd2
-    style D fill:#ffcdd2
+```text
+6 轮选择结束，lane 0: out_id = 17
+① 读 replica_count[17]               ← 地址里有 17，只能现在才发出；等…… 读回 3
+② slot = hash(3) % 3 = 2              ← 64 位取模
+③ 读 map[17][2]                       ← 地址里有 slot，只能现在才发出；再等…… 读回 260
+④ 读 record（顺便和 ③ 一起发出）
+⑤ expert_load[260] += 1（atomic），写出 phys = 260
 ```
 
-**top-k 之后有两次串行的访存往返，中间夹着一段取模。**
+**top-k 之后，关键路径上有两次「排队等内存」（① 和 ③），中间还夹着一段取模。**
 
-### 2.2 review 意见
+### 2.2 review 怎么说
 
-whx-sjtu 在 `kernel.py:199` 指出：132/198 行时这个 launch 是延迟受限的，这条依赖链很可能就是 EPLB 额外 +0.9/+1.3 us 的主要来源。他建议了三处便宜的改动，也就是本文的 A、B、C。
+whx-sjtu 在 review 中指出：132/198 行时这个 kernel 是延迟受限的（就是 1.5 节说的情况），这条「查副本数 → 取模 → 查映射表 → atomic」的依赖链很可能就是 EPLB 多出 +0.9/+1.3 us 的主要原因。他建议了三处便宜的改动，就是本文的 A、B、C。
 
-### 2.3 基线数字
+### 2.3 改前的数字
 
-测量方法：MI355X GPU 0，脚本 `data/bench_router_eplb.py`。
-- 40 个 router 层录成一张 CUDA graph 回放，每层的输入和 EPLB 表各自独立，gate 是 shuffled 布局。
+测量方法：
+- 硬件：MI355X 的 GPU 0；脚本 `data/bench_router_eplb.py`。
+- 40 个 router 层录成一张 CUDA graph 反复回放（模拟一个 decode step 里的 40 个 MoE 层），gate 用 shuffled 布局。
+- 每层的 EPLB 开销 = 带 `eplb` 的 router 时间 − 不带 `eplb` 的 router 时间，单位 us/层。
 - 每层计时取 5 次的中位数。
-- 「EPLB 开销」= `router_topk(..., eplb=...)` 减去不带 eplb 的 router，单位 us/层。
 
 | 行数 | record 开 | record 关 |
 |---:|---:|---:|
@@ -168,36 +219,27 @@ whx-sjtu 在 `kernel.py:199` 指出：132/198 行时这个 launch 是延迟受�
 | 198 | +1.17 | +0.56 |
 | 1024 | +4.67 | +0.57 |
 
-来源：本会话的测量输出，汇总在 `vllm-work-files/tasks/dsv41_flash_eplb_place_vec/results/pr52_review_fixes.md`。作为参照，vLLM 自己单独的放置 kernel（已向量化，#75188）在同样条件下是 +3.36 / +3.58 us。
+作为对照，vLLM 自己单独的放置 kernel（已经向量化过，#75188）在同样条件下要 +3.36 / +3.58 us。所以把放置融合进 router 本身已经很划算，这次是在此基础上再抠一点。数据汇总在 `vllm-work-files/tasks/dsv41_flash_eplb_place_vec/results/pr52_review_fixes.md`。
 
 ---
 
-## 3. 优化 A：replica count 随 bias 预加载，用 `readlane` 选取
+## 3. 优化 A：副本数跟着 bias 一起预加载
 
-### 3.1 Motivation
+### 3.1 为什么要改
 
-① `load replica_count[id]` 的地址依赖 `out_id`，而 `out_id` 要等第 k 轮 argmax 结束才知道。这次加载只能放在 top-k 之后，于是成了关键路径上的第一次往返。
+第 ① 步「读 `replica_count[17]`」必须等选出专家 17 之后才能发出，因为地址里有 17。
 
-换个角度看：**每个 lane 负责的专家是固定的**（lane l 负责 6l..6l+5），它们的副本数和要选出哪个专家无关，可以一开始就读进来。这和 bias 完全一样：bias 也是每个 lane 先读自己 6 个专家的值，选中时再从赢家 lane 取出。
+但换个角度想：**lane 2 负责专家 12–17，这是固定的。** 不管最后选中谁，lane 2 手里那 6 个专家的副本数都不会变。那为什么不在一开始，和读 bias 的同时，就把这 6 个副本数也读进来呢？
+
+这正是 bias 的做法：bias 也是每个 lane 先读进自己 6 个专家的值，选中时再从赢家 lane 取出来（1.6 节第 3 步）。
+
+> **类比**：考试前把可能用到的 6 个公式全抄在草稿纸上，用时直接看，不必等到做题时再去翻书。
 
 ### 3.2 怎么做的
 
-**思路**：把「选中后再去内存里查」改成「先把自己那份全部读进寄存器，选中时从赢家寄存器里取」。
+![优化 A 示意](images/fig_preload.svg)
 
-```mermaid
-flowchart TB
-    subgraph Before["改前"]
-        b1["入口：partials, bias"] --> b2["6 轮 argmax"] --> b3["load rc[out_id]"] --> b4["取模"] --> b5["load map"] --> b6["atomic"]
-    end
-    subgraph After["改后"]
-        a1["入口：partials, bias,<br/>rc[6l..6l+5], record, unpadded"] --> a2["6 轮 argmax<br/>每轮多一个 readlane 取 rc"] --> a4["取模（32 位）"] --> a5["load map"] --> a6["atomic"]
-    end
-    style b3 fill:#ffcdd2
-    style a1 fill:#c8e6c9
-    style a2 fill:#c8e6c9
-```
-
-**① 入口预加载**（新函数 `_eplb_preload`）：
+**第一步：入口预加载**（新函数 `_eplb_preload`）
 
 ```python
 def _eplb_preload(lane, epl, arg_rc, arg_rec, arg_unpad, eplb):
@@ -209,63 +251,71 @@ def _eplb_preload(lane, epl, arg_rc, arg_rec, arg_unpad, eplb):
     ...
 ```
 
-逐行解释：
-- `replica_count` 是 int64。一个 lane 的 6 个专家是连续的 6 × 8 = 48 字节，正好 3 次 16 字节（dwordx4）向量加载。top-3 包每个 lane 只有 2 个专家，16 字节，1 次加载。
-- 偏移以 int32 为单位：lane l 从第 `l × 12` 个 int32 开始，第 j 次加载往后再偏 `4j`。
-- 每个 int64 的值只取低 32 位（小端序下排在前面），所以第 i 个专家的值是第 `i // 2` 个向量里的第 `2 × (i % 2)` 个元素。值小于 2³¹，丢掉高位不会出错。
-- 实际 ISA 中编译器发现每个向量的第 4 个元素（第二个 int64 的高位）没被用到，把它缩成了 `buffer_load_dwordx3`（见 `data/isa_full_new.s`，入口处的三条 `buffer_load_dwordx3 ... offset:0/16/32`）。
+逐行看：
+- `replica_count` 在 vLLM 里是 int64（8 字节）。一个 lane 的 6 个专家是连续的 48 字节，正好用 3 次「一次读 16 字节」的向量读取（`vec_width=4` 个 int32）。
+- 地址以 int32（4 字节）为单位：lane l 从第 `l × 12` 个 int32 开始，第 j 次再往后偏 `4j` 个。
+- 副本数不会超过 2³¹，只需要 int64 的低 32 位。在小端序的内存里，低 32 位排在前面，所以第 i 个专家的值是第 `i // 2` 次读取结果里的第 `2 × (i % 2)` 个元素。
+- 编译器还更进一步：它发现每次读的第 4 个 int32（第二个 int64 的高位）根本没用，把读取缩成了 12 字节（汇编里是 `buffer_load_dwordx3`）。
+- top-3 包每个 lane 只有 2 个专家，16 字节，一次读完。
 
-**② 每轮 argmax 后用 `readlane` 取出**（与权重 `w` 完全同构）：
+**第二步：每轮选完，和权重一样用 `readlane` 取出**
 
 ```python
-w = fx.Int32(fx.rocdl.readlane(T.i32, (mv - bsel).bitcast(fx.Int32), win)).bitcast(fx.Float32)
+w = fx.Int32(fx.rocdl.readlane(T.i32, (mv - bsel).bitcast(fx.Int32), win)).bitcast(fx.Float32)   # 原有：取权重
 if const_expr(eplb):
     rsel = rcs[0]
     for i in range_constexpr(1, EPL):
-        rsel = (bi == i).select(rcs[i], rsel)       # lane 内：按 bi 选出候选专家的副本数
+        rsel = (bi == i).select(rcs[i], rsel)       # lane 内：按 bi 挑出候选专家的副本数
     out_rc = (lane == k).select(fx.Int32(fx.rocdl.readlane(T.i32, rsel, win)), out_rc)  # 广播赢家的，存到 lane k
 ```
 
-- `bi` 是每个 lane 内部最大候选的下标，和选 `bsel`（bias）时用的是同一个。
-- `readlane(rsel, win)` 取的是赢家 lane 的那个值，正好就是本轮选中专家的副本数。
-- 第 k 轮的结果放进 lane k 的 `out_rc`，和 `out_id`、`out_w` 的约定一致。
+用例子走一遍：某一轮里 lane 2 的第 5 个候选（专家 17）赢了。
+1. lane 2 内部：`bi = 5`，所以 `rsel = rcs[5] = 3`。其他 lane 的 `rsel` 是它们各自的候选值，但这一轮用不到。
+2. `readlane(rsel, win=2)` 把 lane 2 的 3 读出来，广播给全 wave。
+3. 如果这是第 0 轮，就存进 lane 0 的 `out_rc`。
+
+6 轮结束时，lane 0..5 不仅知道自己的专家编号，**也已经知道它有几个副本**，不用再去内存里查。
 
 **代价**：
-- 每轮多 5 次 `v_cndmask`（select）、1 次 `v_readlane`、1 次 select，6 轮约 40 条 VALU（估算）。readlane 总数从 18 次增加到 24 次（ISA 计数）。
-- 多占几个寄存器：VGPR 从 63 增加到 68（ISA 中的 `.vgpr_count`），对一个 wave/CU 的 kernel 没有占用率影响。
+- 每轮多 5 条选择指令、1 条 `readlane` 和 1 条赋值，6 轮共约 40 条指令（估算）。readlane 的总数从 18 增加到 24（汇编计数）。
+- 寄存器从 63 个增加到 68 个（汇编里的 `.vgpr_count`）。这个 kernel 每个 CU 只跑一个 wave，多用几个寄存器没有影响。
 
-### 3.3 正确性
+### 3.3 会不会算错？
 
-- 两个包 164 个测试全部通过，与 `eplb_place_reference`（vLLM `eplb_map_and_record` 的 torch 版本）逐位一致，覆盖 padding 行、record 开关、unpadded 计数、副本数为 0、4 副本的热点专家，以及在 CUDA graph 回放之间原地改表。
-- 原地改表这一项尤其重要：预加载读的仍然是每次 launch 时的表内容，不是捕获时的快照，所以动态 EPLB 改写 `replica_count` 之后照样正确。
+- 两个包的 164 个测试全部通过。kernel 的输出和 `eplb_place_reference`（vLLM 放置规则的 torch 版本）逐位一致。测试覆盖了 padding 行、record 开关、unpadded、副本数为 0、一个专家有 4 个副本等情况。
+- 一个容易担心的点：预加载会不会读到「旧的」副本数？不会。动态 EPLB 会在两次 CUDA graph 回放之间原地修改这张表，而预加载是每次 kernel 运行时现读的。测试里专门有一项是「回放之间原地改表，再检查结果」。
 
-### 3.4 效果
+### 3.4 省了什么
 
-三处改动没有单独测量，合计效果见第 6 章。从 ISA 看，A 去掉的是**一次完整的串行访存往返**：旧版那条 `buffer_load_dword v19`（`rc[id]`）紧跟一个 `s_waitcnt vmcnt(0)` 才能开始取模，新版尾部已经没有它了。
+从汇编看，A 去掉了关键路径上的**一整次「排队等内存」**：
+- 改前，top-k 结束后有一条读 `rc[id]` 的指令，后面紧跟着等待（`s_waitcnt vmcnt(0)`），等完才能开始取模；
+- 改后，这条读取挪到了入口，和读 partials、bias 一起在路上。
 
-> **一句话记住**：bias 早就是「先全读、后挑选」，副本数照做就行。表的内容和选哪个专家无关，就不该等选完再去查。
+三处改动加起来的实测收益见第 6 章。按照「每个 wave 都少等了同样的一段时间」的特征来看，A 应该是其中的主要贡献者（推断）。
+
+> **一句话记住**：和选哪个专家无关的数据，就不要等选完再去查。
 
 ---
 
-## 4. 优化 B：32 位无符号取模替代 64 位有符号取模
+## 4. 优化 B：64 位取模换成 32 位无符号取模
 
-### 4.1 Motivation
+### 4.1 为什么要改
 
-旧代码为了和 vLLM 的 Python/Triton 语义逐字对应，写成了 64 位：
+改前的代码为了和 vLLM 的 Python 版本写法一致，用的是 64 位：
 
 ```python
 slot = fx.Int32(((fx.Int64(t) * fx.Int64(KNUTH)) & fx.Int64(0xFFFFFFFF)) % fx.Int64(rc))
 ```
 
-64 位有符号取模（`srem i64`）没有硬件指令。旧版 ISA（`data/isa_tail_old.s`）里，最后一个 `v_readlane` 之后有一段约 110 条指令的 64 位取模展开，满屏 `v_mad_u64_u32`、`v_addc_co_u32`、`v_subb_co_u32`。
+按 1.8 节，64 位取模在 GPU 上要一百多条指令。但这里的数值范围其实很小：
+- `hash = (t × KNUTH) mod 2³²`，一定小于 2³²，32 位无符号整数刚好装得下；
+- 副本数 `rc` 在用之前已经被限定为 0 < rc < 2³¹。
 
-但取值范围其实很窄：
-- `hash = (t × KNUTH) mod 2³²`，一定小于 2³²，32 位无符号就能装下；
-- `rc` 在使用前已被限定为 0 < rc < 2³¹。
-
-在这个范围里，**32 位无符号取模和 64 位有符号取模的结果完全相同**。
+在这个范围里，**32 位无符号取模和 64 位取模的结果完全一样**，没理由用更慢的版本。
 
 ### 4.2 怎么做的
+
+![优化 B 示意](images/fig_division.svg)
 
 ```python
 KNUTH = 2654435769 - 2**32  # floor(2^32 / phi) as int32
@@ -275,65 +325,64 @@ hashed = _arith.MulIOp(fx.as_ir_value(fx.Int32(t)), fx.as_ir_value(fx.Int32(KNUT
 slot = fx.Int32(_arith.RemUIOp(hashed, fx.as_ir_value(rc)).result)
 ```
 
-- **乘法**：32 位整数乘法（`arith.muli`）本身就是对 2³² 回绕的，所以 `t × KNUTH` 的低 32 位就是 `(t × KNUTH) mod 2³²`，不再需要 `& 0xFFFFFFFF`。KNUTH 大于 2³¹，放不进 int32 常量，就写成同一组比特的负数 `2654435769 − 2³²`；对回绕乘法来说两者完全一样。
-- **取模**：用 MLIR 的 `arith.remui`（无符号）。`hashed` 的最高位可能是 1，如果按有符号数理解会被当成负数，取模结果就错了，所以必须用无符号版本。
+这三行里有两个小技巧：
 
-### 4.3 一个诚实的发现：旧代码运行时其实已经走了 32 位快路径
+1. **32 位乘法自动「mod 2³²」**。32 位整数乘法的结果超出范围时，硬件只保留低 32 位，这正好就是 `mod 2³²`。所以不再需要 `& 0xFFFFFFFF`。
 
-细看旧版 ISA，这段 64 位展开前面有一个分支：
+2. **为什么 KNUTH 写成负数**。2654435769 比 int32 能表示的最大值（2³¹ − 1 ≈ 21 亿）还大，没法直接写成 int32 常量。`2654435769 − 2³²` 是一个负数，但它在内存里的 32 个比特和 2654435769 完全相同。乘法只看比特，所以结果不变。
+
+还有一个必须注意的点：**一定要用「无符号」取模（`remui`），不能用有符号的。** 以第 3 行为例：
+- `hash(3) = 3,668,340,011`，最高位是 1；
+- 当成有符号数，它是 −626,627,285，有符号取模 3 得到 **−2**，这是一个错误的、甚至越界的下标；
+- 当成无符号数，取模 3 得到 **2**，正确，对应 slot 260。
+
+### 4.3 一个意外发现：那一百多条指令本来就没执行
+
+我们把改前的 kernel 编译成汇编（`FLYDSL_DEBUG_DUMP_ASM=1`，原文在 `data/isa_tail_old.s`），发现那段 64 位取模前面有一个编译器自动插入的分支（就是 1.8 节说的 BypassSlowDivision）：
 
 ```asm
-v_ashrrev_i32_e32 v2, 31, v19          ; rc 的符号扩展 = 高 32 位
-v_cndmask_b32_e64 v5, 0, v2, s[6:7]
-v_cmp_ne_u32_e64 s[10:11], 0, v5       ; 高 32 位 != 0 ?
+v_ashrrev_i32_e32 v2, 31, v19          ; 算出 rc 的高 32 位
+v_cmp_ne_u32_e64 s[10:11], 0, v5       ; 高 32 位 != 0 吗？
 s_and_saveexec_b64 s[20:21], s[10:11]
-s_xor_b64 s[22:23], exec, s[20:21]
-s_cbranch_execz .LBB0_3                ; 没有 lane 需要 64 位路径就整段跳过
-  ... ~110 条 64 位展开 ...
+s_cbranch_execz .LBB0_3                ; 没有 lane 需要 → 整段跳过
+  ... 约 110 条 64 位取模指令 ...
 s_andn2_saveexec_b64 s[20:21], s[22:23]
 s_cbranch_execz .LBB0_5
-  ... ~18 条 32 位快路径（v_rcp_iflag_f32 / v_mul_hi_u32 ...）...
+  ... 约 18 条 32 位快速取模 ...
 ```
 
-这就是 1.5 节说的 BypassSlowDivision。`rc` 的高 32 位总是 0，所以运行时 exec 掩码为空，**那 110 条指令一条都没有执行**。真正执行的是：
-- 符号扩展；
-- 两次 exec 掩码切换和两次分支判断；
-- 32 位快路径。
+副本数的高 32 位永远是 0，所以那 110 条指令**每次都被跳过**，实际执行的一直是 32 位快速版本。也就是说，B 省下的只是：
+- 判断高位、切换执行掩码、两次跳转；
+- 符号扩展和 64 位寄存器的搬运；
+- 指令缓存的占用（静态代码少了约 110 条：整个 kernel 从 1060 条降到 963 条）。
 
-因此 B 的实际收益比「省掉 100 条指令」小得多，主要省下的是：
-- 分支和 exec 掩码的开销（几条 SALU 加一次跳转）；
-- 符号扩展和 64 位寄存器对的搬运；
-- 指令缓存占用（静态代码少约 110 条；新版整个 kernel 共 963 条，旧版 1060 条，见 ISA 计数）。
+这一项的收益比「省掉 100 条指令」小得多。
 
-新版尾部里，取模已经被编译器挪到 map load 之前、和最后一轮的权重计算交错在一起，单独看不出明显的一段。
+> **常见误区**：在汇编里看到一大段代码，不一定每次都会执行。要先看它是不是在一个可能被跳过的分支里。
 
-> **常见误区**：看到 ISA 里有一大段 64 位除法展开，就以为每次都会执行。要先看它是不是在一个可能被跳过的分支里。
-
-> **一句话记住**：先证明数值范围，再选最窄的整数类型。这里能稳定省下一个分支，但不是数量级的收益。
+> **一句话记住**：先证明数值范围，再选最窄的整数类型。但要用汇编确认真正省掉了什么。
 
 ---
 
-## 5. 优化 C：`record` / `unpadded` 标量在入口加载
+## 5. 优化 C：record 和 unpadded 提前到入口读
 
-### 5.1 Motivation
+### 5.1 为什么要改
 
-`record`（1 字节 bool）和 `unpadded`（int32）都是标量，**和 token、和选中哪个专家都无关**，但旧代码写在 `_eplb_place` 的末尾。旧版 ISA 里，`buffer_load_ubyte v3`（record）在取模算完之后才发出，然后要单独 `s_waitcnt vmcnt(1)` 等它：
+`record`（要不要记账，1 字节）和 `unpadded`（真实 token 有几行，4 字节）是两个标量。**它们和选哪个专家、和哪一行都没有关系。** 但改前的代码把它们写在放置函数的最后，汇编里 `record` 要等取模算完才发出读取：
 
 ```asm
-buffer_load_ubyte v3, off, s[52:55], 0           ; record，取模之后才发出
-v_add_lshl_u32 v1, v1, v2, 3
-buffer_load_dword v1, v1, s[44:47], 0 offen      ; map
+buffer_load_ubyte v3, off, s[52:55], 0           ; 读 record：取模之后才发出
+buffer_load_dword v1, v1, s[44:47], 0 offen      ; 读 map
 s_waitcnt vmcnt(1)                               ; 等 record
-v_readfirstlane_b32 s0, v3
 ...
 s_waitcnt vmcnt(0)                               ; 等 map
 ```
 
-好在它和 map load 几乎同时发出，所以并没有多出一整次往返（两次加载同时在路上）。C 的作用主要是让尾部只剩一个等待对象，并把这次加载彻底移出关键路径。
+好在它和读 map 几乎同时发出，两次读一起在路上（1.7 节），所以并没有多等一整轮。C 的作用是把这次读取彻底移出关键路径，让尾部只剩一个要等的东西。
 
 ### 5.2 怎么做的
 
-两个标量放进 `_eplb_preload`，和 partials、bias、副本数一起在入口发出：
+两个标量的读取挪进 `_eplb_preload`，和 partials、bias、副本数一起在入口发出：
 
 ```python
 rr = buffer_ops.create_buffer_resource_from_addr(arg_rec, num_records_bytes=1)
@@ -344,126 +393,113 @@ if eplb == 2:
     unpad = fx.Int32(buffer_ops.buffer_load(ur, 0, vec_width=1, dtype=fx.Int32))
 ```
 
-`num_records_bytes=1` 加 `Int8` 这一组是 benenzhu 在 #1 里修的：旧代码按 4 字节读 1 字节的 bool，如果它是某个大 tensor 的最后一个元素（例如 `flags[-1]`），就会多读 3 字节，越界。本次只是把这次加载的位置挪到了入口。
+顺带一提，`num_records_bytes=1` 加 `Int8` 这种「按 1 字节读」的写法，是 benenzhu 在 #1 里修的一个 bug：原来按 4 字节读 1 字节的 bool。如果这个 bool 正好是某个 tensor 的最后一个元素，就会多读 3 个字节，越界。C 只是把这次读取挪了位置。
 
-新版 ISA 里，`buffer_load_ubyte v33` 排在第 35 条指令左右，和 partials 的加载挨在一起。这一段本来就要等 partials 返回，record 搭便车，不增加任何等待。
+改后的汇编里，`record` 的读取排在第 35 条指令左右，和 partials 的读取挨在一起。反正那里本来就要等 partials 返回，`record` 搭个便车，不增加任何等待。
 
 ---
 
-## 6. 综合效果
+## 6. 三处合在一起的效果
 
-### 6.1 汇编层面：尾部从两次往返变成一次
+### 6.1 从汇编看：尾部缩短到原来的约四分之一
 
 | | 改前 `d9bb8c7` | 改后 `687afaa` |
 |---|---|---|
-| 整个 top-k kernel 指令数（静态） | 1060 | 963 |
-| 最后一个 `v_readlane` 之后的指令数（静态） | 216 | 59 |
-| top-k 之后的串行访存往返 | 2（`rc[id]` → `map[id, slot]`） | 1（`map[id, slot]`） |
-| 取模 | 64 位，带 BypassSlowDivision 分支 | 32 位 `remui`，无分支 |
-| `record` 加载位置 | 取模之后 | 入口，与 partials 同时 |
-| VGPR | 63 | 68 |
+| 整个 top-k kernel 的指令数（静态） | 1060 | 963 |
+| 最后一个 `readlane` 之后的指令数 | 216 | 59 |
+| top-k 之后「排队等内存」的次数 | 2（`rc[id]`，然后 `map`） | 1（`map`） |
+| 取模 | 64 位，带运行时分支 | 32 位，无分支 |
+| `record` 何时读 | 取模之后 | 入口 |
+| 寄存器（VGPR） | 63 | 68 |
 
-数据来自 `FLYDSL_DEBUG_DUMP_ASM=1`，变体为 `router_sqrtsoftplus_top6_e384_s5_eplb`（132 行、shuffled gate 时用的 `ksp=5`）。尾段原文见 `data/isa_tail_old.s` 和 `data/isa_tail_new.s`，导出脚本是 `data/dump_eplb.py`。
+数据来源：`FLYDSL_DEBUG_DUMP_ASM=1` 导出的 `router_sqrtsoftplus_top6_e384_s5_eplb`（132 行、shuffled gate 时使用的变体）。完整汇编在 `data/isa_full_{old,new}.s`，尾段节选在 `data/isa_tail_{old,new}.s`，导出脚本是 `data/dump_eplb.py`。
 
-新版里，编译器把 map load 提到了最后一轮权重的 `readlane` **之前**，和权重的归一化计算重叠。尾部从 `s_waitcnt vmcnt(0)` 到 `global_atomic_add` 只剩十来条指令。
+改后还有一个惊喜：编译器把「读 map」提前到了最后一轮权重计算**之前**，让它和最后一轮的计算重叠。尾部从等到 map 返回到执行 atomic，只剩十来条指令（见本文开头的示意图）。
 
-下面是关键路径的时间线示意（**不是实测**，长度只表示先后和重叠关系）：
+### 6.2 实测
 
-```mermaid
-gantt
-    title 一个 wave 的尾部（示意，非实测）
-    dateFormat x
-    axisFormat %L
-    section 改前
-    6 轮 argmax             :a1, 0, 60
-    load rc[id] 往返        :crit, a2, after a1, 25
-    64 位取模（走 32 位快路径）:a3, after a2, 8
-    load map + record 往返  :crit, a4, after a3, 25
-    atomic + 写出           :a5, after a4, 6
-    section 改后
-    6 轮 argmax（多 6 个 readlane）:b1, 0, 63
-    load map 往返（与最后一轮重叠）:crit, b2, 58, 25
-    atomic + 写出           :b3, after b2, 6
-```
+测量方法同 2.3 节。
+- record 开：新旧两版交替各跑两轮取平均，同一版本两轮之间最多差 0.05 us。
+- record 关：改后跑两轮（两轮结果相同到 0.01 us），改前跑一轮。
 
-### 6.2 实测：每层 EPLB 开销
-
-同一脚本、同一 GPU。record 开：新旧两版交替各跑两轮，取平均，同一版本两轮之间最多相差 0.05 us。record 关：改后跑两轮（两轮相同到 0.01 us），改前跑一轮。
-
-| 行数 | record 开：改前 | record 开：改后 | 变化 | record 关：改前 | record 关：改后 | 变化 |
-|---:|---:|---:|---:|---:|---:|---:|
-| 132 | +0.84 | **+0.75** | −0.09 | +0.43 | **+0.32** | −0.11（−26%） |
-| 198 | +1.17 | **+1.06** | −0.11 | +0.56 | **+0.44** | −0.12（−21%） |
-| 1024 | +4.67 | +4.73 | 持平（噪声内） | +0.57 | +0.47 | −0.10（−18%） |
+| 行数 | record 开：改前 → 改后 | record 关：改前 → 改后 |
+|---:|---:|---:|
+| 132 | 0.84 → **0.75**（−0.09） | 0.43 → **0.32**（−0.11，−26%） |
+| 198 | 1.17 → **1.06**（−0.11） | 0.56 → **0.44**（−0.12，−21%） |
+| 1024 | 4.67 → 4.73（持平，噪声内） | 0.57 → 0.47（−0.10，−18%） |
 
 ![record 关](images/record_off.svg)
 
-top-3 包（draft 层，`data/bench_router_fused.py`，record 开）：132 / 198 / 1024 行 +0.90 → +0.86、+1.30 → +1.24、+6.21 → +6.13 us/层（两轮平均）。每个 lane 只有 2 个专家，读副本数原本也只要一次，所以收益更小。
+![record 开](images/record_on.svg)
 
-### 6.3 解读：和「省掉一次往返」对得上吗
+top-3 包（draft 层，`data/bench_router_fused.py`，record 开，两轮平均）：132 / 198 / 1024 行分别为 +0.90 → +0.86、+1.30 → +1.24、+6.21 → +6.13 us/层。每个 lane 只有 2 个专家，改前读副本数也只要一次，所以收益更小。
 
-- record 关时，三种行数都稳定省下约 **0.10–0.12 us/层**，和行数无关。这正是「关键路径上少一次串行访存往返」应有的特征：每个 wave 省同样一段延迟，而所有 wave 是并行的。
-- 0.11 us 在约 2.4 GHz 下约 260 个周期，量级和一次命中 L2 或 MALL 的访存往返相当（估算）。`replica_count` 表只有 3 KB，40 层反复回放，大概率命中缓存。
-- 原 review 估计这条链是「+0.9/+1.3 us 中的大头」。实测下来，映射链（record 关）在改前只占 0.43/0.56 us，**大头其实是 atomic**（见第 7 章）。所以总开销只降了约 10%。
+### 6.3 这些数字说明了什么
+
+- **record 关时，三种行数都稳定省了约 0.1 us**，和行数几乎无关。这正好符合「每个 wave 少等了同一段时间，而所有 wave 是同时跑的」（1.5 节），也就是 A 去掉了一次「排队等内存」。
+- 0.1 us 在约 2.4 GHz 的频率下大约是 260 个时钟周期，和一次命中缓存的内存往返是同一个量级（估算）。副本数表只有 3 KB，40 层反复回放，大概率命中缓存。
+- review 原本猜测这条依赖链是 +0.9/+1.3 us 里的大头。实测发现，映射链在改前只占 0.43 / 0.56 us，**一半以上其实是 atomic**。所以总开销只降了约 10%。
 
 ---
 
-## 7. 剩下的开销：计 load 的 atomic
+## 7. 剩下的开销：atomic 记账
 
-### 7.1 怎么得出的
+### 7.1 怎么拆出来的
 
-同一份代码，`record` 开和关的唯一区别是要不要执行 `global_atomic_add`（关的时候整段被 `s_cbranch_execz` 跳过）。两者相减就是 atomic 的代价：
+同一份代码，`record` 开和关的唯一区别，就是要不要执行最后的 atomic 加 1（关的时候这段代码整段跳过）。所以两者相减就是 atomic 的代价：
 
 | 行数 | record 开 | record 关 | atomic 部分 |
 |---:|---:|---:|---:|
-| 132 | +0.75 | +0.32 | **≈ 0.43** |
-| 198 | +1.06 | +0.44 | **≈ 0.62** |
-| 1024 | +4.73 | +0.47 | **≈ 4.26** |
+| 132 | 0.75 | 0.32 | **≈ 0.43** |
+| 198 | 1.06 | 0.44 | **≈ 0.62** |
+| 1024 | 4.73 | 0.47 | **≈ 4.26** |
 
-（改后 `687afaa` 的数据；改前同样是 0.41 / 0.61 / 4.10，说明本次改动没有碰这部分。）
+（改后 `687afaa` 的数据。改前算出来是 0.41 / 0.61 / 4.10，差别在噪声范围内，说明这次没有动到 atomic。）
 
-### 7.2 为什么 atomic 贵，而且随行数迅速变贵
+### 7.2 为什么行数越多，atomic 越贵
 
-- **atomic 在 L2 执行，同一地址只能串行。** 每个 token 选 6 个不同专家，每次选择都要对 `expert_load[phys]` 加 1。1024 行一共 6144 次 atomic，落到 392 个物理 slot 上，平均每个 slot 约 16 次；热门专家的 slot 更多。同一地址的 atomic 在 L2 里排队依次执行（估算）。
-- **kernel 结束前要等所有写操作完成。** `global_atomic_add` 不返回值，wave 发出后不用等它；但 kernel 要等全部写操作对设备可见才算结束，所以排在最后的 atomic 决定了 kernel 的结束时间。
-- **draft 层（top-3、128 专家、136 个 slot）更明显。** 1024 行时 3072 次 atomic 落在 136 个 slot 上，平均每个约 23 次，所以总开销（+6.1 us）比 top-6（+4.7 us）还大，虽然 atomic 总数只有一半。这一点和「同地址竞争」的解释一致（推断）。
-- 132/198 行时竞争少，atomic 的代价主要是在关键路径末尾多了一次写操作，所以约 0.4–0.6 us。
+回到 1.9 节的图：
+- **对同一个计数器的加 1 只能排队。** 1024 行时一共有 1024 × 6 = 6144 次加 1，分到 392 个 slot 上，平均每个 slot 要排约 16 次；热门专家的 slot 排得更长（估算）。
+- **kernel 要等所有 atomic 都完成才算结束。** atomic 加 1 不需要返回值，wave 发出后不用等它；但整个 kernel 要等所有写操作完成才能结束，所以排在最后的那次 atomic 决定了结束时间。
+- **draft 层（top-3）更挤。** 1024 行只有 3072 次加 1，但只有 136 个 slot，平均每个 slot 约 23 次。所以它的总开销（+6.1 us）比主模型层（+4.7 us）还大，虽然 atomic 总数只有一半。这和「同一地址排队」的解释一致（推断）。
+- 132/198 行时排队不严重，atomic 的代价主要是关键路径末尾多了一次写操作，约 0.4–0.6 us。
 
-> **注意**：这部分开销不是「融合进 router」带来的新成本。vLLM 单独的放置 kernel 同样要做这些 atomic，它的 +3.4 us 里也包含这一项。把放置融进 router 省掉的是一次 launch 和映射链。
+> **注意**：这部分开销不是「把放置融合进 router」带来的。vLLM 单独的放置 kernel 同样要做这些 atomic，它的 +3.4 us 里也包含这一项。融合省掉的是一次 kernel 启动和映射链。
 
-### 7.3 能不能再降（后续方向，均未实现、未测量）
+### 7.3 还能怎么降（后续方向，都没有实现和测量）
 
-- **先在 workgroup 内聚合，再做全局 atomic**：一个 workgroup 处理多个 token，先在 LDS 里做直方图，每个 slot 只发一次 global atomic。代价是要改这个 kernel「一个 wave 一个 token」的结构。
-- **只在 EPLB 需要统计的步骤打开 `record`**：vLLM 的 `record` 是一个设备端标志，可以在不需要统计负载的 step 关掉。这样开销就降到 record 关的 0.3–0.4 us。这是 vLLM 侧的策略问题。
-- **不在线计数**：只写出 physical id，需要时再从 `topk_ids` 统计。这会把统计挪到别的 kernel，需要评估总收益。
+- **先在小组内合并，再统一加**：让一个 workgroup 处理多个 token，先在片上共享内存（LDS）里把计数加好，每个 slot 只做一次全局 atomic。代价是要改掉「一个 wave 一个 token」的结构。
+- **不需要记账的时候关掉 `record`**：`record` 是一个 GPU 上的开关，vLLM 可以只在需要统计负载的 step 打开它。关掉时开销就只剩 0.3–0.4 us。这是 vLLM 侧的策略问题。
+- **事后统计**：放置时只写出物理 slot，等需要时再根据 `topk_ids` 统一计数。这样就把计数挪到了别的 kernel，需要评估总收益。
 
 ---
 
-## 8. 踩过的坑与被否决的方案
+## 8. 这次学到的几点
 
-- **原以为 64 位取模是大头。** ISA 显示 BypassSlowDivision 已经在运行时走了 32 位快路径。B 的收益主要来自去掉分支，而不是去掉那 110 条指令。
-- **原以为这条依赖链是 EPLB 开销的主体。** 用 record 开关相减，才发现 atomic 占了一半以上（132/198 行）乃至九成（1024 行）。如果当时先做这个拆分，会更早知道这次改动的收益上限大约是 0.1 us/层。
-- **benchmark 要交替运行。** 收益只有 0.1 us，和噪声在同一量级，所以新旧两版交替、各跑两轮。同一版本两轮之间最多差 0.05 us，而 record 关时的差值（0.10–0.12 us）在三种行数下方向一致，结论才可信。
-- **测试要能抓住回退。** 为了确认新测试真的覆盖了 `rc > 2`，临时把 kernel 里的 `rc` 钳到 2，新测试失败 21 个，再恢复。这和性能无关，但它保证了上面的优化没有悄悄改变结果。
+1. **小 kernel 看「等几次」，不看「算几条」。** 132 个 wave 同时跑，kernel 用时由单个 wave 的关键路径决定。少等一次内存（约 260 个周期），胜过少算几十条指令。
+2. **汇编会告诉你真相。** 看起来很重的 64 位取模，运行时其实已经走了快路径。不看汇编，就会高估 B 的收益。
+3. **先拆分开销，再决定优化什么。** 如果一开始就用 record 开关做减法，就会知道映射链只占一半左右，这次改动的收益上限约 0.1 us/层。
+4. **收益只有 0.1 us 时，测量要格外小心。** 新旧版本交替运行、各跑多轮、看结果在不同行数下方向是否一致，结论才可信。
+5. **测试要能抓住错误。** 为了确认新测试真的覆盖了「副本数大于 2」，我们故意把 kernel 里的副本数改成最多 2，新测试有 21 个失败，再改回来。这和性能无关，但它保证了上面的优化没有悄悄改变结果。
 
 ---
 
 ## 9. 思考题
 
-1. 为什么副本数可以预加载，而映射表 `map[id, slot]` 不能用同样的方法预加载？
-2. 如果把 `KNUTH` 写成正数 `2654435769` 并用 `fx.Int32` 构造，会发生什么？为什么负数写法是对的？
-3. 把 `remui` 换成 `remsi`（有符号），哪些行会算错？
-4. 为什么 record 关时三种行数省下的时间几乎一样（约 0.1 us），而不是随行数增加？
-5. 1024 行时 draft 层（top-3）的 atomic 总数只有主模型层（top-6）的一半，为什么开销反而更大？
+1. 为什么副本数可以预加载，而映射表 `map[17][slot]` 不能用同样的方法预加载？
+2. 如果把 `KNUTH` 写成正数 2654435769 并直接构造 int32，会发生什么？为什么负数写法是对的？
+3. 第 3 行（hash = 3,668,340,011）用有符号取模会算出什么？会带来什么后果？
+4. 为什么 record 关时，三种行数省下的时间几乎一样（约 0.1 us），而不是行数越多省得越多？
+5. 1024 行时，draft 层的 atomic 总数只有主模型层的一半，为什么开销反而更大？
 
 <details>
 <summary>参考答案</summary>
 
-1. 一个 lane 的副本数只有 6 个 int64（48 字节），和选中谁无关，读进寄存器很便宜。映射表每个专家有 R+1 = 9 列，要读哪一列取决于 `hash(t) % rc`，而 rc 要等选中专家后才知道。全读的话每个 lane 要 6 × 9 × 8 = 432 字节，寄存器放不下，也不划算。
-2. 2654435769 大于 int32 的最大值 2³¹−1，构造 int32 常量会溢出或报错。`2654435769 − 2³²` 和它的 32 位二进制完全相同，32 位回绕乘法只看比特，所以结果一样。
-3. hash 的最高位为 1 的行（约一半的行号）。有符号取模会把这样的 hash 当成负数，余数为负或者与 vLLM 的结果不同，最后读到错误的列，甚至越界。
-4. 每个 wave 都是少了同一段关键路径（一次访存往返），而所有 wave 并行执行，kernel 时间约等于一个 wave 的关键路径，和 wave 的个数关系不大。
-5. 它的 3072 次 atomic 集中在 136 个 slot 上（每个约 23 次），主模型层的 6144 次分散在 392 个 slot 上（每个约 16 次）。同一地址的 atomic 要串行执行，单个 slot 上排的队越长，越晚结束。
+1. 一个 lane 的 6 个副本数只有 48 字节，而且和选中谁无关，读进寄存器很便宜。映射表每个专家有 9 列，读哪一列取决于 `hash(t) % rc`，要等选中专家后才知道。如果全部预加载，每个 lane 要读 6 × 9 × 8 = 432 字节，寄存器放不下，也不划算。
+2. 2654435769 超出了 int32 的范围（最大约 21.47 亿），会溢出或报错。`2654435769 − 2³²` 和它的 32 位二进制完全相同，32 位乘法只看比特，所以结果一样。
+3. 当成有符号数是 −626,627,285，有符号取模 3 得 −2。用 −2 去查映射表，会读到错误的位置甚至越界，最后 token 被送到错误的专家副本，记账也会出错。
+4. 每个 wave 都少了同一段关键路径（一次内存往返），而所有 wave 是同时跑的，kernel 用时约等于一个 wave 的时间，所以和 wave 的个数关系不大。
+5. 它的 3072 次加 1 集中在 136 个 slot 上（每个约 23 次），主模型层的 6144 次分散在 392 个 slot 上（每个约 16 次）。同一个地址的 atomic 要排队，每个 slot 的队越长，最后一个完成得越晚。
 
 </details>
 
@@ -475,12 +511,12 @@ top-3 包（draft 层，`data/bench_router_fused.py`，record 开）：132 / 198
 
 | 文件 | 函数 / 位置 | 作用 |
 |---|---|---|
-| `amd_kernels/moe/router_sqrtsoftplus_top6_h5120_e384/kernel.py` | `_eplb_preload` | 入口加载副本数、`record`、`unpadded` |
-| 同上 | `compile_router_topk` 的 top-k 循环 | 每轮 `rsel` 加 `readlane` 得到 `out_rc` |
-| 同上 | `_eplb_place` | 32 位哈希与 `remui`，map 加载，计数条件 |
-| `amd_kernels/moe/router_sqrtsoftplus_top3_h5120_e128/kernel.py` | 同上 | top-3 包，`EPL = 2`，一次 dwordx4 |
-| `amd_kernels/moe/*/reference.py` | `eplb_place_reference` | 语义基准（vLLM `eplb_map_and_record`） |
-| `tests/moe/router_sqrtsoftplus_top{6,3}_*/test_router.py` | `test_eplb_*` | 逐位对比、graph 回放、原地改表、4 副本 |
+| `amd_kernels/moe/router_sqrtsoftplus_top6_h5120_e384/kernel.py` | `_eplb_preload` | 入口读副本数、`record`、`unpadded`（优化 A、C） |
+| 同上 | `compile_router_topk` 的 top-k 循环 | 每轮 `rsel` 加 `readlane`，得到 `out_rc`（优化 A） |
+| 同上 | `_eplb_place` | 32 位哈希与 `remui`（优化 B），读 map，判断是否计数 |
+| `amd_kernels/moe/router_sqrtsoftplus_top3_h5120_e128/kernel.py` | 同上 | top-3 包，每个 lane 2 个专家，一次读取 |
+| `amd_kernels/moe/*/reference.py` | `eplb_place_reference` | 放置规则的 torch 版本，测试的标准答案 |
+| `tests/moe/router_sqrtsoftplus_top{6,3}_*/test_router.py` | `test_eplb_*` | 逐位对比、graph 回放、原地改表、4 个副本 |
 
 ### B. 复现命令
 
@@ -488,25 +524,33 @@ top-3 包（draft 层，`data/bench_router_fused.py`，record 开）：132 / 198
 cd ~/vllm/amd-kernels-eplb-router && source env.sh
 # 正确性
 HIP_VISIBLE_DEVICES=0 python3 -m pytest -q tests/moe/router_sqrtsoftplus_top6_h5120_e384 tests/moe/router_sqrtsoftplus_top3_h5120_e128   # 164 passed
-# 性能（需要 vLLM checkout 在 rocm-dsv41-eplb-place-vec 分支上，用它的 venv）
-HIP_VISIBLE_DEVICES=0 ~/vllm/vllm/.venv/bin/python data/bench_router_eplb.py --record 1   # 再跑 --record 0
+# 性能（需要 vLLM checkout 在 rocm-dsv41-eplb-place-vec 分支，用它的 venv）
+HIP_VISIBLE_DEVICES=0 ~/vllm/vllm/.venv/bin/python data/bench_router_eplb.py --record 1   # 再跑一次 --record 0
 HIP_VISIBLE_DEVICES=0 python3 data/bench_router_fused.py                                  # 含 top-3，不依赖 vLLM
 # 汇编（用一个空的 JIT 缓存目录，否则命中缓存就不会重新编译）
 FLYDSL_RUNTIME_CACHE_DIR=/tmp/fly_new FLYDSL_DEBUG_DUMP_ASM=1 FLYDSL_DUMP_DIR=/tmp/asm_new python3 data/dump_eplb.py
+# 重新生成本文的示意图
+python3 scripts/draw_figures.py
 ```
 
-旧版本的对照：`git archive d9bb8c7 | tar -x -C /tmp/ak_old`，然后把 `/tmp/ak_old` 放到 `PYTHONPATH` 最前面。
+改前版本的对照：`git archive d9bb8c7 | tar -x -C /tmp/ak_old`，然后把 `/tmp/ak_old` 放到 `PYTHONPATH` 的最前面。
 
 ### C. 术语表
 
-| 术语 | 含义 |
+| 术语 | 通俗解释 |
 |---|---|
-| wave / lane | AMD GPU 的执行单位，一个 wave 有 64 个 lane，同步执行同一条指令 |
-| `v_readlane_b32` | 读某一个 lane 的向量寄存器到标量寄存器，相当于广播 |
-| DPP | Data Parallel Primitives，lane 之间直接交换数据的指令修饰，用来做 wave 内归约 |
-| `s_waitcnt vmcnt(N)` | 等待未完成的向量访存降到 N 个以下 |
-| exec 掩码 | 决定哪些 lane 执行当前指令；`s_cbranch_execz` 在没有 lane 活跃时跳过一段代码 |
-| BypassSlowDivision | LLVM 的优化：64 位除法在运行时检查高位，能用 32 位就走快路径 |
-| EPLB | Expert Parallelism Load Balancer，为热门专家复制副本并统计负载 |
-| logical / physical expert | 模型里的专家编号 / 部署后的副本 slot 编号 |
-| MALL | MI300/MI355 的 Infinity Cache（L2 之后、HBM 之前的一级缓存） |
+| MoE / 专家 | 模型里有很多小网络（专家），每个 token 只用其中几个 |
+| router | 给每个 token 挑专家的部件 |
+| EP（专家并行） | 把专家分散到多张 GPU 上 |
+| EPLB | 给热门专家复制副本、并统计每个副本负载的机制 |
+| 逻辑专家 / 物理 slot | 模型里的专家编号 / 部署后每一份副本的编号 |
+| 放置（placement） | 决定一个 token 去某个专家的哪一份副本，并记账 |
+| CU | GPU 上的计算单元，MI355X 有 256 个 |
+| wave / lane | 一组 64 个同步执行的线程 / 其中的一个 |
+| `v_readlane` | 把某一个 lane 的值读出来给全 wave 用 |
+| DPP | 让 lane 之间直接交换数据的指令修饰，用来做 wave 内比较 |
+| `s_waitcnt` | 在这里等待之前发出的读写完成 |
+| 关键路径 | 从开始到结束、必须一步接一步完成的那串操作 |
+| atomic | 保证「读-加-写」不被打断的操作，同一地址要排队 |
+| BypassSlowDivision | 编译器的优化：64 位除法在运行时检查高位，能用 32 位就走快路径 |
+| VGPR | 每个 lane 的向量寄存器 |

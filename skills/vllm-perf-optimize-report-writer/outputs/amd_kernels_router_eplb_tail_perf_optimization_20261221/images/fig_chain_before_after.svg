@@ -1,0 +1,32 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='960' height='400' viewBox='0 0 960 400'><rect width='100%' height='100%' fill='white'/>
+<text x='480' y='28' font-size='18' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">top-k 之后的关键路径：改前要等两次访存，改后只等一次</text>
+<text x='480' y='52' font-size='12' text-anchor='middle' fill='#607d8b' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>（示意图，长度不代表实测时间；实测改后每层少约 0.1 us）</text>
+<text x='20' y='96' font-size='15' text-anchor='start' fill='#c62828' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">改前 d9bb8c7</text>
+<rect x='20' y='110' width='180' height='40' rx='6' fill='#bbdefb' stroke='#37474f' stroke-width='1.5'/>
+<text x='110.0' y='134.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>入口：读 partials、bias</text>
+<rect x='200' y='110' width='200' height='40' rx='6' fill='#eceff1' stroke='#37474f' stroke-width='1.5'/>
+<text x='300.0' y='134.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>6 轮 argmax 选出专家</text>
+<rect x='400' y='110' width='140' height='40' rx='6' fill='#ffcdd2' stroke='#c62828' stroke-width='1.5'/>
+<text x='470.0' y='134.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>读 rc[id]（等）</text>
+<rect x='540' y='110' width='110' height='40' rx='6' fill='#e1bee7' stroke='#37474f' stroke-width='1.5'/>
+<text x='595.0' y='134.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>64 位取模</text>
+<rect x='650' y='110' width='160' height='40' rx='6' fill='#ffcdd2' stroke='#c62828' stroke-width='1.5'/>
+<text x='730.0' y='134.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>读 map + record（等）</text>
+<rect x='810' y='110' width='120' height='40' rx='6' fill='#eceff1' stroke='#37474f' stroke-width='1.5'/>
+<text x='870.0' y='134.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>atomic、写出</text>
+<text x='20' y='256' font-size='15' text-anchor='start' fill='#2e7d32' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">改后 687afaa</text>
+<rect x='20' y='270' width='180' height='40' rx='6' fill='#c8e6c9' stroke='#2e7d32' stroke-width='1.5'/>
+<text x='110.0' y='286.35' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>入口：partials、bias、</text>
+<text x='110.0' y='301.35' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>rc[6]、record（同时）</text>
+<rect x='200' y='270' width='220' height='40' rx='6' fill='#eceff1' stroke='#37474f' stroke-width='1.5'/>
+<text x='310.0' y='294.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>6 轮 argmax（每轮多取一个 rc）</text>
+<rect x='330' y='316' width='160' height='34' rx='6' fill='#fff9c4' stroke='#37474f' stroke-width='1.5'/>
+<text x='410.0' y='336.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>读 map（与最后一轮重叠）</text>
+<rect x='420' y='270' width='90' height='40' rx='6' fill='#ffcdd2' stroke='#c62828' stroke-width='1.5'/>
+<text x='465.0' y='294.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>等 map</text>
+<rect x='510' y='270' width='120' height='40' rx='6' fill='#eceff1' stroke='#37474f' stroke-width='1.5'/>
+<text x='570.0' y='294.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>atomic、写出</text>
+<line x1='630' y1='290' x2='930' y2='290' stroke='#2e7d32' stroke-width='2' stroke-dasharray='6,4'/>
+<text x='780' y='282' font-size='13' text-anchor='middle' fill='#2e7d32' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">省下的时间</text>
+<text x='480' y='380' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">A 去掉「读 rc[id]」这次往返；B 把取模变成 32 位；C 把 record 的读提前到入口</text>
+</svg>

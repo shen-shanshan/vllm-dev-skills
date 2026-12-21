@@ -1,0 +1,27 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='940' height='360' viewBox='0 0 940 360'><rect width='100%' height='100%' fill='white'/>
+<text x='470' y='28' font-size='18' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">优化 B：64 位取模 vs 32 位取模（GPU 没有整数除法指令）</text>
+<rect x='30' y='60' width='260' height='60' rx='6' fill='#e1bee7' stroke='#37474f' stroke-width='1.5'/>
+<text x='160.0' y='94.9' font-size='14' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">改前：(int64) hash % (int64) rc</text>
+<defs><marker id='m28068292' markerWidth='10' markerHeight='8' refX='9' refY='4' orient='auto'><path d='M0,0 L10,4 L0,8 z' fill='#37474f'/></marker></defs><line x1='160' y1='120' x2='160' y2='150' stroke='#37474f' stroke-width='1.8' marker-end='url(#m28068292)'/>
+<rect x='30' y='150' width='260' height='50' rx='6' fill='#fff9c4' stroke='#37474f' stroke-width='1.5'/>
+<text x='160.0' y='171.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>检查 rc 的高 32 位是否为 0</text>
+<text x='160.0' y='187.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>（编译器自动插入的分支）</text>
+<defs><marker id='m91674445' markerWidth='10' markerHeight='8' refX='9' refY='4' orient='auto'><path d='M0,0 L10,4 L0,8 z' fill='#c62828'/></marker></defs><line x1='100' y1='200' x2='70' y2='250' stroke='#c62828' stroke-width='1.8' marker-end='url(#m91674445)'/>
+<defs><marker id='m39579382' markerWidth='10' markerHeight='8' refX='9' refY='4' orient='auto'><path d='M0,0 L10,4 L0,8 z' fill='#2e7d32'/></marker></defs><line x1='220' y1='200' x2='250' y2='250' stroke='#2e7d32' stroke-width='1.8' marker-end='url(#m39579382)'/>
+<rect x='10' y='250' width='150' height='60' rx='6' fill='#ffcdd2' stroke='#c62828' stroke-width='1.5' stroke-dasharray='6,4'/>
+<text x='85.0' y='276.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>64 位慢路径</text>
+<text x='85.0' y='292.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>~110 条指令</text>
+<rect x='180' y='250' width='150' height='60' rx='6' fill='#c8e6c9' stroke='#2e7d32' stroke-width='1.5'/>
+<text x='255.0' y='276.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>32 位快路径</text>
+<text x='255.0' y='292.2' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>~18 条指令</text>
+<text x='85' y='330' font-size='11' text-anchor='middle' fill='#c62828' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>rc &lt; 2³¹，永远不走（被跳过）</text>
+<text x='255' y='330' font-size='11' text-anchor='middle' fill='#2e7d32' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>实际执行的路径</text>
+<rect x='400' y='60' width='510' height='60' rx='6' fill='#c8e6c9' stroke='#2e7d32' stroke-width='1.5'/>
+<text x='655.0' y='94.9' font-size='14' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">改后：uint32 remainder(hash, rc)</text>
+<text x='655' y='150' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>为什么可以：hash = (t × 2654435769) mod 2³² &lt; 2³²，且 0 &lt; rc &lt; 2³¹</text>
+<text x='655' y='175' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>→ 32 位无符号数装得下，结果和 64 位完全一样</text>
+<text x='655' y='210' font-size='13' text-anchor='middle' fill='#c62828' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>为什么必须「无符号」：t=3 时 hash = 3,668,340,011（最高位是 1）</text>
+<text x='655' y='235' font-size='13' text-anchor='middle' fill='#c62828' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>当成有符号数是 −626,627,285，有符号取模得 −2（错）；无符号取模得 2（对）</text>
+<text x='655' y='275' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">收益：去掉了分支判断、符号扩展和 64 位寄存器搬运</text>
+<text x='655' y='300' font-size='13' text-anchor='middle' fill='#ef6c00' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>那 110 条指令本来就没执行，所以这一项的收益比看上去小</text>
+</svg>

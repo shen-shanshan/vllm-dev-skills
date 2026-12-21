@@ -1,0 +1,59 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='940' height='400' viewBox='0 0 940 400'><rect width='100%' height='100%' fill='white'/>
+<text x='470' y='28' font-size='18' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">优化 A：副本数和 bias 一样「先全读进来，选中时再挑」</text>
+<text x='220' y='64' font-size='14' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">入口：lane 2 读进自己的 6 个 bias 和 6 个副本数</text>
+<rect x='40' y='80' width='58' height='30' rx='6' fill='#eceff1' stroke='#37474f' stroke-width='1.5'/>
+<text x='69.0' y='98.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>专家12</text>
+<rect x='40' y='112' width='58' height='28' rx='6' fill='#ffffff' stroke='#37474f' stroke-width='1.5'/>
+<text x='69.0' y='129.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>b=0.1</text>
+<rect x='40' y='142' width='58' height='28' rx='6' fill='#c8e6c9' stroke='#37474f' stroke-width='1.5'/>
+<text x='69.0' y='159.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>rc=1</text>
+<rect x='102' y='80' width='58' height='30' rx='6' fill='#eceff1' stroke='#37474f' stroke-width='1.5'/>
+<text x='131.0' y='98.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>专家13</text>
+<rect x='102' y='112' width='58' height='28' rx='6' fill='#ffffff' stroke='#37474f' stroke-width='1.5'/>
+<text x='131.0' y='129.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>b=0.2</text>
+<rect x='102' y='142' width='58' height='28' rx='6' fill='#c8e6c9' stroke='#37474f' stroke-width='1.5'/>
+<text x='131.0' y='159.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>rc=1</text>
+<rect x='164' y='80' width='58' height='30' rx='6' fill='#eceff1' stroke='#37474f' stroke-width='1.5'/>
+<text x='193.0' y='98.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>专家14</text>
+<rect x='164' y='112' width='58' height='28' rx='6' fill='#ffffff' stroke='#37474f' stroke-width='1.5'/>
+<text x='193.0' y='129.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>b=0.3</text>
+<rect x='164' y='142' width='58' height='28' rx='6' fill='#c8e6c9' stroke='#37474f' stroke-width='1.5'/>
+<text x='193.0' y='159.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>rc=1</text>
+<rect x='226' y='80' width='58' height='30' rx='6' fill='#eceff1' stroke='#37474f' stroke-width='1.5'/>
+<text x='255.0' y='98.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>专家15</text>
+<rect x='226' y='112' width='58' height='28' rx='6' fill='#ffffff' stroke='#37474f' stroke-width='1.5'/>
+<text x='255.0' y='129.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>b=0.4</text>
+<rect x='226' y='142' width='58' height='28' rx='6' fill='#c8e6c9' stroke='#37474f' stroke-width='1.5'/>
+<text x='255.0' y='159.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>rc=2</text>
+<rect x='288' y='80' width='58' height='30' rx='6' fill='#eceff1' stroke='#37474f' stroke-width='1.5'/>
+<text x='317.0' y='98.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>专家16</text>
+<rect x='288' y='112' width='58' height='28' rx='6' fill='#ffffff' stroke='#37474f' stroke-width='1.5'/>
+<text x='317.0' y='129.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>b=0.5</text>
+<rect x='288' y='142' width='58' height='28' rx='6' fill='#c8e6c9' stroke='#37474f' stroke-width='1.5'/>
+<text x='317.0' y='159.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>rc=1</text>
+<rect x='350' y='80' width='58' height='30' rx='6' fill='#eceff1' stroke='#37474f' stroke-width='1.5'/>
+<text x='379.0' y='98.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>专家17</text>
+<rect x='350' y='112' width='58' height='28' rx='6' fill='#ffe0b2' stroke='#37474f' stroke-width='1.5'/>
+<text x='379.0' y='129.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>b=0.6</text>
+<rect x='350' y='142' width='58' height='28' rx='6' fill='#ffe0b2' stroke='#37474f' stroke-width='1.5'/>
+<text x='379.0' y='159.85' font-size='11' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">rc=3</text>
+<text x='10' y='130' font-size='12' text-anchor='start' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>bias</text>
+<text x='10' y='160' font-size='12' text-anchor='start' fill='#2e7d32' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif' font-weight="bold">rc</text>
+<text x='235' y='194' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>rc 表是 int64：6 个 × 8 字节 = 48 字节</text>
+<text x='235' y='210' font-size='12' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>→ 3 次 16 字节的向量读，只用每个的低 32 位</text>
+<defs><marker id='m14687399' markerWidth='10' markerHeight='8' refX='9' refY='4' orient='auto'><path d='M0,0 L10,4 L0,8 z' fill='#ef6c00'/></marker></defs><line x1='430' y1='140' x2='500' y2='140' stroke='#ef6c00' stroke-width='2.2' marker-end='url(#m14687399)'/>
+<rect x='505' y='70' width='410' height='140' rx='6' fill='#ffe0b2' stroke='#ef6c00' stroke-width='1.5'/>
+<text x='710.0' y='110.55' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>第 k 轮选中 lane 2 的第 bi=5 个：</text>
+<text x='710.0' y='127.55' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>① lane 内：bsel = bias[bi]，rsel = rc[bi]</text>
+<text x='710.0' y='144.55' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>② readlane(rsel, win=2) → 3</text>
+<text x='710.0' y='161.55' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>③ 存进 lane k：out_rc = 3</text>
+<text x='710.0' y='178.55' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>（和取权重 w 是同一套动作）</text>
+<rect x='40' y='240' width='410' height='120' rx='6' fill='#ffcdd2' stroke='#c62828' stroke-width='1.5'/>
+<text x='245.0' y='287.55' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>改前：选完以后才去显存查</text>
+<text x='245.0' y='304.55' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>rc = load(replica_count[out_id])</text>
+<text x='245.0' y='321.55' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>→ 地址依赖 out_id，只能等 top-k 结束</text>
+<rect x='505' y='240' width='410' height='120' rx='6' fill='#c8e6c9' stroke='#2e7d32' stroke-width='1.5'/>
+<text x='710.0' y='287.55' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>改后：top-k 结束时 rc 已经在寄存器里</text>
+<text x='710.0' y='304.55' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>只剩 load(map[out_id][slot]) 一次访存</text>
+<text x='710.0' y='321.55' font-size='13' text-anchor='middle' fill='#37474f' font-family='Noto Sans CJK SC, Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif'>代价：每轮多 ~7 条指令、VGPR 63 → 68</text>
+</svg>
