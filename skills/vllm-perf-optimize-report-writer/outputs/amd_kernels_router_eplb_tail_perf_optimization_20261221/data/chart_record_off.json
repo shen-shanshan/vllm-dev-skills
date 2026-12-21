@@ -1,0 +1,3 @@
+{"title": "只看映射链（record 关，不做 atomic）", "unit": "us/层", "higher_is_better": false,
+ "groups": ["132 行", "198 行", "1024 行"],
+ "series": [{"name": "改前 d9bb8c7", "values": [0.43, 0.56, 0.57]}, {"name": "改后 687afaa", "values": [0.32, 0.44, 0.47]}]}
