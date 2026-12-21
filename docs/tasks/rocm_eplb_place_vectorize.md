@@ -15,11 +15,11 @@ With EPLB on (static `rebalance: false` or dynamic, e.g. the `lpt_2d` policy), e
 - The placement step drops from ~10.5 us to ~3.2 us per MoE layer in decode (132-198 rows per rank, load recording on), ~0.3 ms per DeepSeek-V4.1-Flash DEP8 decode step; ids, weights and load are bit-exact against the previous kernel.
 - GSM8K unchanged within noise on DeepSeek-V4.1-Flash DEP8 with dynamic EPLB, with the placement rebuilt during the run.
 
-Unit tests on `12712f5a14` (MI355X, Python 3.14.10), including `test_eplb_place_experts_matches_reference` over `fuse_shared_expert` x `record`:
+Unit tests on `cf1831e9b8` (MI355X, Python 3.14.10), including `test_eplb_place_experts_matches_reference` over `top_k` (2, 3, 6; top-3 and top-6 pad the `[BLOCK_M, TOPK_P2]` tile) x `fuse_shared_expert` x `record`:
 
 ```
 $ pytest -q tests/models/test_deepseek_v4_aiter_mega_moe.py
-34 passed, 6 warnings in 18.29s
+42 passed, 6 warnings in 27.61s
 ```
 
 Microbenchmark (MI355X, CUDA graph replay of 40 layers, each a top-6 router stand-in followed by the placement kernel; cost over the router-only graph; 392 physical slots / 49 per rank as EP8 with 8 redundant experts; ids checked bit-exact against the previous kernel), us per layer:
