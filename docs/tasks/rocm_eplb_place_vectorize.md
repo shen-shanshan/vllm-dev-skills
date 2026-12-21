@@ -4,37 +4,52 @@ PR: https://github.com/vllm-project/vllm/pull/75188
 
 ### Motivation
 
-With EPLB on (static `rebalance: false` or dynamic, e.g. the `lpt_2d` policy), every DeepSeek-V4 / V4.1 MegaMoE layer on ROCm runs `_eplb_place_experts_kernel` to map each routed expert to its physical replica and record the expert load. In DEP8 decode a rank has ~100-200 rows, i.e. 2-4 programs of `BLOCK_M = 64`, and the kernel walks the top-k routes in a `tl.static_range(TOPK)` loop: each program runs TOPK back-to-back chains of dependent global loads (expert id -> replica count -> logical-to-physical map) plus the load `atomic_add`, so the launch is latency bound. On MI355X it costs ~10.5 us per MoE layer in a CUDA graph, ~0.45 ms per decode step over the 40 target + 3 DSpark draft MoE layers of DeepSeek-V4.1-Flash (found in a DEP8 decode trace, where it was ~3% of the step).
+With EPLB on, every DeepSeek-V4 / V4.1 MegaMoE layer on ROCm runs `_eplb_place_experts_kernel` to map routed experts to physical replicas and record the expert load. In DEP8 decode a rank has only 2-4 row blocks, and the kernel walks the top-k routes in a `tl.static_range(TOPK)` loop, serializing TOPK chains of dependent loads (id -> replica count -> map). On MI355X this costs ~10.5 us per MoE layer, ~0.45 ms per DeepSeek-V4.1-Flash decode step (40 target + 3 DSpark draft layers, ~3% of the step in a DEP8 decode trace).
 
 ### Modifications
 
-- `vllm/models/deepseek_v4/amd/mega_moe.py`: `_eplb_place_experts_kernel` loads the `[BLOCK_M, TOPK_P2]` id tile at once, so all routes of a row are mapped and counted together. `eplb_map_and_record` already broadcasts the token index against a 2-D id tile and is reused unchanged, so the replica choice (hash of the token index), the output layout (including the fused shared-expert slot) and the recorded load are identical. `BLOCK_M` stays 64 (32 and 16 measured, not faster).
+`_eplb_place_experts_kernel` (`vllm/models/deepseek_v4/amd/mega_moe.py`) maps a `[BLOCK_M, TOPK_P2]` id tile at once instead of looping over k. `eplb_map_and_record` is reused unchanged, so replica choice, output layout (including the fused shared-expert slot) and recorded load are bit-exact. `BLOCK_M` stays 64 (32 and 16 were not faster).
 
 ### Result
 
-- The placement step drops from ~10.5 us to ~3.2 us per MoE layer in decode (132-198 rows per rank, load recording on), ~0.3 ms per DeepSeek-V4.1-Flash DEP8 decode step; ids, weights and load are bit-exact against the previous kernel.
-- GSM8K unchanged within noise on DeepSeek-V4.1-Flash DEP8 with dynamic EPLB, with the placement rebuilt during the run.
+- Placement drops from ~10.5 us to ~3.2 us per MoE layer in decode, ~0.3 ms per DeepSeek-V4.1-Flash DEP8 decode step.
+- End to end (measured by @whx-sjtu, AgentX c512): P90 interactivity +3.0%, throughput +0.6%.
+- GSM8K unchanged within noise.
 
-Unit tests on `cf1831e9b8` (MI355X, Python 3.14.10), including `test_eplb_place_experts_matches_reference` over `top_k` (2, 3, 6; top-3 and top-6 pad the `[BLOCK_M, TOPK_P2]` tile) x `fuse_shared_expert` x `record`:
+Unit tests on `cf1831e9b8` (MI355X), including `test_eplb_place_experts_matches_reference` over `top_k` (2, 3, 6; top-3 and top-6 pad the `[BLOCK_M, TOPK_P2]` tile) x `fuse_shared_expert` x `record`:
 
 ```
 $ pytest -q tests/models/test_deepseek_v4_aiter_mega_moe.py
 42 passed, 6 warnings in 27.61s
 ```
 
-Microbenchmark (MI355X, CUDA graph replay of 40 layers, each a top-6 router stand-in followed by the placement kernel; cost over the router-only graph; 392 physical slots / 49 per rank as EP8 with 8 redundant experts; ids checked bit-exact against the previous kernel), us per layer:
+Microbenchmark, MI355X, CUDA graph of 40 layers (top-6 router stand-in + placement, cost over the router-only graph; 49 slots per rank as EP8 with 8 redundant experts), us per layer:
 
 | Rows per rank | Config | Before | After |
 |---|---|---|---|
 | 132 | record on | 10.54 | 3.19 |
-| 198 | record on | 10.59 | 3.28 |
-| 1024 | record on | 11.73 | 4.89 |
 | 132 | record off | 9.81 | 2.99 |
-| 198 | record off | 9.72 | 3.02 |
 | 132 | fused shared expert, record on | 11.79 | 3.76 |
-| 198 | fused shared expert, record on | 11.84 | 3.93 |
+| 1024 | record on | 11.73 | 4.89 |
 
-GSM8K 8-shot (1319 questions), DeepSeek-V4.1-Flash DEP8 on 8x MI355X, DSpark 5 tokens with block rejection, `amd_kernels` routes on, dynamic EPLB with a short interval so the placement is rebuilt during the run (each run rearranges the 40 target and the 3 draft layers asynchronously at least twice). Both runs on the same base `90cf2537c6` (the newest main the test container's prebuilt extensions load) without and with this commit:
+End to end, this PR alone, measured by @whx-sjtu ([comment](https://github.com/vllm-project/vllm/pull/75188#issuecomment-7886146835)): DeepSeek-V4.1-Flash PD on MI355X (2x DEP2 prefill + DEP8 decode, `aiter_mega_moe`, `lpt_2d` EPLB R = 8), AgentX c512, 3600 s per arm, same two nodes, ROCm nightly 124544149 without and with this PR (12712f5a). Their base decode trace put `_eplb_place_experts` at 14-15 us per layer.
+
+| | P90 interactivity (tok/s/user) | Throughput (tok/s/GPU) | ITL mean / p90 (ms) |
+|---|---|---|---|
+| nightly 124544149 | 231.3 | 280.8K | 4.09 / 4.32 |
+| + this PR | 238.2 (+3.0%) | 282.4K (+0.6%) | 3.96 / 4.19 |
+
+Stacked with #75197 + Inferact/amd-kernels#52 (DEP8, InferenceX #5677 recipe, AgentX c512 3600 s, one run each on base `90cf2537c6`): 372,231 -> 376,969 tok/s/GPU (+1.3%), P90 interactivity 147.31 -> 150.52 (+2.2%); most of that gain comes from #75197.
+
+GSM8K 8-shot, DeepSeek-V4.1-Flash DEP8 on 8x MI355X with DSpark and dynamic `lpt_2d` EPLB on a short interval (the placement is rebuilt at least twice per run), base `90cf2537c6` without and with this commit:
+
+| | flexible-extract | strict-match |
+|---|---|---|
+| Before | 0.9219 | 0.9234 |
+| After | 0.9257 | 0.9249 |
+
+<details>
+<summary>GSM8K commands and output</summary>
 
 ```bash
 vllm serve deepseek-ai/DeepSeek-V4.1-Flash --data-parallel-size 8 --tensor-parallel-size 1 --enable-expert-parallel \
@@ -59,29 +74,15 @@ lm_eval --model local-completions --model_args "model=deepseek-ai/DeepSeek-V4.1-
 |     |       |strict-match    |     8|exact_match|↑  |0.9249|±  |0.0073|
 ```
 
-AgentX c512 end-to-end, DeepSeek-V4.1-Flash DEP8 on 8x MI355X (InferenceX #5677 DEP8 recipe: prefill hold, DSpark with synthetic acceptance length 3.51, dynamic `lpt_2d` EPLB R=8 / draft R=8, `window_size` / `step_interval` 1000), 3600 s after the full warm-up, one run each, same node and the same `amd_kernels` build in both arms:
-
-| | Total tok/s/GPU | P90 interactivity (tok/s/user) | P50 interactivity | ITL p50 (ms) | TTFT p50 / p90 (s) |
-|---|---|---|---|---|---|
-| `90cf2537c6` | 372,231 | 147.31 | 168.32 | 5.94 | 1.26 / 3.36 |
-| + this PR + #75197 + Inferact/amd-kernels#52 | 376,969 (+1.3%) | 150.52 (+2.2%) | 175.08 (+4.0%) | 5.71 | 1.24 / 3.43 |
-
-The row above includes the follow-up that moves the placement into the router. This PR alone was measured end to end by @whx-sjtu ([comment](https://github.com/vllm-project/vllm/pull/75188#issuecomment-7886146835)): DeepSeek-V4.1-Flash PD on MI355X (2x DEP2 prefill + DEP8 decode with `aiter_mega_moe` and `lpt_2d` EPLB, R = 8), AgentX c512, 3600 s per arm, same two nodes back to back, ROCm nightly 124544149 without and with this PR (12712f5a):
-
-| | P90 interactivity (tok/s/user) | Throughput (tok/s/GPU) | ITL mean / p90 (ms) |
-|---|---|---|---|
-| nightly 124544149 | 231.3 | 280.8K | 4.09 / 4.32 |
-| + this PR | 238.2 (+3.0%) | 282.4K (+0.6%) | 3.96 / 4.19 |
-
-A decode trace of that base put `_eplb_place_experts` at 14-15 us per layer.
+</details>
 
 ---
 
 ### Details
 
-Other backends are unaffected: the kernel is only launched from `DeepseekV4AiterMegaMoEExperts.place_experts` in the AMD DeepSeek-V4 model package, and the shared `eplb_map_and_record` helper is not modified. No host synchronization is added.
+Other backends are unaffected: the kernel is only launched from `DeepseekV4AiterMegaMoEExperts.place_experts` in the AMD DeepSeek-V4 model package, the shared `eplb_map_and_record` helper is unchanged, and no host synchronization is added.
 
-A follow-up moves the placement into the `amd_kernels` router's top-k kernel when that route serves the layer (~1 us per layer instead of a separate launch); this kernel stays the path for every other case (stock router, prefill row counts, fused shared-expert slot). #73536 does a related fast path for the generic router / `prepare_megamoe` EPLB mapping (no redundant experts); it does not touch this kernel.
+Follow-up #75197 moves the placement into the `amd_kernels` router's top-k kernel when that route serves the layer; this kernel stays the path otherwise (stock router, prefill row counts, fused shared-expert slot). #73536 is a related fast path for the generic router (no redundant experts) and does not touch this kernel.
 
 ---
 
