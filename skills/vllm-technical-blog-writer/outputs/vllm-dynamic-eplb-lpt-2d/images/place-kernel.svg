@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="470" viewBox="0 0 1000 470">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  </style>
+
+  <rect width="1000" height="470" fill="#ffffff"/>
+  <rect x="10" y="40" width="320" height="360" rx="20" class="panel"/>
+  <text x="170" y="24" class="panel-title">原 kernel：top-k 逐个串行</text>
+  <text x="36" y="83" class="c">k = 0</text>
+  <rect x="52" y="70" width="56" height="26" class="n-cream"/>
+  <text x="80.0" y="83.0" class="c">读 id</text>
+  <rect x="116" y="70" width="56" height="26" class="n-cream"/>
+  <text x="144.0" y="83.0" class="c">读副本数</text>
+  <path d="M108 83 H116" class="e"/>
+  <rect x="180" y="70" width="56" height="26" class="n-cream"/>
+  <text x="208.0" y="83.0" class="c">读映射表</text>
+  <path d="M172 83 H180" class="e"/>
+  <rect x="244" y="70" width="56" height="26" class="n-cream"/>
+  <text x="272.0" y="83.0" class="c">原子加</text>
+  <path d="M236 83 H244" class="e"/>
+  <text x="36" y="139" class="c">k = 1</text>
+  <rect x="52" y="126" width="56" height="26" class="n-cream"/>
+  <text x="80.0" y="139.0" class="c">读 id</text>
+  <rect x="116" y="126" width="56" height="26" class="n-cream"/>
+  <text x="144.0" y="139.0" class="c">读副本数</text>
+  <path d="M108 139 H116" class="e"/>
+  <rect x="180" y="126" width="56" height="26" class="n-cream"/>
+  <text x="208.0" y="139.0" class="c">读映射表</text>
+  <path d="M172 139 H180" class="e"/>
+  <rect x="244" y="126" width="56" height="26" class="n-cream"/>
+  <text x="272.0" y="139.0" class="c">原子加</text>
+  <path d="M236 139 H244" class="e"/>
+  <text x="36" y="195" class="c">k = 2</text>
+  <rect x="52" y="182" width="56" height="26" class="n-cream"/>
+  <text x="80.0" y="195.0" class="c">读 id</text>
+  <rect x="116" y="182" width="56" height="26" class="n-cream"/>
+  <text x="144.0" y="195.0" class="c">读副本数</text>
+  <path d="M108 195 H116" class="e"/>
+  <rect x="180" y="182" width="56" height="26" class="n-cream"/>
+  <text x="208.0" y="195.0" class="c">读映射表</text>
+  <path d="M172 195 H180" class="e"/>
+  <rect x="244" y="182" width="56" height="26" class="n-cream"/>
+  <text x="272.0" y="195.0" class="c">原子加</text>
+  <path d="M236 195 H244" class="e"/>
+  <text x="36" y="251" class="c">…</text>
+  <text x="36" y="307" class="c">k = 5</text>
+  <rect x="52" y="294" width="56" height="26" class="n-cream"/>
+  <text x="80.0" y="307.0" class="c">读 id</text>
+  <rect x="116" y="294" width="56" height="26" class="n-cream"/>
+  <text x="144.0" y="307.0" class="c">读副本数</text>
+  <path d="M108 307 H116" class="e"/>
+  <rect x="180" y="294" width="56" height="26" class="n-cream"/>
+  <text x="208.0" y="307.0" class="c">读映射表</text>
+  <path d="M172 307 H180" class="e"/>
+  <rect x="244" y="294" width="56" height="26" class="n-cream"/>
+  <text x="272.0" y="307.0" class="c">原子加</text>
+  <path d="M236 307 H244" class="e"/>
+  <path d="M300 83 H312 V118 H66 V126" class="e-req"/>
+  <path d="M300 139 H312 V174 H66 V182" class="e-req"/>
+  <path d="M300 195 H312 V230 H66 V238" class="e-req"/>
+  <path d="M300 251 H312 V286 H66 V294" class="e-req"/>
+  <text x="170" y="360" class="c">6 条访存依赖链首尾相接</text>
+  <text x="170" y="380" class="c b">≈ 10.5～11.8 µs / 层</text>
+  <rect x="340" y="40" width="320" height="360" rx="20" class="panel"/>
+  <text x="500" y="24" class="panel-title">#75188：一次处理 [BLOCK_M, TOPK] 块</text>
+  <rect x="404" y="90" width="56" height="26" class="n-cream"/>
+  <text x="432.0" y="103.0" class="c">读 id</text>
+  <rect x="468" y="90" width="56" height="26" class="n-cream"/>
+  <text x="496.0" y="103.0" class="c">读副本数</text>
+  <path d="M460 103 H468" class="e"/>
+  <rect x="532" y="90" width="56" height="26" class="n-cream"/>
+  <text x="560.0" y="103.0" class="c">读映射表</text>
+  <path d="M524 103 H532" class="e"/>
+  <rect x="596" y="90" width="56" height="26" class="n-cream"/>
+  <text x="624.0" y="103.0" class="c">原子加</text>
+  <path d="M588 103 H596" class="e"/>
+  <rect x="400" y="124" width="56" height="26" class="n-cream"/>
+  <text x="428.0" y="137.0" class="c">读 id</text>
+  <rect x="464" y="124" width="56" height="26" class="n-cream"/>
+  <text x="492.0" y="137.0" class="c">读副本数</text>
+  <path d="M456 137 H464" class="e"/>
+  <rect x="528" y="124" width="56" height="26" class="n-cream"/>
+  <text x="556.0" y="137.0" class="c">读映射表</text>
+  <path d="M520 137 H528" class="e"/>
+  <rect x="592" y="124" width="56" height="26" class="n-cream"/>
+  <text x="620.0" y="137.0" class="c">原子加</text>
+  <path d="M584 137 H592" class="e"/>
+  <rect x="396" y="158" width="56" height="26" class="n-cream"/>
+  <text x="424.0" y="171.0" class="c">读 id</text>
+  <rect x="460" y="158" width="56" height="26" class="n-cream"/>
+  <text x="488.0" y="171.0" class="c">读副本数</text>
+  <path d="M452 171 H460" class="e"/>
+  <rect x="524" y="158" width="56" height="26" class="n-cream"/>
+  <text x="552.0" y="171.0" class="c">读映射表</text>
+  <path d="M516 171 H524" class="e"/>
+  <rect x="588" y="158" width="56" height="26" class="n-cream"/>
+  <text x="616.0" y="171.0" class="c">原子加</text>
+  <path d="M580 171 H588" class="e"/>
+  <rect x="392" y="192" width="56" height="26" class="n-cream"/>
+  <text x="420.0" y="205.0" class="c">读 id</text>
+  <rect x="456" y="192" width="56" height="26" class="n-cream"/>
+  <text x="484.0" y="205.0" class="c">读副本数</text>
+  <path d="M448 205 H456" class="e"/>
+  <rect x="520" y="192" width="56" height="26" class="n-cream"/>
+  <text x="548.0" y="205.0" class="c">读映射表</text>
+  <path d="M512 205 H520" class="e"/>
+  <rect x="584" y="192" width="56" height="26" class="n-cream"/>
+  <text x="612.0" y="205.0" class="c">原子加</text>
+  <path d="M576 205 H584" class="e"/>
+  <rect x="388" y="226" width="56" height="26" class="n-cream"/>
+  <text x="416.0" y="239.0" class="c">读 id</text>
+  <rect x="452" y="226" width="56" height="26" class="n-cream"/>
+  <text x="480.0" y="239.0" class="c">读副本数</text>
+  <path d="M444 239 H452" class="e"/>
+  <rect x="516" y="226" width="56" height="26" class="n-cream"/>
+  <text x="544.0" y="239.0" class="c">读映射表</text>
+  <path d="M508 239 H516" class="e"/>
+  <rect x="580" y="226" width="56" height="26" class="n-cream"/>
+  <text x="608.0" y="239.0" class="c">原子加</text>
+  <path d="M572 239 H580" class="e"/>
+  <rect x="384" y="260" width="56" height="26" class="n-blue"/>
+  <text x="412.0" y="273.0" class="c">读 id</text>
+  <rect x="448" y="260" width="56" height="26" class="n-blue"/>
+  <text x="476.0" y="273.0" class="c">读副本数</text>
+  <path d="M440 273 H448" class="e"/>
+  <rect x="512" y="260" width="56" height="26" class="n-blue"/>
+  <text x="540.0" y="273.0" class="c">读映射表</text>
+  <path d="M504 273 H512" class="e"/>
+  <rect x="576" y="260" width="56" height="26" class="n-blue"/>
+  <text x="604.0" y="273.0" class="c">原子加</text>
+  <path d="M568 273 H576" class="e"/>
+  <text x="500" y="320" class="c">6 个路由的读和原子加同时发出，</text>
+  <text x="500" y="340" class="c">延迟约等于一条链</text>
+  <text x="500" y="380" class="c b">≈ 3.4～3.6 µs / 层</text>
+  <rect x="670" y="40" width="320" height="360" rx="20" class="panel"/>
+  <text x="830" y="24" class="panel-title">amd-kernels#52 + #75197：融进 router</text>
+  <rect x="690" y="60" width="280" height="230" class="box-outer"/>
+  <text x="702" y="76" class="b">router_topk(eplb=...) 一个 kernel</text>
+  <rect x="710" y="90" width="240" height="40" class="n-key"/>
+  <text x="830.0" y="110.0" class="c w">sqrt-softplus 打分 + 选 Top-6</text>
+  <rect x="710" y="150" width="240" height="40" rx="6" class="n-cream"/>
+  <text x="830.0" y="170.0" class="c">lane k 的寄存器里就是第 k 个专家 id</text>
+  <rect x="710" y="210" width="240" height="50" class="n-key"/>
+  <text x="830.0" y="226.0" class="c w">查映射表 → 写物理槽位 id</text>
+  <text x="830.0" y="244.0" class="c w">原子加统计负载</text>
+  <path d="M830 130 V150" class="e-req"/>
+  <path d="M830 190 V210" class="e-req"/>
+  <text x="830" y="320" class="c">省掉一次 launch 和 id 的显存往返</text>
+  <text x="830" y="380" class="c b">≈ 0.9～1.3 µs / 层</text>
+  <text x="500" y="430" class="c">decode 时每个 rank 只有 132～198 行，BLOCK_M = 64 只有 2～4 个 program：算力几乎闲着，耗时由访存延迟决定</text>
+  <text x="500" y="452" class="c">耗时为 graph replay 下相对只跑 router 的增量（单卡 MI355X，40 层，统计负载开启）</text>
+</svg>

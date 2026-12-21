@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="400" viewBox="0 0 900 400">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  </style>
+
+  <rect width="900" height="400" fill="#ffffff"/>
+  <text x="450" y="30" class="panel-title">用哪段数据拟合放置：decode 步每步最忙卡 / 平均（离线回放，越低越好）</text>
+  <path d="M110 320 H810" class="e"/>
+  <path d="M110 320 V70" class="e"/>
+  <path d="M106.0 320.0 H110.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="102" y="320.0" text-anchor="end">1.0</text>
+  <path d="M106.0 256.0 H110.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="102" y="256.0" text-anchor="end">1.2</text>
+  <path d="M106.0 192.0 H110.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="102" y="192.00000000000003" text-anchor="end">1.4</text>
+  <path d="M106.0 128.0 H110.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="102" y="127.99999999999997" text-anchor="end">1.6</text>
+  <rect x="150.0" y="150.4" width="70.0" height="169.6" fill="#f8cecc" stroke="#b85450"/>
+  <text x="185" y="138.4" class="c">1.530</text>
+  <text x="185" y="336" class="c">warm-up 全程</text>
+  <text x="185" y="354" class="c">（只有 1 步 decode）</text>
+  <rect x="290.0" y="292.2" width="70.0" height="27.8" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="325" y="280.16" class="c">1.087</text>
+  <text x="325" y="336" class="c">正式测量</text>
+  <text x="325" y="354" class="c">前 1 分钟</text>
+  <rect x="430.0" y="295.7" width="70.0" height="24.3" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="465" y="283.67999999999995" class="c">1.076</text>
+  <text x="465" y="336" class="c">正式测量</text>
+  <text x="465" y="354" class="c">前 2 分钟</text>
+  <rect x="570.0" y="299.2" width="70.0" height="20.8" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="605" y="287.20000000000005" class="c">1.065</text>
+  <text x="605" y="336" class="c">正式测量</text>
+  <text x="605" y="354" class="c">前 5 分钟</text>
+  <path d="M110.0 105.9 H800.0" stroke="#999999" fill="none" style="stroke-width:1" stroke-dasharray="4 3"/>
+  <text x="800" y="95.91999999999999" text-anchor="end" style="fill:#666666">默认顺序 1.669</text>
+  <path d="M110.0 297.0 H800.0" stroke="#0066cc" fill="none" style="stroke-width:1" stroke-dasharray="4 3"/>
+  <text x="800" y="286.96" text-anchor="end" style="fill:#0066cc">离线拟合的静态放置 1.072</text>
+  <text x="450" y="385" class="c">LPT-2D、R=8，评估区间为正式测量第 5 分钟以后；warm-up 共 562 步，只有 1 步 decode</text>
+</svg>

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="300" viewBox="0 0 1000 300">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  </style>
+
+  <rect width="1000" height="300" fill="#ffffff"/>
+  <rect x="20" y="40" width="210" height="80" class="n-blue"/>
+  <text x="125.0" y="62.0" class="c b">① 采集按步路由</text>
+  <text x="125.0" y="80.0" class="c">AgentX c512，47,343 步</text>
+  <text x="125.0" y="98.0" class="c">× 40 层 × 384 专家</text>
+  <rect x="270" y="40" width="210" height="80" class="n-blue"/>
+  <text x="375.0" y="62.0" class="c b">② 两个计数器互验</text>
+  <text x="375.0" y="80.0" class="c">插件 vs 内置累计计数</text>
+  <text x="375.0" y="98.0" class="c">路由总数之比 1.0086</text>
+  <rect x="520" y="40" width="210" height="80" class="n-blue"/>
+  <text x="625.0" y="62.0" class="c b">③ 看数据</text>
+  <text x="625.0" y="80.0" class="c">步构成、热点分布</text>
+  <text x="625.0" y="98.0" class="c">漂移、warm-up 结构</text>
+  <rect x="770" y="40" width="210" height="80" class="n-key"/>
+  <text x="875.0" y="62.0" class="c w b">④ 离线仿真器</text>
+  <text x="875.0" y="80.0" class="c w">按 vLLM 的 W / I 节奏</text>
+  <text x="875.0" y="98.0" class="c w">回放每一步、算代价</text>
+  <rect x="20" y="180" width="210" height="80" class="n-green"/>
+  <text x="125.0" y="202.0" class="c b">⑧ GPU 验证</text>
+  <text x="125.0" y="220.0" class="c">GSM8K、同步检查、显存</text>
+  <text x="125.0" y="238.0" class="c">→ AgentX 3600 s</text>
+  <rect x="270" y="180" width="210" height="80" class="n-green"/>
+  <text x="375.0" y="202.0" class="c b">⑦ 实现放回仿真器</text>
+  <text x="375.0" y="220.0" class="c">vLLM 的 lpt_2d 直接回放</text>
+  <text x="375.0" y="238.0" class="c">结果与工具版一致</text>
+  <rect x="520" y="180" width="210" height="80" class="n-yellow"/>
+  <text x="625.0" y="202.0" class="c b">⑥ 比较策略 / 门限</text>
+  <text x="625.0" y="220.0" class="c">默认、LPT-2D、只看 decode、</text>
+  <text x="625.0" y="238.0" class="c">增量迁移 × 多种门限</text>
+  <rect x="770" y="180" width="210" height="80" class="n-yellow"/>
+  <text x="875.0" y="202.0" class="c b">⑤ 先复现 GPU 现象</text>
+  <text x="875.0" y="220.0" class="c">12-02 每次整层重排：</text>
+  <text x="875.0" y="238.0" class="c">仿真 16 次判断迁移 15 次</text>
+  <path d="M230 80 H270" class="e-req"/>
+  <path d="M270 220 H230" class="e-req"/>
+  <path d="M480 80 H520" class="e-req"/>
+  <path d="M520 220 H480" class="e-req"/>
+  <path d="M730 80 H770" class="e-req"/>
+  <path d="M770 220 H730" class="e-req"/>
+  <path d="M875 120 V180" class="e-req"/>
+  <text x="500" y="285" class="c">先确认数据和仿真可信，再相信仿真的结论；实现之后回到仿真器和 GPU 各验证一遍</text>
+</svg>

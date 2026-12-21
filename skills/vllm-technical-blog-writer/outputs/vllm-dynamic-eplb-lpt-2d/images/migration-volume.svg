@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="430" viewBox="0 0 1000 430">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  </style>
+
+  <rect width="1000" height="430" fill="#ffffff"/>
+  <text x="240" y="30" class="panel-title">真实数据第 5 层：规划一次后，负载漂移到下一个窗口</text>
+  <text x="265" y="70" class="c">decode 最忙 / 平均</text>
+  <text x="395" y="70" class="c">prefill 最忙 / 平均</text>
+  <text x="460" y="70">跨卡搬动</text>
+  <rect x="20" y="90" width="180" height="50" class="n-cream"/>
+  <text x="110.0" y="115.0" class="c">① default 每次从头算</text>
+  <rect x="200" y="90" width="130" height="50" class="n-cream"/>
+  <text x="265.0" y="115.0" class="c">1.225</text>
+  <rect x="330" y="90" width="130" height="50" class="n-cream"/>
+  <text x="395.0" y="115.0" class="c">1.073</text>
+  <text x="470" y="115">339 / 392</text>
+  <rect x="20" y="150" width="180" height="50" class="n-cream"/>
+  <text x="110.0" y="175.0" class="c">② LPT-2D 每次从头算</text>
+  <rect x="200" y="150" width="130" height="50" class="n-cream"/>
+  <text x="265.0" y="175.0" class="c">1.000</text>
+  <rect x="330" y="150" width="130" height="50" class="n-cream"/>
+  <text x="395.0" y="175.0" class="c">1.001</text>
+  <text x="470" y="175">312 / 392</text>
+  <rect x="20" y="210" width="180" height="50" class="n-green"/>
+  <text x="110.0" y="235.0" class="c">③ LPT-2D + 增量（≤ 8）</text>
+  <rect x="200" y="210" width="130" height="50" class="n-green"/>
+  <text x="265.0" y="235.0" class="c">1.004</text>
+  <rect x="330" y="210" width="130" height="50" class="n-green"/>
+  <text x="395.0" y="235.0" class="c">1.005</text>
+  <text x="470" y="235">8 / 392</text>
+  <text x="240" y="300" class="c">②比①均衡得多，但两者都几乎整层重排；</text>
+  <text x="240" y="322" class="c">③均衡和②一样好，只搬 8 个副本</text>
+  <text x="800" y="30" class="panel-title">收敛后每次迁移搬动的副本数（40 层，仿真）</text>
+  <path d="M640 340 H980" class="e"/>
+  <path d="M640 340 V70" class="e"/>
+  <path d="M636.0 340.0 H640.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="632" y="340.0" text-anchor="end">100</text>
+  <path d="M636.0 227.0 H640.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="632" y="227.00712268421566" text-anchor="end">1,000</text>
+  <path d="M636.0 114.0 H640.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="632" y="114.01424536843132" text-anchor="end">10,000</text>
+  <rect x="660.0" y="103.1" width="50.0" height="236.9" fill="#f8cecc" stroke="#b85450"/>
+  <text x="685" y="91.0994488554006" class="c">12,491</text>
+  <text x="685" y="356" class="c">从头规划</text>
+  <rect x="740.0" y="317.9" width="50.0" height="22.1" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="765" y="305.86473460911867" class="c">157</text>
+  <text x="765" y="356" class="c">增量 B=4</text>
+  <rect x="820.0" y="283.9" width="50.0" height="56.1" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="845" y="271.85048924068735" class="c">314</text>
+  <text x="845" y="356" class="c">增量 B=8</text>
+  <rect x="900.0" y="253.1" width="50.0" height="86.9" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="925" y="241.14936932549088" class="c">587</text>
+  <text x="925" y="356" class="c">增量 B=16</text>
+  <text x="810" y="380" class="c">GPU 实测（同步）：冷启动整体重排 12,066 个槽位 1.18 s，</text>
+  <text x="810" y="400" class="c">之后每次增量 316 个槽位 0.09 s</text>
+</svg>

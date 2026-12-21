@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="470" viewBox="0 0 1000 470">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  </style>
+
+  <rect width="1000" height="470" fill="#ffffff"/>
+  <rect x="20" y="30" width="380" height="420" class="box-dashed"/>
+  <text x="32" y="46" class="b">每一步 forward（GPU）</text>
+  <rect x="50" y="70" width="320" height="50" class="n-key"/>
+  <text x="210.0" y="86.0" class="c w">MoE 层：按 EPLB 映射分发 Token</text>
+  <text x="210.0" y="104.0" class="c w">顺带给每个物理槽位计数</text>
+  <rect x="50" y="170" width="320" height="50" class="n-orange"/>
+  <text x="210.0" y="186.0" class="c">expert_load_window</text>
+  <text x="210.0" y="204.0" class="c">[W 步, 层, 槽位]（环形缓冲）</text>
+  <rect x="50" y="270" width="320" height="50" class="n-red"/>
+  <text x="210.0" y="286.0" class="c"><tspan class="hl">expert_load_window_has_prefill</tspan></text>
+  <text x="210.0" y="304.0" class="c">[W]：这一步有没有 prefill（lpt_2d 新增）</text>
+  <rect x="50" y="370" width="320" height="50" rx="6" class="n-cream"/>
+  <text x="210.0" y="386.0" class="c">runner：<tspan class="hl">set_step_kind(has_prefill)</tspan></text>
+  <text x="210.0" y="404.0" class="c">每步告诉 EPLB 这一步的类型</text>
+  <path d="M210 120 V170" class="e"/>
+  <path d="M210 420 V440 H30 V295 H50" class="e"/>
+  <path d="M210 270 V220" class="e"/>
+  <rect x="440" y="30" width="540" height="420" class="box-outer"/>
+  <text x="452" y="46" class="b">每 I 步一次 rearrange()</text>
+  <rect x="470" y="70" width="480" height="50" class="n-blue"/>
+  <text x="710.0" y="86.0" class="c">汇总窗口：总负载 + 其中有 prefill 的步的负载</text>
+  <text x="710.0" y="104.0" class="c">→ <tspan class="hl">PhasedEplbStats</tspan>（needs_prefill_load 的策略才汇总）</text>
+  <rect x="470" y="160" width="480" height="50" class="n-key"/>
+  <text x="710.0" y="176.0" class="c w">policy.rebalance_experts(stats, old_map)</text>
+  <text x="710.0" y="194.0" class="c w">"default"（只看总负载） / "lpt_2d"（decode、prefill 两个目标）</text>
+  <rect x="470" y="250" width="480" height="50" rx="6" class="n-cream"/>
+  <text x="710.0" y="266.0" class="c">ROCm 同步路径：新放置改善不足 5% 就不迁移</text>
+  <text x="710.0" y="284.0" class="c">策略 <tspan class="hl">gates_itself</tspan> 时跳过（lpt_2d 自带 1% 门限）</text>
+  <rect x="470" y="340" width="230" height="70" class="n-purple"/>
+  <text x="585.0" y="366.0" class="c">同步：阻塞推理</text>
+  <text x="585.0" y="384.0" class="c">一次搬完所有层</text>
+  <rect x="720" y="340" width="230" height="70" class="n-purple"/>
+  <text x="835.0" y="357.0" class="c">异步（默认）：</text>
+  <text x="835.0" y="375.0" class="c">CPU 子进程规划，</text>
+  <text x="835.0" y="393.0" class="c">后台逐层搬权重</text>
+  <path d="M710 120 V160" class="e-req"/>
+  <path d="M710 210 V250" class="e-req"/>
+  <path d="M585 300 V340" class="e-req"/>
+  <path d="M835 300 V340" class="e-req"/>
+  <path d="M370 195 H440" class="e"/>
+  <text x="380" y="182">W 步窗口</text>
+</svg>

@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  </style>
+
+  <rect width="1000" height="560" fill="#ffffff"/>
+  <text x="20" y="30">8 个专家在一个窗口里的负载（decode、prefill 各自合计 100）；4 张 GPU，每卡 3 个槽位（12 = 8 + 4 个冗余）</text>
+  <text x="60" y="62" class="c">专家</text>
+  <text x="60" y="88" class="c">decode</text>
+  <text x="60" y="114" class="c">prefill</text>
+  <rect x="110" y="50" width="70" height="24" class="n-cream"/>
+  <text x="145.0" y="62.0" class="c">E0</text>
+  <rect x="110" y="76" width="70" height="24" class="n-orange"/>
+  <text x="145.0" y="88.0" class="c">40</text>
+  <rect x="110" y="102" width="70" height="24" class="n-cream"/>
+  <text x="145.0" y="114.0" class="c">2</text>
+  <rect x="180" y="50" width="70" height="24" class="n-cream"/>
+  <text x="215.0" y="62.0" class="c">E1</text>
+  <rect x="180" y="76" width="70" height="24" class="n-orange"/>
+  <text x="215.0" y="88.0" class="c">30</text>
+  <rect x="180" y="102" width="70" height="24" class="n-cream"/>
+  <text x="215.0" y="114.0" class="c">4</text>
+  <rect x="250" y="50" width="70" height="24" class="n-cream"/>
+  <text x="285.0" y="62.0" class="c">E2</text>
+  <rect x="250" y="76" width="70" height="24" class="n-cream"/>
+  <text x="285.0" y="88.0" class="c">10</text>
+  <rect x="250" y="102" width="70" height="24" class="n-cream"/>
+  <text x="285.0" y="114.0" class="c">6</text>
+  <rect x="320" y="50" width="70" height="24" class="n-cream"/>
+  <text x="355.0" y="62.0" class="c">E3</text>
+  <rect x="320" y="76" width="70" height="24" class="n-cream"/>
+  <text x="355.0" y="88.0" class="c">8</text>
+  <rect x="320" y="102" width="70" height="24" class="n-cream"/>
+  <text x="355.0" y="114.0" class="c">8</text>
+  <rect x="390" y="50" width="70" height="24" class="n-cream"/>
+  <text x="425.0" y="62.0" class="c">E4</text>
+  <rect x="390" y="76" width="70" height="24" class="n-cream"/>
+  <text x="425.0" y="88.0" class="c">4</text>
+  <rect x="390" y="102" width="70" height="24" class="n-cream"/>
+  <text x="425.0" y="114.0" class="c">10</text>
+  <rect x="460" y="50" width="70" height="24" class="n-cream"/>
+  <text x="495.0" y="62.0" class="c">E5</text>
+  <rect x="460" y="76" width="70" height="24" class="n-cream"/>
+  <text x="495.0" y="88.0" class="c">4</text>
+  <rect x="460" y="102" width="70" height="24" class="n-blue"/>
+  <text x="495.0" y="114.0" class="c">30</text>
+  <rect x="530" y="50" width="70" height="24" class="n-cream"/>
+  <text x="565.0" y="62.0" class="c">E6</text>
+  <rect x="530" y="76" width="70" height="24" class="n-cream"/>
+  <text x="565.0" y="88.0" class="c">2</text>
+  <rect x="530" y="102" width="70" height="24" class="n-blue"/>
+  <text x="565.0" y="114.0" class="c">20</text>
+  <rect x="600" y="50" width="70" height="24" class="n-cream"/>
+  <text x="635.0" y="62.0" class="c">E7</text>
+  <rect x="600" y="76" width="70" height="24" class="n-cream"/>
+  <text x="635.0" y="88.0" class="c">2</text>
+  <rect x="600" y="102" width="70" height="24" class="n-blue"/>
+  <text x="635.0" y="114.0" class="c">20</text>
+  <text x="700" y="76">decode 热点：E0、E1</text>
+  <text x="700" y="102">prefill 热点：E5、E6、E7</text>
+  <rect x="20" y="150" width="470" height="390" rx="20" class="panel"/>
+  <text x="255" y="172" class="panel-title">"default"：只看总负载</text>
+  <text x="95" y="200" class="c b">GPU0</text>
+  <rect x="50" y="212" width="90" height="26" class="n-blue"/>
+  <text x="95.0" y="225.0" class="c">E7</text>
+  <rect x="50" y="238" width="90" height="26" class="n-cream"/>
+  <text x="95.0" y="251.0" class="c">E3</text>
+  <rect x="50" y="264" width="90" height="26" class="n-cream"/>
+  <text x="95.0" y="277.0" class="c">E4</text>
+  <rect x="56.0" y="398.0" width="36.0" height="42.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="98.0" y="326.0" width="36.0" height="114.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="74" y="388.0" class="c">14</text>
+  <text x="116" y="316.0" class="c">38</text>
+  <text x="95" y="456" class="c">合计 52</text>
+  <text x="205" y="200" class="c b">GPU1</text>
+  <rect x="160" y="212" width="90" height="26" class="n-orange"/>
+  <text x="205.0" y="225.0" class="c">E0</text>
+  <rect x="160" y="238" width="90" height="26" class="n-blue"/>
+  <text x="205.0" y="251.0" class="c">E5</text>
+  <rect x="160" y="264" width="90" height="26" class="n-blue"/>
+  <text x="205.0" y="277.0" class="c">E6</text>
+  <rect x="166.0" y="371.0" width="36.0" height="69.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="208.0" y="362.0" width="36.0" height="78.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="184" y="361.0" class="c">23</text>
+  <text x="226" y="352.0" class="c">26</text>
+  <text x="205" y="456" class="c">合计 49</text>
+  <text x="315" y="200" class="c b">GPU2</text>
+  <rect x="270" y="212" width="90" height="26" class="n-orange"/>
+  <text x="315.0" y="225.0" class="c">E0</text>
+  <rect x="270" y="238" width="90" height="26" class="n-orange"/>
+  <text x="315.0" y="251.0" class="c">E1</text>
+  <rect x="270" y="264" width="90" height="26" class="n-blue"/>
+  <text x="315.0" y="277.0" class="c">E6</text>
+  <rect x="276.0" y="332.0" width="36.0" height="108.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="318.0" y="401.0" width="36.0" height="39.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="294" y="322.0" class="c">36</text>
+  <text x="336" y="391.0" class="c">13</text>
+  <text x="315" y="456" class="c">合计 49</text>
+  <text x="425" y="200" class="c b">GPU3</text>
+  <rect x="380" y="212" width="90" height="26" class="n-blue"/>
+  <text x="425.0" y="225.0" class="c">E5</text>
+  <rect x="380" y="238" width="90" height="26" class="n-orange"/>
+  <text x="425.0" y="251.0" class="c">E1</text>
+  <rect x="380" y="264" width="90" height="26" class="n-cream"/>
+  <text x="425.0" y="277.0" class="c">E2</text>
+  <rect x="386.0" y="359.0" width="36.0" height="81.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="428.0" y="371.0" width="36.0" height="69.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="404" y="349.0" class="c">27</text>
+  <text x="446" y="361.0" class="c">23</text>
+  <text x="425" y="456" class="c">合计 50</text>
+  <path d="M40.0 440.0 H470.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="255" y="484" class="c"><tspan class="hl">decode 最忙卡 = 平均 × 1.44，prefill × 1.52</tspan></text>
+  <text x="255" y="506" class="c">合计很均衡，但两类步各自都不均衡</text>
+  <rect x="510" y="150" width="470" height="390" rx="20" class="panel"/>
+  <text x="745" y="172" class="panel-title">"lpt_2d"：decode、prefill 两个目标</text>
+  <text x="585" y="200" class="c b">GPU0</text>
+  <rect x="540" y="212" width="90" height="26" class="n-orange"/>
+  <text x="585.0" y="225.0" class="c">E0</text>
+  <rect x="540" y="238" width="90" height="26" class="n-cream"/>
+  <text x="585.0" y="251.0" class="c">E2</text>
+  <rect x="540" y="264" width="90" height="26" class="n-blue"/>
+  <text x="585.0" y="277.0" class="c">E6</text>
+  <rect x="546.0" y="364.0" width="36.0" height="76.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="588.0" y="360.0" width="36.0" height="80.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="564" y="354.0" class="c">25</text>
+  <text x="606" y="350.0" class="c">27</text>
+  <text x="585" y="456" class="c">合计 52</text>
+  <text x="695" y="200" class="c b">GPU1</text>
+  <rect x="650" y="212" width="90" height="26" class="n-orange"/>
+  <text x="695.0" y="225.0" class="c">E0</text>
+  <rect x="650" y="238" width="90" height="26" class="n-cream"/>
+  <text x="695.0" y="251.0" class="c">E3</text>
+  <rect x="650" y="264" width="90" height="26" class="n-blue"/>
+  <text x="695.0" y="277.0" class="c">E7</text>
+  <rect x="656.0" y="370.0" width="36.0" height="70.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="698.0" y="354.0" width="36.0" height="86.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="674" y="360.0" class="c">23</text>
+  <text x="716" y="344.0" class="c">29</text>
+  <text x="695" y="456" class="c">合计 52</text>
+  <text x="805" y="200" class="c b">GPU2</text>
+  <rect x="760" y="212" width="90" height="26" class="n-orange"/>
+  <text x="805.0" y="225.0" class="c">E0</text>
+  <rect x="760" y="238" width="90" height="26" class="n-orange"/>
+  <text x="805.0" y="251.0" class="c">E1</text>
+  <rect x="760" y="264" width="90" height="26" class="n-blue"/>
+  <text x="805.0" y="277.0" class="c">E5</text>
+  <rect x="766.0" y="349.0" width="36.0" height="91.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="808.0" y="387.0" width="36.0" height="53.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="784" y="339.0" class="c">30</text>
+  <text x="826" y="377.0" class="c">18</text>
+  <text x="805" y="456" class="c">合计 48</text>
+  <text x="915" y="200" class="c b">GPU3</text>
+  <rect x="870" y="212" width="90" height="26" class="n-orange"/>
+  <text x="915.0" y="225.0" class="c">E1</text>
+  <rect x="870" y="238" width="90" height="26" class="n-cream"/>
+  <text x="915.0" y="251.0" class="c">E4</text>
+  <rect x="870" y="264" width="90" height="26" class="n-blue"/>
+  <text x="915.0" y="277.0" class="c">E5</text>
+  <rect x="876.0" y="377.0" width="36.0" height="63.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="918.0" y="359.0" width="36.0" height="81.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="894" y="367.0" class="c">21</text>
+  <text x="936" y="349.0" class="c">27</text>
+  <text x="915" y="456" class="c">合计 48</text>
+  <path d="M530.0 440.0 H960.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="745" y="484" class="c">decode 最忙卡 = 平均 × 1.21，prefill × 1.15</text>
+  <text x="745" y="506" class="c">每张卡同时混搭 decode 热点和 prefill 热点</text>
+  <rect x="860" y="34" width="14" height="12" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="882" y="40">decode 负载</text>
+  <rect x="860" y="56" width="14" height="12" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="882" y="62">prefill 负载</text>
+</svg>

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="400" viewBox="0 0 900 400">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  </style>
+
+  <rect width="900" height="400" fill="#ffffff"/>
+  <text x="450" y="26" class="panel-title">EPLB 放置的开销：router 之外每层多出的时间（µs）</text>
+  <path d="M90 320 H650" class="e"/>
+  <path d="M90 320 V60" class="e"/>
+  <path d="M86.0 320.0 H90.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="82" y="320.0" text-anchor="end">0</text>
+  <path d="M86.0 248.6 H90.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="82" y="248.57142857142856" text-anchor="end">4</text>
+  <path d="M86.0 177.1 H90.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="82" y="177.14285714285714" text-anchor="end">8</text>
+  <path d="M86.0 105.7 H90.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="82" y="105.71428571428572" text-anchor="end">12</text>
+  <text x="45" y="195.0" class="c" transform="rotate(-90 45 195.0)">µs / MoE 层</text>
+  <rect x="120.0" y="116.2" width="40.0" height="203.8" fill="#f5f5f5" stroke="#666666"/>
+  <text x="140" y="106.24999999999997" class="c">11.41</text>
+  <rect x="165.0" y="259.5" width="40.0" height="60.5" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="185" y="249.46428571428572" class="c">3.39</text>
+  <rect x="210.0" y="303.6" width="40.0" height="16.4" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="230" y="293.57142857142856" class="c">0.92</text>
+  <text x="187" y="336" class="c">每 rank 132 行</text>
+  <rect x="300.0" y="108.8" width="40.0" height="211.2" fill="#f5f5f5" stroke="#666666"/>
+  <text x="320" y="98.75" class="c">11.83</text>
+  <rect x="345.0" y="256.1" width="40.0" height="63.9" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="365" y="246.07142857142856" class="c">3.58</text>
+  <rect x="390.0" y="296.8" width="40.0" height="23.2" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="410" y="286.7857142857143" class="c">1.30</text>
+  <text x="367" y="336" class="c">每 rank 198 行</text>
+  <rect x="480.0" y="90.9" width="40.0" height="229.1" fill="#f5f5f5" stroke="#666666"/>
+  <text x="500" y="80.89285714285714" class="c">12.83</text>
+  <rect x="525.0" y="215.9" width="40.0" height="104.1" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="545" y="205.89285714285714" class="c">5.83</text>
+  <rect x="570.0" y="234.1" width="40.0" height="85.9" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="590" y="224.10714285714286" class="c">4.81</text>
+  <text x="547" y="336" class="c">每 rank 1024 行</text>
+  <rect x="670" y="84" width="14" height="12" fill="#f5f5f5" stroke="#666666"/>
+  <text x="692" y="90">原放置 kernel</text>
+  <rect x="670" y="106" width="14" height="12" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="692" y="112">#75188 向量化</text>
+  <rect x="670" y="128" width="14" height="12" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="692" y="134">融进 router</text>
+  <text x="692" y="154">（amd-kernels#52 + #75197）</text>
+  <text x="450" y="360" class="c">router 本身：132 行 12.04 µs，198 行 11.14 µs，1024 行 21.34 µs；动态 EPLB 统计负载开启</text>
+  <text x="450" y="382" class="c">单卡 MI355X，CUDA graph replay，40 层真实 amd-kernels router</text>
+</svg>

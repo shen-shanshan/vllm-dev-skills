@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="520" viewBox="0 0 1000 520">
+  <defs>
+    <!-- draw.io "classic" arrowheads, one per edge color -->
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#000000"/></marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#cc0000"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#0066cc"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#006600"/></marker>
+    <marker id="arrow-darkred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 L3,5z" fill="#660000"/></marker>
+    <!-- draw.io gradients: light top -> saturated bottom -->
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dae8fc"/><stop offset="1" stop-color="#7ea6e0"/></linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8cecc"/><stop offset="1" stop-color="#ea6b66"/></linearGradient>
+    <linearGradient id="g-yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffd966"/></linearGradient>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5e8d4"/><stop offset="1" stop-color="#97d077"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd28"/><stop offset="1" stop-color="#ffa500"/></linearGradient>
+    <linearGradient id="g-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f5f5"/><stop offset="1" stop-color="#b3b3b3"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: "Comic Sans MS", "Comic Sans", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", cursive; font-size: 12px; fill: #000000; dominant-baseline: central; }
+    .c { text-anchor: middle; }
+    .w { fill: #ffffff; }
+    .b { font-weight: bold; }
+    .hl { fill: #cc0000; }
+    .panel-title { font-size: 16px; text-anchor: middle; }
+    .sys-title { font-size: 20px; font-weight: bold; font-style: italic; text-anchor: middle; }
+    rect, path, polygon, circle { stroke-width: 1; }
+    /* key function / op / module: dark red, white text */
+    .n-key { fill: #a20025; stroke: #6f0000; }
+    /* output-path function: strong blue, white text */
+    .n-out { fill: #1ba1e2; stroke: #006eaf; }
+    /* big model bar (LLM / decoder / DiT): violet, white text */
+    .n-model { fill: #6a00ff; stroke: #3700cc; }
+    /* framework / system container node: purple-gray, white text */
+    .n-sys { fill: #76608a; stroke: #432d57; }
+    /* pastel pairs */
+    .n-blue { fill: #dae8fc; stroke: #6c8ebf; }
+    .n-green { fill: #d5e8d4; stroke: #82b366; }
+    .n-yellow { fill: #fff2cc; stroke: #d6b656; }
+    .n-orange { fill: #ffe6cc; stroke: #d79b00; }
+    .n-red { fill: #f8cecc; stroke: #b85450; }
+    .n-purple { fill: #e1d5e7; stroke: #9673a6; }
+    .n-cyan { fill: #b1ddf0; stroke: #10739e; }
+    .n-salmon { fill: #fad9d5; stroke: #ae4132; }
+    .n-cream { fill: #f9f7ed; stroke: #36393d; }
+    /* containers */
+    .box-outer { fill: #eeeeee; stroke: #36393d; }
+    .box-inner { fill: #f5f5f5; stroke: #666666; }
+    .box-dashed { fill: none; stroke: #666666; stroke-dasharray: 3 3; }
+    .panel { fill: #f5f5f5; stroke: #666666; stroke-dasharray: 3 3; }
+    /* edges: 1px orthogonal polylines */
+    .e { fill: none; stroke: #000000; marker-end: url(#arrow-black); }
+    .e-req { fill: none; stroke: #cc0000; marker-end: url(#arrow-red); }
+    .e-resp { fill: none; stroke: #0066cc; marker-end: url(#arrow-blue); }
+    .e-alt1 { fill: none; stroke: #006600; marker-end: url(#arrow-green); }
+    .e-alt2 { fill: none; stroke: #660000; marker-end: url(#arrow-darkred); }
+    .block-arrow { fill: #a20025; stroke: #6f0000; }
+    .step-arrow { fill: #ffffff; stroke: #000000; }
+  </style>
+
+  <rect width="1000" height="520" fill="#ffffff"/>
+  <rect x="10" y="40" width="320" height="470" rx="20" class="panel"/>
+  <text x="170" y="24" class="panel-title">① 要不要从头规划</text>
+  <rect x="30.0" y="80.0" width="26.0" height="120.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="56.0" y="170.0" width="26.0" height="30.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="43" y="71.0" class="c">0.4</text>
+  <text x="69" y="161.0" class="c">0.1</text>
+  <text x="56" y="214" class="c">GPU0</text>
+  <rect x="100.0" y="110.0" width="26.0" height="90.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="126.0" y="140.0" width="26.0" height="60.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="113" y="101.0" class="c">0.3</text>
+  <text x="139" y="131.0" class="c">0.2</text>
+  <text x="126" y="214" class="c">GPU1</text>
+  <rect x="170.0" y="140.0" width="26.0" height="60.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="196.0" y="110.0" width="26.0" height="90.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="183" y="131.0" class="c">0.2</text>
+  <text x="209" y="101.0" class="c">0.3</text>
+  <text x="196" y="214" class="c">GPU2</text>
+  <rect x="240.0" y="170.0" width="26.0" height="30.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="266.0" y="80.0" width="26.0" height="120.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="253" y="161.0" class="c">0.1</text>
+  <text x="279" y="71.0" class="c">0.4</text>
+  <text x="266" y="214" class="c">GPU3</text>
+  <path d="M25.0 200.0 H300.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="170" y="240" class="c">每卡代价 = 两目标取大：</text>
+  <text x="170" y="260" class="c">[0.4, 0.3, 0.3, 0.4]，均值 0.35</text>
+  <rect x="30" y="290" width="280" height="60" class="n-red"/>
+  <text x="170.0" y="311.0" class="c">修正前：max / mean = 1.14 &lt; 1.3</text>
+  <text x="170.0" y="329.0" class="c">→ 只做增量微调（漏判）</text>
+  <rect x="30" y="370" width="280" height="60" class="n-green"/>
+  <text x="170.0" y="391.0" class="c">修正后：max × 卡数 = 1.6 > 1.3</text>
+  <text x="170.0" y="409.0" class="c">→ 从头规划</text>
+  <text x="170" y="460" class="c">两类步的热点越错开，均值越大，</text>
+  <text x="170" y="480" class="c">max / mean 反而越小</text>
+  <rect x="340" y="40" width="320" height="470" rx="20" class="panel"/>
+  <text x="500" y="24" class="panel-title">② 新放置值不值得迁移</text>
+  <text x="500" y="62" class="c b">旧放置</text>
+  <rect x="360.0" y="82.0" width="26.0" height="88.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="386.0" y="148.0" width="26.0" height="22.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="373" y="73.0" class="c">400</text>
+  <text x="399" y="139.0" class="c">100</text>
+  <text x="386" y="184" class="c">GPU0</text>
+  <rect x="430.0" y="104.0" width="26.0" height="66.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="456.0" y="126.0" width="26.0" height="44.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="443" y="95.0" class="c">300</text>
+  <text x="469" y="117.0" class="c">200</text>
+  <text x="456" y="184" class="c">GPU1</text>
+  <rect x="500.0" y="126.0" width="26.0" height="44.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="526.0" y="104.0" width="26.0" height="66.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="513" y="117.0" class="c">200</text>
+  <text x="539" y="95.0" class="c">300</text>
+  <text x="526" y="184" class="c">GPU2</text>
+  <rect x="570.0" y="148.0" width="26.0" height="22.0" fill="#ffe6cc" stroke="#d79b00"/>
+  <rect x="596.0" y="82.0" width="26.0" height="88.0" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="583" y="139.0" class="c">100</text>
+  <text x="609" y="73.0" class="c">400</text>
+  <text x="596" y="184" class="c">GPU3</text>
+  <path d="M355.0 170.0 H630.0" stroke="#000000" fill="none" style="stroke-width:1"/>
+  <text x="500" y="200" class="c b">新放置：两类步都是 [250] × 4</text>
+  <rect x="360" y="220" width="280" height="60" class="n-red"/>
+  <text x="500.0" y="241.0" class="c">修正前（D + P 相加）：新旧都是 [500] × 4</text>
+  <text x="500.0" y="259.0" class="c">改善 0% → 丢弃新放置</text>
+  <rect x="360" y="300" width="280" height="60" class="n-green"/>
+  <text x="500.0" y="321.0" class="c">修正后（两阶段分开叠加）：</text>
+  <text x="500.0" y="339.0" class="c">Σmax 400 + 400 → 250 + 250</text>
+  <text x="500" y="385" class="c">decode 步和 prefill 步是分开的 forward，</text>
+  <text x="500" y="405" class="c">各等各的最忙卡，相加会让峰值互相抵消</text>
+  <text x="500" y="440" class="c b">这一层实际快了 37.5%</text>
+  <rect x="670" y="40" width="320" height="470" rx="20" class="panel"/>
+  <text x="830" y="24" class="panel-title">③ #75078：有空位却放不下</text>
+  <text x="715" y="80" class="c">GPU0</text>
+  <rect x="745" y="66" width="55" height="28" class="n-cream"/>
+  <text x="772.5" y="80.0" class="c">E0</text>
+  <rect x="800" y="66" width="55" height="28" class="n-cream"/>
+  <text x="827.5" y="80.0" class="c">E5</text>
+  <rect x="855" y="66" width="55" height="28" class="n-cream"/>
+  <text x="882.5" y="80.0" class="c">E1</text>
+  <rect x="910" y="66" width="55" height="28" class="n-cream"/>
+  <text x="937.5" y="80.0" class="c">E2</text>
+  <text x="715" y="116" class="c">GPU1</text>
+  <rect x="745" y="102" width="55" height="28" class="n-cream"/>
+  <text x="772.5" y="116.0" class="c">E0</text>
+  <rect x="800" y="102" width="55" height="28" class="n-cream"/>
+  <text x="827.5" y="116.0" class="c">E6</text>
+  <rect x="855" y="102" width="55" height="28" class="n-orange"/>
+  <text x="882.5" y="116.0" class="c">E4</text>
+  <rect x="910" y="102" width="55" height="28" class="box-dashed"/>
+  <text x="937.5" y="116.0" class="c">空</text>
+  <text x="715" y="152" class="c">GPU2</text>
+  <rect x="745" y="138" width="55" height="28" class="n-cream"/>
+  <text x="772.5" y="152.0" class="c">E0</text>
+  <rect x="800" y="138" width="55" height="28" class="n-cream"/>
+  <text x="827.5" y="152.0" class="c">E7</text>
+  <rect x="855" y="138" width="55" height="28" class="n-cream"/>
+  <text x="882.5" y="152.0" class="c">E1</text>
+  <rect x="910" y="138" width="55" height="28" class="n-cream"/>
+  <text x="937.5" y="152.0" class="c">E3</text>
+  <text x="715" y="188" class="c">GPU3</text>
+  <rect x="745" y="174" width="55" height="28" class="n-cream"/>
+  <text x="772.5" y="188.0" class="c">E0</text>
+  <rect x="800" y="174" width="55" height="28" class="n-cream"/>
+  <text x="827.5" y="188.0" class="c">E1</text>
+  <rect x="855" y="174" width="55" height="28" class="n-cream"/>
+  <text x="882.5" y="188.0" class="c">E2</text>
+  <rect x="910" y="174" width="55" height="28" class="n-cream"/>
+  <text x="937.5" y="188.0" class="c">E3</text>
+  <text x="830" y="225" class="c b">待放：E4 的第 2 个副本</text>
+  <text x="830" y="247" class="c">唯一的空位在 GPU1，但 GPU1 已有 E4</text>
+  <rect x="690" y="270" width="280" height="60" class="n-red"/>
+  <text x="830.0" y="291.0" class="c">修复前：best = -1，held[-1] 把它</text>
+  <text x="830.0" y="309.0" class="c">塞进 GPU3 → 5 个槽位，切分错位</text>
+  <rect x="690" y="350" width="280" height="60" class="n-green"/>
+  <text x="830.0" y="371.0" class="c">修复后（_relocate_for）：GPU3 的 E2</text>
+  <text x="830.0" y="389.0" class="c">挪到 GPU1，E4 放进 GPU3 腾出的槽位</text>
+  <text x="830" y="440" class="c">最忙卡 prefill 负载 0.50 → 0.281</text>
+  <text x="830" y="460" class="c">（均衡值 0.25）</text>
+  <rect x="80" y="52" width="14" height="12" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="102" y="58">decode</text>
+  <rect x="190" y="52" width="14" height="12" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="212" y="58">prefill</text>
+</svg>
