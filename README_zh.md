@@ -29,6 +29,7 @@
 | [vllm-feature-design](./skills/vllm-feature-design/SKILL.md) | 方案设计 | 根据用户需求设计并实现 vLLM 特性。 | ⭐️ |
 | [vllm-rfc-generator](./skills/vllm-rfc-generator/SKILL.md) | 方案设计 | 根据用户输入生成 vLLM 风格的 RFC 文档。 | ⭐️ |
 | [vllm-rocm-code-dev](./skills/vllm-rocm-code-dev/SKILL.md) | 代码贡献 | 根据开发需求在 vLLM 中实现仅限 ROCm 路径的代码改动（不影响 CUDA 等其他后端，附简洁的"为什么 ROCm 需要这样做"注释），并在每次代码更新后同步维护 `docs/tasks/` 下的英文 PR 描述。 | ⭐️⭐️⭐️⭐️⭐️ |
+| [vllm-flydsl-kernel-writer](./skills/vllm-flydsl-kernel-writer/SKILL.md) | 代码贡献 | 借助一份持续积累的经验手册编写、优化和审查 AMD GPU 上的 FlyDSL kernel：手册收录从本地调优和 reviewer 反馈中总结的性能优化方法、健壮性踩坑和测量方法（CUDA graph 回放 A/B、按运行时开关拆分开销、ISA 对比脚本）；按需把本次 kernel 工作的经验沉淀回手册。 | ⭐️⭐️⭐️⭐️⭐️ |
 | [vllm-pr-desc-generator](./skills/vllm-pr-desc-generator/SKILL.md) | 代码贡献 | 根据 GitHub PR 的代码改动，按 vLLM 最新 PR 模板（Overview / Claims / Validation / Details）生成 PR 标题与描述；描述保持精简、只写最终结论，Checklist 默认全部勾选。 | ⭐️⭐️ |
 | [vllm-test-generator](./skills/vllm-test-generator/SKILL.md) | 代码贡献 | 为 vLLM 生成单元测试或端到端测试。 | ⭐️ |
 | [vllm-benchmark-result-analysis](./skills/vllm-benchmark-result-analysis/SKILL.md) | 性能优化 | 对比代码改动前后的 serving benchmark 结果。 | ⭐️⭐️ |
@@ -82,6 +83,7 @@
 
 - `vllm-rocm-env-prepare`：拉取 vLLM ROCm nightly 镜像并进入新容器后，一键准备好开发环境：代码仓、skill、git / node / claude 配置、GitHub CLI（`gh`，需自行登录）以及免编译的 editable vLLM `.venv`，已完成的步骤会自动跳过。示例：*“我刚进入 vllm/vllm-openai-rocm nightly 容器，请帮我初始化 vllm rocm 开发环境。”*
 - `vllm-rocm-code-dev`：开发代码，并把改动尽量限制在 ROCm 路径上，不影响 NVIDIA 等其他硬件后端和 vLLM 的公共模块。同时把英文 PR 描述保存到 `docs/tasks/<task-slug>.md`，之后每次 rebase、修复 bug 或根据 review 修改代码都会同步更新。
+- `vllm-flydsl-kernel-writer`：编写或优化 FlyDSL kernel（例如在 `amd-kernels` 中）时由 agent 自动选用。它带着一份从以往 kernel 中积累的经验手册：性能规则（延迟受限的小 kernel 数关键路径上的串行访存次数、预加载 lane 自己负责的数据、用更窄的无符号整数运算、atomic 争用）、健壮性陷阱（标量按真实宽度读取、CUDA graph 回放之间被原地修改的表、经过变异检验的测试）以及测量方法（graph 回放 A/B、用运行时开关拆分开销、ISA 对比脚本）。手册会随使用不断增长：完成一轮调优或处理完 review 后，说一句 *“把这次 kernel 优化的经验总结进 skill”*，它会整理出带证据的新增或合并条目，经你确认后写入。第一批经验来自 EPLB router 尾部优化 → [教程](./skills/vllm-perf-optimize-report-writer/outputs/amd_kernels_router_eplb_tail_perf_optimization_20261221/README.md)。
 
 **5. 测试验证**
 

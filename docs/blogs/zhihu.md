@@ -2,7 +2,7 @@
 
 [vLLM](https://github.com/vllm-project/vllm) 是目前最流行的大模型推理框架之一。作为一个高速迭代的大型开源项目，它的代码库庞大、模块繁多：读懂一个 Feature 的实现路径往往需要好几天，而找任务、搭环境、跑 Benchmark、写 PR 描述、做 Review 这些围绕代码的工作，占用的时间并不比写代码少。
 
-在参与 vLLM 社区开发的过程中，我把这些工作中可以沉淀的部分逐步做成了 Claude Code 的 Skill，放在 [vllm-dev-skills](https://github.com/shen-shanshan/vllm-dev-skills) 这个仓库中，并搭建了一个[项目网站](https://shen-shanshan.github.io/vllm-dev-skills/)，可以在线阅读工作流介绍和这些 Skill 生成的 vLLM 特性与模型技术文档。上一版介绍是按分类逐个讲 Skill 的；而现在仓库里已经有 23 个 vLLM 相关的 Skill，我的用法也变了：大部分 Skill 不再需要手动输入 `/Skill名称` 去触发，而是在开发过程中由 Agent 根据任务自动选用，Skill 之间也会互相调用。所以这一版换个角度，把这些 Skill 串成一条完整的工作流，介绍每个 Skill 在工作流中的位置和用法，顺带聊聊我对“什么时候该用 AI 自动化”以及“为什么要写技术博客”的一些想法。
+在参与 vLLM 社区开发的过程中，我把这些工作中可以沉淀的部分逐步做成了 Claude Code 的 Skill，放在 [vllm-dev-skills](https://github.com/shen-shanshan/vllm-dev-skills) 这个仓库中，并搭建了一个[项目网站](https://shen-shanshan.github.io/vllm-dev-skills/)，可以在线阅读工作流介绍和这些 Skill 生成的 vLLM 特性与模型技术文档。上一版介绍是按分类逐个讲 Skill 的；而现在仓库里已经有 25 个 vLLM 相关的 Skill，我的用法也变了：大部分 Skill 不再需要手动输入 `/Skill名称` 去触发，而是在开发过程中由 Agent 根据任务自动选用，Skill 之间也会互相调用。所以这一版换个角度，把这些 Skill 串成一条完整的工作流，介绍每个 Skill 在工作流中的位置和用法，顺带聊聊我对“什么时候该用 AI 自动化”以及“为什么要写技术博客”的一些想法。
 
 # 二、几点理念
 
@@ -90,7 +90,7 @@ vLLM 的模块设计复杂，看一段代码往往要在十几个文件之间跳
 
 ## 4.4 开发代码
 
-这一阶段的两个 Skill 都是针对 AMD GPU 开发的，可以根据自己的环境修改成适合自己的版本。
+这一阶段的三个 Skill 都是针对 AMD GPU 开发的，可以根据自己的环境修改成适合自己的版本。
 
 **`vllm-rocm-env-prepare`：进容器后一句话搭好开发环境。**
 
@@ -109,6 +109,17 @@ vLLM 的模块设计复杂，看一段代码往往要在十几个文件之间跳
 - **改动隔离**：优先修改 ROCm 专属代码（如 `vllm/platforms/rocm.py`、`vllm/_aiter_ops.py`、ROCm Attention Backend 等），必须改动通用代码时，通过在基类新增接口、由 ROCm 子类覆写的方式实现，并逐个文件确认其它后端的行为不变；
 - **简洁注释**：新增的关键代码只用一两句注释说明“为什么在 ROCm 上要这样做”；
 - **PR 描述联动**：代码完成后自动调用 `vllm-pr-desc-generator` 生成英文 PR 描述，之后每次 Rebase、修复 Bug 或根据 Review 意见修改代码，都会同步更新这份描述。
+
+**`vllm-flydsl-kernel-writer`：越用越强的 FlyDSL Kernel 经验手册。**
+
+除了 vLLM 本身，我也在用 FlyDSL 给 AMD GPU 写 Kernel。写 Kernel 的经验很难从文档里学到，大多来自一次次的本地调优和 Reviewer 的意见，但这些经验很容易在下一个 Kernel 里被忘掉。这个 Skill 把它们沉淀成一份经验手册，在编写、优化或 Review FlyDSL Kernel 时由 Agent 自动选用：
+
+- **性能规则**：例如对延迟受限的小 Kernel，要数关键路径上串行等待访存的次数，而不是指令数；和选择结果无关的数据在 Kernel 入口就预加载；先证明数值范围，再用更窄的无符号整数做除法和取模；以及同一地址上 Atomic 的排队开销；
+- **健壮性陷阱**：例如标量要按真实宽度读取，否则会越界；在 CUDA Graph 两次回放之间被原地修改的表，每次启动都要重新读取；新增的测试要先故意改坏 Kernel，确认它真的会失败；
+- **测量方法**：用 CUDA Graph 回放计时，新旧版本交替运行做 A/B；先用运行时开关把开销拆开，确定优化的上限；再用自带的脚本对比新旧两版 ISA 的指令数、尾部长度和等待次数；
+- **持续迭代**：完成一轮调优或处理完 Review 意见后，说一句“把这次 Kernel 优化的经验总结进 Skill”，它会从代码 Diff、Review 评论、Benchmark 日志和 ISA 中整理出带证据的候选经验，和已有条目去重合并，经我确认后再写入手册。
+
+手册中的第一批经验，来自 `amd-kernels` 中 EPLB Router 尾部延迟的一次优化和它的 Review 意见。
 
 ## 4.5 测试验证
 

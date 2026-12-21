@@ -39,6 +39,7 @@ STAGES: list[tuple[str, str, list[Skill]]] = [
     ]),
     ("4 Develop", "4 开发代码", [
         ("vllm-rocm-env-prepare", "one-shot dev env setup", "一键准备开发环境", True),
+        ("vllm-flydsl-kernel-writer", "FlyDSL kernels + lessons", "写 FlyDSL kernel 并沉淀经验", True),
         ("vllm-rocm-code-dev", "ROCm-only code changes", "只改 ROCm 路径的代码", True),
     ]),
     ("5 Test", "5 测试验证", [
