@@ -75,11 +75,11 @@ The script prompts `[y/N]` before rewriting branch history. The agent cannot ans
 
 - Deletes `./.venv`.
 - Resets or rebases the current branch onto the commit the Docker vLLM was built from, after saving the old tip as branch `pre-align-backup`.
-- Copies the precompiled `*.so` and `vllm-rs` into the tree.
+- Moves in-tree `*.so` that the image no longer ships (e.g. `_C` / `_rocm_C`, dropped from ROCm images at 0.36.0rc1.dev409) to `dev/stale-so-<timestamp>/`, then copies the precompiled `*.so` and `vllm-rs` into the tree.
 - Creates `.venv` with `--system-site-packages` and installs vLLM editable with `VLLM_TARGET_DEVICE=empty`.
 - Verifies the install.
 
-Check the tail of its output for `dev env ready` and `native extensions : OK`.
+Check the tail of its output for `dev env ready` and `native extensions : OK`; the OK line lists every extension module the image ships (newer ROCm images have `_C_stable_libtorch` but no `_C` / `_rocm_C`).
 
 Then install pre-commit:
 

@@ -105,7 +105,9 @@ git -C "${ROOT}" rev-parse --git-dir >/dev/null 2>&1 || die "not a git repo: ${R
 SYS_PY=""
 for cand in python3 /usr/bin/python3 /usr/local/bin/python3; do
   command -v "$cand" >/dev/null 2>&1 || continue
-  if (cd /tmp && "$cand" -c "import vllm" >/dev/null 2>&1); then SYS_PY="$cand"; break; fi
+  # Absolute path: `uv venv --python python3` may pick a uv-managed Python
+  # instead of the system one that has the Docker deps.
+  if (cd /tmp && "$cand" -c "import vllm" >/dev/null 2>&1); then SYS_PY="$(command -v "$cand")"; break; fi
 done
 [ -n "$SYS_PY" ] || die "could not find a system python with vllm installed (the Docker install)"
 
@@ -249,6 +251,21 @@ fi
 # ---------------------------------------------------------------------------
 # Step 3 — copy precompiled artifacts (*.so + vllm-rs) into the source tree
 # ---------------------------------------------------------------------------
+# Move aside in-tree *.so the image no longer ships (e.g. _C / _rocm_C, dropped
+# from ROCm images at 0.36.0rc1.dev409): a stale copy would still load and can
+# double-register ops next to the new _C_stable_libtorch.
+STALE_DIR="${ROOT}/dev/stale-so-$(date +%Y%m%d-%H%M%S)"
+stale=0
+while IFS= read -r -d '' rel; do
+  rel="${rel#./}"
+  [ -e "${DOCKER_SITE}/${rel}" ] && continue
+  mkdir -p "$(dirname "${STALE_DIR}/${rel}")"
+  mv "${ROOT}/vllm/${rel}" "${STALE_DIR}/${rel}"
+  printf '      - %s\n' "$rel"
+  stale=$((stale + 1))
+done < <(cd "${ROOT}/vllm" && find . -maxdepth 4 -type f -name '*.so' -print0)
+[ "$stale" -eq 0 ] || log "Moved $stale stale artifact(s) not in the image to ${STALE_DIR}"
+
 log "Syncing precompiled artifacts from Docker install into ./vllm"
 copied=0
 while IFS= read -r -d '' rel; do
@@ -306,10 +323,17 @@ EXPECT="$(cd "${ROOT}" && pwd -P)/vllm"
 INSTALLED_VER="$(cd /tmp && "$VENV_PY" -c 'import vllm;print(vllm.__version__)')"
 log "vllm imports from   : $RESOLVED"
 log "vllm.__version__    : $INSTALLED_VER"
-if (cd /tmp && "$VENV_PY" -c 'import vllm._C, vllm._rocm_C') >/dev/null 2>&1; then
-  log "native extensions   : OK (vllm._C, vllm._rocm_C load)"
+# Import every extension module the image ships (the set changes between
+# images, e.g. newer ROCm images have _C_stable_libtorch but no _C / _rocm_C).
+NATIVE_MODS="$(cd "${DOCKER_SITE}" && find . -maxdepth 4 -type f -name '*.so' \
+  | sed -e 's#^\./##' -e 's#\..*$##' -e 's#/#.#g' -e 's#^#vllm.#' | sort | paste -sd, -)"
+if NATIVE_ERR="$(cd /tmp && "$VENV_PY" -c "import importlib, sys
+for m in sys.argv[1].split(','):
+    importlib.import_module(m)" "$NATIVE_MODS" 2>&1)"; then
+  log "native extensions   : OK (${NATIVE_MODS})"
 else
   warn "native extension import failed — the binaries may not match this host's torch/ROCm"
+  printf '%s\n' "$NATIVE_ERR" | tail -n 3 >&2
 fi
 
 cat <<EOF
