@@ -1,9 +1,9 @@
 ---
 pr: 64756
 repo: vllm-project/vllm
-head_sha: 617e5802aa7c117b2b1f4b719df8d9b255e3c1f3
+head_sha: 40a9ebfc3d26d9415dc59ddb4096cb3fc89b62c2
 verdict: needs-work
-reviewed_at: 2026-11-20T08:50:28Z
+reviewed_at: 2026-12-21T08:48:23Z
 skill: vllm-rocm-pr-review
 ---
 
@@ -12,9 +12,27 @@ skill: vllm-rocm-pr-review
 > **Author**: @charlifu | **State**: OPEN | **Date**: 2026-10-30
 > **Branch**: `charlifu:moriio-handshake-listener-ras` → `main` | **Labels**: ci/build, kv-connector, performance
 > **Changes**: +132 -28 lines across 4 files | **ROCm 相关性**: 完全相关（MoRIIO KV connector，ROCm 专属）
-> 本报告分两部分：§1–6 为 PR 详细总结，§7–8 为 ROCm review 意见。
+> 本报告分两部分：§1–6 为 PR 详细总结，§7–8 为 ROCm review 意见（复审 head `40a9ebfc3d`，对照 vllm main `82a2e12f89`）。
 
 ---
+
+## 复审说明（2026-12-21）
+
+- 上次 review 的 head 是 `617e5802aa`（2026-11-20）。之后只有一个提交 `40a9ebfc3d`（2026-11-30），是把 main 合入分支；PR 自身相对 merge-base 的 diff 与上次逐行相同，作者没有改动代码或描述。
+- 上次 §9 的两条评论没有发到 PR 上，PR 在 11-11 之后也没有新的讨论，所以作者并不知道这些意见。
+- 现在分支落后 main 1616 个提交。期间 main 上 MoRIIO 改动较多（#65690、#74884、#74161、#65923、#73566 等），但 `_moriio_handshake_listener` 和 `shutdown()` 在 main 上没有变化，main 仍然有本 PR 要修的 bug。用 `git merge-tree` 三方合并没有冲突；`test_moriio_hma_scheduler.py` 的 `_make_register_worker` 在 main 上新增了 `sliding_window_reaches`，与本 PR 新增的 `_stop_event` 自动合并。main 上新增的测试大多用 `MoRIIOConnectorWorker.__new__` 构造 worker，`shutdown()` 里 `getattr(..., None)` 判空，不会访问缺失的 `_stop_event`。
+- 相关 PR 状态：#62832（冲突方）和 #63856（发起方超时）都仍是 OPEN。
+- PR 上能看到的检查只有 pre-commit、DCO、readthedocs 等，没有 Buildkite 结果，MI355 MoRIIO 单测 step 在本 PR 上还没有跑过。
+
+| 上次意见 | 状态 |
+|---|---|
+| ⚠️ `compare-json-results.py` 无关改动 | ❌ 未处理（main 上该 docstring 仍是普通字符串） |
+| ⚠️ `POP_DONE_RECV` 分支会吞掉其他对端的消息 | ❌ 未处理 |
+| 📝 `shutdown()` 无超时 `join()` | ❌ 未处理（`[推测]`） |
+| 📝 warning 不带对端 identity、无限速 | ❌ 未处理 |
+| 📝 新测试受 ROCm + mori 模块级 skip 约束 | ❌ 未处理 |
+
+新增一条 📝：合入前需要 rebase 到最新 main 并跑一次 Buildkite（见 §7）。
 
 ## 1. 总结 (Summary)
 
@@ -78,13 +96,13 @@ flowchart TD
 - @okorzh-amd 指出把 tensor 元数据编码提到循环外会在 #62832（sleep mode 唤醒后原地重注册 KV 区域并递增 epoch）合入后发送已注销的旧区域；作者在 6bf1dc2 改回逐请求编码，并修正描述中关于冲突 PR 的说法（冲突的是 #62832，不是 #60743）。
 - @okorzh-amd 指出描述中的 CI 段落和测试路径过时（测试已在 #66480 移到 `tests/v1/kv_connector/unit/moriio/`），作者更新为 MI355 MoRIIO 单测 step，并给出 MI300X 上 917 passed（该数字来自作者自述，本 review 未复现）。
 - @okorzh-amd 汇总关联 PR：#62832 冲突、#63856 互补（发起方接收超时与重试）、#54757 是 NIXL 侧的同类加固。
-- CI：`pre-run-check` 成功，pre-commit 成功，DCO 通过；Buildkite 结果未核实。
+- CI：`pre-run-check`、pre-commit、DCO 通过；PR 上没有 Buildkite 结果（无 `ready` 标签），新测试尚未在 MI355 MoRIIO step 上跑过。
 - 同批 PR 交叉核对（本 review 在本地 ref 上用 `git merge-tree` 和函数级 diff 检查）：
   - **#63856**（kudomcho，gap 3）只改发起方 `_moriio_handshake`（加 `RCVTIMEO` 与重试退避），与本 PR 改的监听方没有文本重叠，语义互补：本 PR 丢弃的异常消息不会回包，#63856 让发起方在超时后重试而不是永久阻塞。
   - **#63854**（kudomcho，gap 12）在 `MoRIIOAgentMetadata` 加 `handshake_version`/`mode` 字段，在发起方校验；监听方只是把元数据原样编码发送，与本 PR 无冲突。
   - **#63855**（kudomcho，gap 6）改的是 `save_kv_layer` / `start_load_kv` 的等待逻辑，与监听线程无关。
   - **#65690** 处理发起方握手失败后的 READ 请求失败，与本 PR（监听方存活）互补；两者无文本冲突。
-  - 与当前 `upstream/main` 合并无文本冲突。
+  - 与当前 `upstream/main`（`82a2e12f89`，落后 1616 个提交）三方合并无文本冲突；#62832、#63856 仍为 OPEN。
 
 ## 6. 风险与潜在问题 (Risk Analysis)
 
@@ -105,7 +123,7 @@ flowchart TD
 |------|----|----|----|
 | 可维护性 | — | 1 | 1 |
 | 正确性 | — | 1 | 1 |
-| 测试 | — | — | 1 |
+| 测试 | — | — | 2 |
 
 总体评价：核心修复正确，结构与 NIXL 监听线程一致；`shutdown()` 的幂等性、`__init__` 半失败时的属性访问、逐请求编码元数据都核对无误；新测试用真实 ZMQ socket 覆盖了坏帧、未知类型、元数据原地更新和 shutdown 退出。没有可写出具体触发输入的阻塞级问题。
 
@@ -117,18 +135,18 @@ flowchart TD
 
 **⚠️【正确性】保留的 `POP_DONE_RECV` 分支会消费下一条来自任意对端的消息，异常客户端仍可让一个合法握手永久挂住** `[已验证]`
 
-- **问题**: `moriio_connector.py:2348-2353` 收到 `b"pop_done_recv"` 后会再调用一次 `sock.recv_multipart()` 读取 `req_id`。ROUTER socket 的下一条消息可能来自任何对端，所以如果另一个对端恰好在 1 s 内发来 `GET_META_MSG`，这条消息会被当作 `req_id` 读掉，只打一条 debug 日志，对端得不到回包。仓库内没有任何代码发送 `POP_DONE_RECV`（作者在描述中也承认）。
+- **问题**: `moriio_connector.py:2559-2564` 收到 `b"pop_done_recv"` 后会再调用一次 `sock.recv_multipart()` 读取 `req_id`。ROUTER socket 的下一条消息可能来自任何对端，所以如果另一个对端恰好在 1 s 内发来 `GET_META_MSG`，这条消息会被当作 `req_id` 读掉，只打一条 debug 日志，对端得不到回包。仓库内没有任何代码发送 `POP_DONE_RECV`（作者在描述中也承认）。
 - **影响**: 触发输入：任一客户端向握手端口发送单帧 `b"pop_done_recv"`，同时另一个 decode/prefill worker 在 1 s 内发起握手。在 #63856 合入前，发起方没有接收超时，会永久阻塞在握手上；#63856 合入后也要等完整一轮超时重试。这正是本 PR 要防的“异常消息破坏握手”场景，只是换了一种消息内容。
 - **行动**: 建议作者在本 PR 中直接删除 `POP_DONE_RECV` 分支（让它走“未知类型”路径），既然本 PR 已经在重写这个函数，改动只有几行；如果担心兼容性，至少不要在分支内再次 `recv`。
 
 **📝【正确性】`shutdown()` 的 `listener.join()` 没有超时，且 `shutdown()` 也从 `__del__` 调用** `[推测]`
 
-- **问题**: `moriio_connector.py:2263-2267` 在 set event 后无超时 `join()`。正常运行时最多等待一个 `RCVTIMEO` 周期（1 s），没有问题；但 `__del__` 可能在解释器退出的 finalization 阶段被调用，此时 daemon 线程可能已无法再获得 GIL，`join()` 有理论上的挂起可能。NIXL 的 `shutdown()` 同样无超时 join，但它不在 `__del__` 中调用。
+- **问题**: `moriio_connector.py:2474-2478` 在 set event 后无超时 `join()`。正常运行时最多等待一个 `RCVTIMEO` 周期（1 s），没有问题；但 `__del__` 可能在解释器退出的 finalization 阶段被调用，此时 daemon 线程可能已无法再获得 GIL，`join()` 有理论上的挂起可能。NIXL 的 `shutdown()` 同样无超时 join，但它不在 `__del__` 中调用。
 - **行动**: 建议作者给 `join()` 加一个略大于 `RCVTIMEO` 的超时（如 5 s），超时后记 warning 并放弃，对正常路径无影响。
 
 **📝【可维护性】warning 不带对端 identity，也没有限速** `[已验证]`
 
-- **问题**: `moriio_connector.py:2320-2329` 的 warning 只记录本地 path 和 rank。排查“谁在发坏消息”时缺少对端信息；持续的异常流量会每条打一行。
+- **问题**: `moriio_connector.py:2531-2539` 的 warning 只记录本地 path 和 rank。排查“谁在发坏消息”时缺少对端信息；持续的异常流量会每条打一行。
 - **行动**: 建议作者在异常里带上 identity 的十六进制前缀，或对同类 warning 做简单限速（例如每 N 秒最多一条并附计数）。属于可选改进。
 
 **📝【测试】新测试是纯 Python + ZMQ，但被模块级 `pytestmark` 限定在 ROCm 且安装了 mori 的环境** `[已验证]`
@@ -136,11 +154,16 @@ flowchart TD
 - **问题**: `test_moriio_connector.py:95` 的模块级 skip 要求 `current_platform.is_rocm() and mori_available`，所以新测试只在 MI355 MoRIIO 单测 step 中运行。测试本身不依赖 mori 或 GPU。
 - **行动**: 可选：建议作者把这个测试放到不受该 skip 约束的位置，让它也在通用 CPU CI 上跑，降低回归只在 AMD 队列暴露的风险。
 
+**📝【测试】分支落后 main 1616 个提交，新测试还没有在上游 CI 跑过** `[已验证]`
+
+- **问题**: 合并无冲突，但期间 main 上 MoRIIO 连接器和测试改动很多（例如 #65690、#74884、#74161）。PR 上没有 Buildkite 结果，描述中的 917 passed 是作者在 6bf1dc2e97 上自测的结果；另外描述里的 `cd tests && pytest ...` 在 #71130（测试改为从仓库根目录运行）之后也已过时。
+- **行动**: 建议作者 rebase 到最新 main，在仓库根目录重跑 `pytest -v -s -rs tests/v1/kv_connector/unit/moriio`，并请 maintainer 触发一次 CI，确认 MI355 MoRIIO 单测 step 通过。
+
 ## 8. 结论 (Verdict)
 
 **⚠️ NEEDS WORK**
 
-修复本身正确且有效：监听线程不再因单条坏消息退出，`shutdown()` 能真正停止线程并释放端口，测试覆盖到位。合入前建议移除与本 PR 无关的 `compare-json-results.py` 改动（它带来了额外的标签和 code owner 审批），并顺手删除仍可被异常消息利用的 `POP_DONE_RECV` 分支。
+修复本身正确且有效：监听线程不再因单条坏消息退出，`shutdown()` 能真正停止线程并释放端口，测试覆盖到位。合入前建议移除与本 PR 无关的 `compare-json-results.py` 改动（它带来了额外的标签和 code owner 审批），并顺手删除仍可被异常消息利用的 `POP_DONE_RECV` 分支。本次复审时代码与上次相同，这两条仍未处理（上次的评论没有发出），另外需要 rebase 并跑一次 CI。
 
 ## 9. 英文 Review 评论 (Copy-Paste English Comments)
 
@@ -150,7 +173,7 @@ flowchart TD
 This docstring change is unrelated to the MoRIIO listener fix. It came in with 1c634b2, and it is the reason mergify added the ci/build and performance labels and requested reviews from extra code owners. That adds approvals this connector bugfix should not need. Could you drop this line from the PR and send the raw-string fix as a separate small PR? The fix itself is fine, since the "\ " escape warns on Python 3.12.
 ```
 
-**C2** `vllm/distributed/kv_transfer/kv_connector/v1/moriio/moriio_connector.py:2348-2353` — ⚠️ comment
+**C2** `vllm/distributed/kv_transfer/kv_connector/v1/moriio/moriio_connector.py:2559-2564` — ⚠️ comment
 
 ```text
 This branch can still break a handshake. On receiving b"pop_done_recv" it calls recv_multipart() again, and the next message on a ROUTER socket can come from any peer. If another worker sends GET_META_MSG within the 1 s timeout, that request is consumed as the req_id and never answered, and until #63856 lands the dialer waits forever. Nothing in the repo sends POP_DONE_RECV. Since this PR already rewrites the handler, could you remove the branch so the message takes the unknown-type path?
@@ -159,5 +182,5 @@ This branch can still break a handshake. On receiving b"pop_done_recv" it calls 
 ## 10. 英文总结评论 (Overall Review Summary)
 
 ```text
-Thanks for fixing the MoRIIO handshake listener. The per-message error handling, RCVTIMEO plus stop event, and idempotent shutdown() match the NIXL listener, and the new test covers bad frames, unknown types, in-place metadata updates and a clean shutdown. Two requests before merge: drop the unrelated compare-json-results.py docstring change, which pulled in the ci/build and performance labels and extra code owners, and remove the unused POP_DONE_RECV branch, which can still swallow another peer's GET_META_MSG. Approve after these changes.
+Thanks for fixing the MoRIIO handshake listener. The per-message error handling, RCVTIMEO plus stop event, and idempotent shutdown() match the NIXL listener, and the new test covers bad frames, unknown types, in-place metadata updates and a clean shutdown. Two requests before merge: drop the unrelated compare-json-results.py docstring change, which pulled in the ci/build and performance labels and extra code owners, and remove the unused POP_DONE_RECV branch, which can still swallow another peer's GET_META_MSG. Please also rebase onto the latest main and run CI. Approve after these changes.
 ```
