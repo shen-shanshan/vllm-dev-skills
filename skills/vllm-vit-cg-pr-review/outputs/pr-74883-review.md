@@ -1,23 +1,41 @@
 ---
 pr: 74883
 repo: vllm-project/vllm
-head_sha: fc83f6aba2c2e7449303fbf72c9dc1582ccd2138
+head_sha: 20cfde65f8c3005ad29e078facbd61f7f116b8d1
 verdict: needs-work
-reviewed_at: 2026-12-21T09:00:45Z
+reviewed_at: 2026-12-21T09:46:19Z
 skill: vllm-vit-cg-pr-review
-main_sha: 82a2e12f89
+main_sha: 9ecae9917c
 ---
 
 # PR #74883: [MM][CG] Support audio encoder CUDA graph for Qwen2-Audio
 
-> **Author**: @Lei9Yang | **State**: OPEN（非 draft） | **Date**: 2026-12-16（复审 2026-12-21，第二次）
+> **Author**: @Lei9Yang | **State**: OPEN（非 draft） | **Date**: 2026-12-16（复审 2026-12-21，第三次）
 > **Branch**: `feat/qwen2-audio-encoder-cudagraph` → `main` | **Labels**: documentation, qwen, nvidia, verified
-> **Changes**: +518 -44 lines across 3 files | **ViT CG 相关性**: 完全相关（音频 encoder，复用同一 manager/协议） | **类型**: 模型集成
-> 本报告分两部分：§1–6 为 PR 详细总结，§7–8 为 encoder CUDA graph review 意见（对照 vllm main `82a2e12f89`）。
+> **Changes**: +519 -45 lines across 3 files | **ViT CG 相关性**: 完全相关（音频 encoder，复用同一 manager/协议） | **类型**: 模型集成
+> 本报告分两部分：§1–6 为 PR 详细总结，§7–8 为 encoder CUDA graph review 意见（对照 vllm main `9ecae9917c`）。
 
 ---
 
-## 复审说明（第二次，2026-12-21）
+## 复审说明（第三次，2026-12-21）
+
+上次审查的 head 为 `fc83f6aba2`（main `82a2e12f89`），本次 head 为 `20cfde65f8`（main `9ecae9917c`）。
+
+- **代码**：只新增一个文档提交 `20cfde65f8`（+3 -1，只改 `docs/design/cuda_graphs_multimodal.md`），模型和测试代码与上次完全相同。新文档把"最小 budget 是一个注意力窗口（104 token，8 s）"限定到 Qwen3-ASR / Qwen3-Omni，写明 Qwen2-Audio 从 64 token（约 2.56 s）起；并新增一段说明 Qwen2-Audio 的 TTFT 收益主要在长音频（测试中为 30 s），短音频和多 clip batch 开启 graph 可能更慢，调小 `encoder_cudagraph_max_vision_items_per_batch` 能减少 padding，但不一定改善 TTFT。
+- **对性能评论的回应**：@shen-shanshan 12-21 发了性能评论（问短音频变慢是否来自 padding，能否用更紧的容量上界或更小的 clip 上限解决）。作者在描述中新增 "Does a smaller clip limit help?" 一节（变基前、FA2、RTX PRO 5000）：clip 上限从 64 降到 4 后，capture 行数 5 s 由 320 降到 260、2×5 s 由 576 降到 516；encoder P50 中 5 s 降为 4.304 ms（eager 4.536），已快于 eager，2×5 s 为 7.084 ms，仍比 eager（6.263）慢 13%。同一组实验的流式 TTFT 中，graph 开启（上限 64）在四种输入下都不比关闭差（2×5 s：46.24→45.05 ms），上限 4 在 96 对双 clip 请求中只有 18 对更快，所以作者保留默认值，只更新文档。
+- **判断**：padding 不能完全解释 2×5 s 的 encoder 变慢（上限 4 时多出的行已只有 3%），剩余开销的来源作者没有再查；但 `cudagraph_mm_encoder` 默认关闭，新的 TTFT 数据也没有显示端到端退化，文档已写明适用场景。这条意见可以视为已处理。
+- **main 变化**：PR 落后 main 28 个提交，与 `9ecae9917c` 可干净合并。CI：pre-commit、DCO 通过，readthedocs 运行中。
+
+| # | 上次意见 | 状态 | 依据（新 head） |
+|---|---------|------|----------------|
+| 1 | ⚠️ 短音频与多 clip batch 开启 graph 后变慢 | ✅ 已处理（文档说明 + 补充实验） | 见上 |
+| 2 | ⚠️ CI 仍缺少端到端 eager-vs-graph 测试 | ❌ 未解决（未发评论） | `test_audio_encoder_cudagraph.py` 未改动 |
+| 3 | 📝 Audio encoders 段落的描述对 Qwen2-Audio 不成立 | ✅ 已解决 | `docs/design/cuda_graphs_multimodal.md:53-55` 已分开写两类模型的最小 budget |
+| 4 | 📝 单测缺少极短 clip（0 输出 token）用例 | ❌ 未解决 | 测试文件未改动 |
+| 5 | 📝 FA/Triton 分支绕过 `maybe_recompute_cu_seqlens` 的 OOT 覆盖 | ❌ 未解决 | `qwen2_audio.py:500-504` 不变 |
+
+<details>
+<summary>第二次复审说明（head <code>fc83f6aba2</code>）</summary>
 
 上次审查的 head 为 `233d078737`（main `c87c644b40`），本次 head 为 `fc83f6aba2`（main `82a2e12f89`）。
 
@@ -38,6 +56,8 @@ main_sha: 82a2e12f89
 | 4 | 📝 冗余协议方法与无推导的 min budget | ✅ 已解决 | 两个方法已删除，常量已加注释；`max_budget < 64` 时的钳位仍无注释，影响很小，不再单列 |
 | 5 | 📝 单测缺少极短 clip（0 输出 token）用例 | ❌ 未解决 | `test_encoder_cudagraph.py:2588-2591` 参数化最短仍为 7 帧 |
 | 6 | 📝 FA/Triton 分支绕过 `maybe_recompute_cu_seqlens` 的 OOT 覆盖 | ❌ 未解决 | `qwen2_audio.py:500-504` 不变 |
+
+</details>
 
 <details>
 <summary>第一次复审说明（head <code>233d078737</code>）</summary>
@@ -69,7 +89,7 @@ main_sha: 82a2e12f89
 
 ## 1. 总结 (Summary)
 
-本 PR 让 `Qwen2AudioForConditionalGeneration` 的音频塔（32 层 packed-varlen Whisper 式 transformer）接入 `SupportsEncoderCudaGraph`。做法参照 main 上 Qwen3-Omni / Qwen3-ASR 的音频 CG（#68831）：把 `Qwen2AudioEncoder.forward` 拆成 `embed_audio_features()`（conv 前端 + 帧打包 + 位置编码，eager）、`prepare_encoder_metadata()`（eager、capture、replay 三处共用）和 `forward_transformer()`（只有它进 graph）；stride-2 池化、`layer_norm` 和 `multi_modal_projector` 在 `postprocess_encoder_output()` 中 eager 执行。capture buffer 按 `2 * token_budget + min(max_batch_size, token_budget)` 行分配，覆盖奇数长度 clip 的最坏情况；只在 `FLASH_ATTN` / `TRITON_ATTN` 下开启。作者补齐了 FA2 验证、可复现脚本和真实模型的端到端 TTFT，第二次复审时又删除了冗余方法、给最小 budget 加了注释，正确性仍没有发现问题。新数据显示收益只出现在 30 s 音频（TTFT -1.3%～-4.4%），5 s 和 2×5 s 输入反而变慢（微基准 2×5 s 慢 20%），CI 也仍然没有端到端测试，所以结论维持需要修改。
+本 PR 让 `Qwen2AudioForConditionalGeneration` 的音频塔（32 层 packed-varlen Whisper 式 transformer）接入 `SupportsEncoderCudaGraph`。做法参照 main 上 Qwen3-Omni / Qwen3-ASR 的音频 CG（#68831）：把 `Qwen2AudioEncoder.forward` 拆成 `embed_audio_features()`（conv 前端 + 帧打包 + 位置编码，eager）、`prepare_encoder_metadata()`（eager、capture、replay 三处共用）和 `forward_transformer()`（只有它进 graph）；stride-2 池化、`layer_norm` 和 `multi_modal_projector` 在 `postprocess_encoder_output()` 中 eager 执行。capture buffer 按 `2 * token_budget + min(max_batch_size, token_budget)` 行分配，覆盖奇数长度 clip 的最坏情况；只在 `FLASH_ATTN` / `TRITON_ATTN` 下开启。作者补齐了 FA2 验证、可复现脚本和真实模型的端到端 TTFT，第二次复审时又删除了冗余方法、给最小 budget 加了注释，正确性仍没有发现问题。数据显示 encoder 收益主要在长音频（30 s TTFT -1.3%～-4.4%），2×5 s 的 encoder 仍比 eager 慢；第三次复审时作者补了调小 clip 上限的实验并在文档中写明适用场景，这条已可接受。剩下的主要缺口是 CI 中没有真实 checkpoint 的端到端 eager-vs-graph 测试，所以结论仍为需要修改。
 
 ## 2. 背景与动机 (Background & Motivation)
 
@@ -143,6 +163,7 @@ graph LR
 
 - @shen-shanshan（12-20）问 `FLASH_ATTN` 是否测过、要求贴微基准脚本并说明计时范围、补端到端 TTFT。作者（12-20）回复：FA2 下 14 个单测全过并做了后端审计；用真实权重微基准替换了合成数据并贴出脚本；在 `cudagraph_mm_encoder` 开/关下测了流式 TTFT，30 s 下降 1.3%～4.4%，短音频结果不稳定，两段 5 s 在 8 对中有 6 对变慢，并记录了短输入上偶发的首 token 变化。作者的回应坦诚、数据完整，但还没有处理短音频的变慢问题。
 - @shen-shanshan（12-21）nit：删除两个不会被调用的协议方法，并给 `_MIN_AUDIO_CUDAGRAPH_BUDGET` 加注释。作者在 `fc83f6aba2` 中照做并回复，已解决。
+- @shen-shanshan（12-21）性能评论：短音频变慢是否来自 padding，能否用更紧的容量上界或更小的 clip 上限解决，否则在文档中写明适用场景。作者补了上限 4 的对比实验（5 s 已快于 eager，2×5 s 仍慢 13%，TTFT 无一致改善），保留默认值，并在 `20cfde65f8` 中更新文档，已处理。
 - mergify 在 12-20 提示 pre-commit 失败和合并冲突，作者已通过变基和 `233d078737` 修复。claude[bot] 因 fork PR 未运行。
 - 目前没有 approve。
 
@@ -150,17 +171,16 @@ graph LR
 
 | 风险 | 严重程度 | 说明 |
 |------|---------|------|
-| 性能：短音频与多 clip batch 变慢 | 中 | 见「短音频与多 clip batch 开启 graph 后变慢」 |
+| 性能：短音频与多 clip batch 的 encoder 变慢 | 低 | 默认关闭，文档已写明收益主要在长音频；TTFT 实测无一致退化 |
 | 测试覆盖：CI 无真实 checkpoint 的端到端对比 | 中 | 见「CI 仍缺少端到端 eager-vs-graph 测试」 |
 | 正确性：graph 与 eager 数值 | 低 | 容量、`max_seqlen` 上界、padding、不别名均已对照 main 核实；首 token 1%～2% 不一致来自 padding 改变 GEMM 形状，作者已用对照实验证实 |
-| 文档准确性 | 低 | 见「Audio encoders 段落的描述对 Qwen2-Audio 不成立」 |
 | 兼容性：OOT 平台 | 低 | 见「FA/Triton 分支绕过 `maybe_recompute_cu_seqlens` 的 OOT 覆盖」 |
 
 ---
 
 ## 7. Review 意见 (Findings)
 
-对照 vllm main `82a2e12f89`（PR base `36a0cca313`，落后 25 个提交，可干净合并；其间 #74909 改了 ViT 注意力 wrapper，但对本 PR 的行为没有影响）。
+对照 vllm main `9ecae9917c`（PR base `36a0cca313`，落后 28 个提交，可干净合并；其间 #74909 改了 ViT 注意力 wrapper，但对本 PR 的行为没有影响）。
 
 **集成清单**
 
@@ -169,26 +189,20 @@ graph LR
 | 协议实现（签名与 main 一致） | ✅ |
 | eager / capture / replay 共用元数据 | ✅ |
 | capture 容量 / `max_seqlen` / padding / 输出不别名 | ✅（已逐项核对） |
-| 文档支持表 | ⚠️ 已加行，后端已验证，但表下段落对本模型不成立 |
+| 文档支持表 | ✅ 已加行，后端已验证，表下段落已写明本模型的最小 budget 和适用场景 |
 | example 注册 | — 音频 example 没有 encoder CG 开关，不需要（同 #68831） |
 | 端到端测试（`test_audio_encoder_cudagraph.py`） | ❌ 未加 |
 | 单测（`test_encoder_cudagraph.py`） | ✅ host 侧 + GPU replay，FA2 / Triton 均通过；缺极短 clip |
-| benchmark | ✅ 脚本齐全；⚠️ 短音频与多 clip 变慢 |
+| benchmark | ✅ 脚本齐全；短音频 / 多 clip 的 encoder 变慢已在文档中说明 |
 | 精度 | ⚠️ 首 token 对比已做，任务精度未评估 |
 
 | 意见类型 | 数量 |
 |---------|------|
-| 【性能】 | 1 |
 | 【测试】 | 2 |
-| 【注释/文档】 | 1 |
+| 【注释/文档】 | 1（新） |
 | 【设计】 | 1 |
 
 ### ⚠️ 建议修复
-
-**⚠️【性能】短音频与多 clip batch 开启 graph 后变慢** `[已验证]`（上次意见，❌ 未解决）
-- **问题**：作者自己的数据显示，整条音频路径微基准中 5 s 由 4.499 变为 4.704 ms（+4.6%），2×5 s 由 6.200 变为 7.467 ms（+20%）；流式 TTFT 中 2×5 s 在三组里有两组变慢（44.11→46.90、44.62→46.23 ms），5 s 在 8 对中有 6 对变慢。只有 30 s 稳定受益（TTFT -1.3%～-4.4%）。从代码看，`qwen2_audio.py:1173-1174` 的 `max_items = min(max_batch_size, token_budget)` 让每个 budget 都多出 `max_batch_size`（常见配置为 64）行，同时 `cu_seqlens` 要补到 64 条序列：5 s clip 在 budget 128 下跑 320 行（实际 250），2×5 s 在 budget 256 下跑 576 行（实际 500）。变慢是否完全由这部分 padding 造成，还需要作者用 profile 确认 `[推测]`。
-- **影响**：语音助手、ASR 等常见负载以几秒的短音频为主，用户打开 `cudagraph_mm_encoder` 后，最常见的输入反而变慢；目前文档也没有说明适用场景。
-- **行动**：建议作者先确认短输入变慢的来源（例如把 `encoder_cudagraph_max_vision_items_per_batch` 调小，或按池化前的 transformer token 计 budget，看 5 s / 2×5 s 是否回到持平），再选择收紧容量上界、调整最小 budget，或在文档中写明该模型的 graph 主要对长音频有收益、给出推荐配置。
 
 **⚠️【测试】CI 仍缺少端到端 eager-vs-graph 测试** `[已验证]`（上次意见，🟡 部分解决）
 - **问题**：描述中已补真实 checkpoint 的 graph on/off 首 token 对比和 padding 对照实验，这部分证据足够说明数值差异的来源。但 CI 中仍只有 `tests/v1/cudagraph/test_encoder_cudagraph.py:2436-2624` 的 2 层、d_model=128 随机塔，manager 也只用了 `[64, 512, 1024]` 三档 budget 和 `max_batch_size=8`，与真实部署的网格和 64 条序列不同；`tests/models/multimodal/generation/test_audio_encoder_cudagraph.py` 没有加入 Qwen2-Audio。
@@ -197,10 +211,10 @@ graph LR
 
 ### 📝 建议 / 备注
 
-**📝【注释/文档】Audio encoders 段落的描述对 Qwen2-Audio 不成立** `[已验证]`（上次意见，❌ 未解决）
-- **问题**：`docs/design/cuda_graphs_multimodal.md:53`（未改动）仍写 "the smallest budget is one attention window (104 tokens, 8 s of audio)"。Qwen2-Audio 没有窗口注意力，最小 budget 是 64 个输出 token（约 2.56 s），池化、`layer_norm` 和 projector 都在 graph 外。
-- **影响**：会误导用户估算 budget 和音频时长。
-- **行动**：建议作者把这句话限定到 Qwen3-Omni / Qwen3-ASR，并补一句 Qwen2-Audio 的最小 budget 和 graph 范围；若采纳上一条性能意见，也可在此写明适用场景。
+**📝【注释/文档】clip 上限的通用说明被移进了 Qwen2-Audio 段落**（新） `[已验证]`
+- **问题**：旧文档的 "`encoder_cudagraph_max_vision_items_per_batch` also caps the number of audio clips per graph." 对三个音频模型都成立，新文档删掉了这句，只在 Qwen2-Audio 那段写了 "Batches above the limit run eagerly."（`docs/design/cuda_graphs_multimodal.md:55`）。
+- **影响**：读者可能以为 clip 上限只对 Qwen2-Audio 生效，影响很小。
+- **行动**：建议作者把这句通用说明放回第一段，Qwen2-Audio 段落只保留它自己的权衡。
 
 **📝【测试】单测缺少极短 clip（0 输出 token）用例** `[已验证]`（上次意见，❌ 未解决）
 - **问题**：`test_replay_matches_eager`（`test_encoder_cudagraph.py:2588-2600`）最短仍为 7 帧（`T=4`、`o=2`），没有覆盖 `T=1`、`o=0` 的 clip（transformer 中占 1 行、输出中占 0 个 token）。
@@ -214,30 +228,24 @@ graph LR
 
 ## 8. 结论 (Verdict)
 
-⚠️ **NEEDS WORK**。实现仍然正确，作者对每条评论都回应得很快，这次的 nit 也已处理。合入前仍需处理两点（这两条上次没有发到 PR 上）：一是解释并缓解 5 s / 2×5 s 输入开启 graph 后的变慢（至少在文档中写明适用场景），二是在 CI 中加入真实 checkpoint 的端到端 eager-vs-graph 测试。
+⚠️ **NEEDS WORK**。实现仍然正确；作者对短音频变慢补了对比实验，并在文档中写明 graph 主要对长音频有收益，加上 `cudagraph_mm_encoder` 默认关闭，这条已可以接受。剩下唯一的 ⚠️ 是 CI 中没有真实 checkpoint 的端到端 eager-vs-graph 测试（#68831 在同一个 PR 里加了这类测试）；如果 maintainer 同意作为后续 PR 补上，可以给 LGTM。
 
 ## 9. 英文 Review 评论 (Copy-Paste English Comments)
 
-**C1** `vllm/model_executor/models/qwen2_audio.py:1169-1174` — ⚠️ comment
-
-```text
-Thanks for the detailed numbers. They show 5 s and 2x5 s getting slower with graphs (encoder 6.20 -> 7.47 ms for 2x5 s), and I suppose part of it is the extra `min(max_batch_size, budget)` rows plus 64 padded sequences on every budget. Could you check whether lowering `encoder_cudagraph_max_vision_items_per_batch` or a tighter capacity bound fixes this, or at least document that graphs mainly help long clips?
-```
-
-**C2** `tests/v1/cudagraph/test_encoder_cudagraph.py:2588-2600` — ⚠️ comment
+**C1** `tests/v1/cudagraph/test_encoder_cudagraph.py:2588-2600` — ⚠️ comment
 
 ```text
 These unit tests only use a 2-layer random tower with 3 budgets and max_batch_size=8, so the real Qwen2-Audio path is not covered in CI. Can we add Qwen2-Audio to `tests/models/multimodal/generation/test_audio_encoder_cudagraph.py` (FLASH_ATTN and TRITON_ATTN, `check_logprobs_close` with graphs on/off, `hf_overrides` to fit L4)? Adding a `[1, 2, 3]`-frame case here would also cover zero-output clips.
 ```
 
-**C3** `docs/design/cuda_graphs_multimodal.md:49` — 📝 comment
+**C2** `docs/design/cuda_graphs_multimodal.md:55` — 📝 comment
 
 ```text
-The paragraph below this table (unchanged line 53) says the smallest budget is one 104-token attention window, which only holds for Qwen3-Omni/Qwen3-ASR. Could you scope that sentence and add a note for Qwen2-Audio (64 output tokens, about 2.56 s, pooling and projector outside the graph)?
+nit: The old sentence that `encoder_cudagraph_max_vision_items_per_batch` caps the clips per graph applied to all three audio models, but it now only appears in the Qwen2-Audio paragraph. Could you move it back to the general paragraph above?
 ```
 
 ## 10. 英文总结评论 (Overall Review Summary)
 
 ```text
-Thanks for addressing the nit so quickly. The FA2 validation, reproducible scripts and honest end-to-end numbers answer the earlier questions, and the capture sizing and shared metadata still look correct against current main. Two things remain before merge: the data shows 5 s and 2x5 s inputs getting slower with graphs, so please find the cause (likely padding rows and sequences) and fix it or document where graphs help; and please add Qwen2-Audio to the end-to-end audio encoder graph test in CI.
+Thanks for the extra clip-limit experiment and the doc update. The trade-off is now clear: graphs mainly help long clips, the flag is opt-in, and the capture sizing and shared metadata still look correct against current main. The remaining ask is an end-to-end test in CI: please add Qwen2-Audio to the audio encoder graph test, comparing logprobs with graphs on and off on both backends. With that, or a follow-up PR the maintainers agree on, this looks good to me.
 ```
