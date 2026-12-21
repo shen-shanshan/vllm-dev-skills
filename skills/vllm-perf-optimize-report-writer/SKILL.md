@@ -2,15 +2,15 @@
 name: vllm-perf-optimize-report-writer
 description: >
   Write an easy-to-follow, illustrated Chinese Markdown teaching tutorial that explains the vLLM
-  performance optimizations
-  the user just completed with the agent in the current session (one or a series of them),
-  with the necessary background built up from first principles. For each optimization it explains the Motivation (what problem it solves), how it was
-  implemented (with before/after diagrams and key code), and the measured gain over the
-  baseline, plus the needed background (vLLM features, model structure, GPU hardware), with
-  Mermaid diagrams, tables and SVG charts, built from the conversation plus diffs, benchmark
-  logs and traces on disk. Saved to this skill's outputs/ by default (a sub-directory when
-  there are images/scripts) or to a user-specified directory. Use when the user asks to
-  summarize / write up / teach back the perf optimizations done in this session, e.g.
+  performance optimizations the user just completed with the agent in the current session (one
+  or a series of them), with the necessary background built up from first principles. For each
+  optimization it explains the Motivation (what problem it solves), how it was implemented (with
+  before/after diagrams and key code), and the measured gain over the baseline, plus the needed
+  background (vLLM features, model structure, GPU hardware), with Mermaid diagrams, tables and
+  SVG charts, built from the conversation plus diffs, benchmark logs and traces on disk. Saved
+  to this skill's outputs/ by default (a sub-directory when there are images/scripts) or to a
+  user-specified directory. Use when the user asks to summarize / write up / teach back the perf
+  optimizations done in this session, e.g.
   "关于本次会话中 A/B/C/D 四处针对 DSv4.1-flash DSpark 的性能优化，请你为我总结一份中文 markdown 教程",
   "把这次做的性能优化写成教程", "write up this session's perf optimizations as a tutorial".
 ---
