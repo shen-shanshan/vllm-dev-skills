@@ -3,17 +3,25 @@ pr: 74961
 repo: vllm-project/vllm
 head_sha: e651b8cefa194c61535059551aa32bb6e18ae9bc
 verdict: block
-reviewed_at: 2026-12-20T02:10:25Z
+reviewed_at: 2026-12-21T07:39:25Z
 skill: vllm-vit-cg-pr-review
 main_sha: 4ad0b8659f
 ---
 
 # PR #74961: [MM][CG] Support ViT encoder CUDA graph for Molmo
 
-> **Author**: @ZYY39 | **State**: OPEN（非 draft，未触发上游 CI） | **Date**: 2026-12-16（最新提交 2026-12-19）
+> **Author**: @ZYY39 | **State**: CLOSED（2026-12-20 作者关闭，未合入） | **Date**: 2026-12-16（最新提交 2026-12-19）
 > **Branch**: `molmo-vit-cudagraph` → `main` | **Labels**: documentation, multi-modality, nvidia
 > **Changes**: +455 -33 lines across 5 files | **ViT CG 相关性**: 完全相关 | **类型**: 模型集成
 > 本报告分两部分：§1–6 为 PR 详细总结，§7–8 为 ViT CUDA graph review 意见（对照 vllm main `4ad0b8659f`）。
+
+---
+
+## 复审说明（2026-12-21）
+
+- PR 已于 2026-12-20 由作者关闭，未合入；head 仍为 `e651b8c`，与上一轮 review 相同，代码无变化。
+- 关闭原因：@cjackal 指出 Molmo v1 计划弃用（#72871），且在当前 vLLM + transformers 下 checkpoint 自带的 `image_preprocessing_molmo.py` 依赖 tensorflow，模型无法端到端加载；作者同意后关闭，避免给待弃用模型增加维护负担。
+- 下文 §1–10 保留上一轮内容作为存档，所有意见不再需要跟进；§9/§10 的评论不要再发。如果之后 Molmo v1 不再弃用、作者重开，需要按新 head 重新 review。
 
 ---
 
