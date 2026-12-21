@@ -1,9 +1,10 @@
 ---
 name: vllm-perf-optimize-report-writer
 description: >
-  Write a Chinese Markdown teaching tutorial that explains the vLLM performance optimizations
-  the user just completed with the agent in the current session (one or a series of them).
-  For each optimization it explains the Motivation (what problem it solves), how it was
+  Write an easy-to-follow, illustrated Chinese Markdown teaching tutorial that explains the vLLM
+  performance optimizations
+  the user just completed with the agent in the current session (one or a series of them),
+  with the necessary background built up from first principles. For each optimization it explains the Motivation (what problem it solves), how it was
   implemented (with before/after diagrams and key code), and the measured gain over the
   baseline, plus the needed background (vLLM features, model structure, GPU hardware), with
   Mermaid diagrams, tables and SVG charts, built from the conversation plus diffs, benchmark
@@ -20,6 +21,41 @@ Turn the performance work done in this session into a Chinese tutorial that teac
 the principles behind every optimization. The reader did the work together with an agent;
 the goal is that after reading they truly understand **why** each change was needed, **how**
 it works, and **how much** it helped.
+
+## Three hard requirements: 通俗易懂、补充必要的背景知识、图文并茂
+
+Every tutorial must meet all three. Write for a reader who knows Python and basic deep learning
+but not this kernel, this model layer or this GPU detail; a list of changes with numbers is not
+enough.
+
+1. **通俗易懂 (easy to follow)**
+   - Open with a 阅读指南: what is covered, the one-sentence takeaway, which background sections
+     can be skipped, and the running example.
+   - Thread **one concrete example** through the whole tutorial (e.g. "第 3 行的 token 选中专家 17，
+     它有 3 个副本"), with values computed by a script, not invented.
+   - Every concept and every optimization: plain-language question first, then a short everyday
+     analogy (网购快递、考前抄公式、开分店…), then the precise statement, then the code.
+   - Walk through key code with the running example (`lane 0: out_id = 17 → 读 rc → …`) and explain
+     each non-obvious line; define every term at first use and collect them in a 术语表 with plain
+     explanations.
+   - Short paragraphs, numbered steps, tables; no unexplained jargon or acronyms.
+2. **补充必要的背景知识 (necessary background)**
+   - Build a ladder from what the reader knows to what the optimization needs: model concept →
+     system / parallelism → vLLM feature → GPU execution model → the specific mechanism
+     (e.g. MoE → EP → EPLB → placement → CU / wave / lane → memory latency → atomics).
+   - Every rung the later chapters rely on gets its own sub-section with a figure or a numeric
+     example and ends with "这和本次优化的关系"; skip rungs nothing depends on.
+   - Readers who know a rung can skip it: say so in the 阅读指南.
+3. **图文并茂 (illustrated)**
+   - One overview figure at the top, **one figure per background sub-section**, and at least one
+     before/after figure per optimization, plus measured charts (`scripts/plot_perf.py`).
+   - Prefer drawn SVG figures (`scripts/svg_kit.py`, kept in the tutorial's `scripts/` so they can be
+     regenerated) for layouts, lane / register grids, timelines and queues; use Mermaid for flows.
+   - A figure explains one idea, has a title, labels in Chinese, and says `（示意）` when lengths or
+     heights are not measured.
+   - **Look at every figure** before finishing: render all SVGs to PNG with
+     `scripts/preview_svg.sh <dir>/images`, Read each PNG, and fix overflow, overlap, clipped text and
+     missing glyphs (e.g. superscript `ᵀ`; write `W^T`).
 
 ## Workflow
 
@@ -53,7 +89,8 @@ If a needed number or detail cannot be found anywhere, note it as missing rather
 ### Step 3: Research the background
 
 Decide which background topics the reader needs (vLLM features, model layers, quantization
-formats, GPU architecture, communication, performance methodology) and verify details against
+formats, GPU architecture, communication, performance methodology), order them as the ladder of
+hard requirement 2, and verify details against
 the actual code (`~/vllm/vllm`, kernels repos) and official docs. Reuse existing tutorials in
 `vllm-dev-skills/skills/vllm-feature-tutorial/outputs/` and `.../vllm-model-tutorial/outputs/`
 by linking them.
@@ -65,12 +102,13 @@ skeleton, the per-optimization section template, the background-knowledge checkl
 teaching techniques and the performance-data rules. Key requirements:
 
 - Simplified Chinese; keep technical terms, code identifiers and metric names in English.
-- Easy to follow: problem first, then principle, then code; one concrete running example;
-  back-of-envelope math; short analogies followed by precise statements.
-- Rich figures: an overview figure, and at least one figure per optimization (before/after
-  structure, kernel/stream timeline, or performance chart).
+- The three hard requirements above: easy to follow (阅读指南, running example, analogy →
+  precise statement → code, 术语表), background ladder, figures for the overview, every
+  background sub-section and every optimization.
+- Back-of-envelope math where it explains a result.
 - For **every** optimization: Motivation → 实现 → 收益（对比基线）.
-- Only measured numbers are presented as results; estimates are labeled `（估算）`.
+- Only measured numbers are presented as results; estimates are labeled `（估算）`, inferences
+  `（推断）`; if optimizations were measured only together, say so instead of splitting the gain.
 
 For performance charts, write a JSON spec and render an SVG (no third-party dependencies):
 
@@ -79,8 +117,13 @@ python3 <skill-dir>/scripts/plot_perf.py <spec.json> <out_dir>/images/<name>.svg
 ```
 
 The spec format is documented at the top of `scripts/plot_perf.py` (first series = baseline;
-bars are annotated with % change vs baseline). Embed with `![说明](images/<name>.svg)`. If
-`rsvg-convert` is available, render the SVG to PNG once and view it to check the layout.
+bars are annotated with % change vs baseline); keep chart titles short (they are not wrapped).
+Embed with `![说明](images/<name>.svg)`.
+
+For explanatory figures, write a figure script in the tutorial's `scripts/` that imports
+`<skill-dir>/scripts/svg_kit.py` (usage at the top of that file) and writes `images/fig_*.svg`.
+Then render everything with `bash <skill-dir>/scripts/preview_svg.sh <out_dir>/images` and Read
+each PNG (it handles a missing `rsvg-convert` and missing CJK fonts; see its header).
 
 ### Step 5: Save the output
 
@@ -100,8 +143,13 @@ directory so it stays portable. Keep chart JSON specs in `data/` so charts can b
 Before finishing, check:
 - [ ] Every optimization in scope has Motivation / 实现 / 收益 sub-sections
 - [ ] Every result number has a baseline next to it and a traceable source; none is invented
-- [ ] Background chapter covers each concept the later chapters rely on
-- [ ] Overview figure + at least one figure per optimization; all image links resolve
+- [ ] 通俗易懂: 阅读指南 at the top; one running example used in background, code walk-throughs
+      and results; each concept has an analogy and a precise statement; 术语表 with plain
+      explanations; 思考题 with answers
+- [ ] 背景知识: the background ladder covers each concept the later chapters rely on, one
+      sub-section each, ending with "这和本次优化的关系"
+- [ ] 图文并茂: overview figure, one figure per background sub-section, at least one figure per
+      optimization, measured charts; every SVG rendered to PNG and looked at; all image links resolve
 - [ ] Mermaid labels with brackets or special characters are quoted
 - [ ] Header has 代码版本 and `最后更新: YYYY-MM-DD`
 
@@ -112,3 +160,6 @@ facts that were missing (e.g. an optimization never benchmarked in isolation).
 
 - [references/tutorial-template.md](references/tutorial-template.md) — document skeleton, section templates, background checklist, teaching and data rules
 - `scripts/plot_perf.py` — baseline-vs-optimized grouped bar chart → SVG
+- `scripts/svg_kit.py` — boxes / text / arrows helper for explanatory SVG figures
+- `scripts/preview_svg.sh` — render a tutorial's SVGs to PNG (with CJK font) to check them
+- Example meeting all three requirements: `outputs/amd_kernels_router_eplb_tail_perf_optimization_20261221/`

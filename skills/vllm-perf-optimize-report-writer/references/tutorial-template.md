@@ -17,13 +17,19 @@ Contents:
 > **相关 PR / 分支**: <links, or "未提交">
 > **最后更新**: YYYY-MM-DD
 
+## 阅读指南
+- 本文讲哪几处优化、一句话结论（"本质是……"）
+- 全文的贯穿例子（例如"第 3 行的 token 选中专家 17，它有 3 个副本"）
+- 第 1 章哪些小节熟悉的读者可以跳过；实测 / 估算 / 推断如何标注
+
 ## 0. 一图看懂（TL;DR）
 - 一张总览图：本次各优化落在模型 / 系统的哪个位置（Mermaid flowchart，优化点高亮）
-- 一张汇总表：优化 | 解决的问题 | 做法一句话 | 收益（相对基线）
+- 一张汇总表：优化 | 解决的问题 | 做法一句话 | 生活类比 | 收益（相对基线）
 - 一张累计收益图（scripts/plot_perf.py）
 
 ## 1. 基础知识
-（只讲读懂后文所必需的内容，见第 3 节清单；每小节结尾写一句"这和本次优化的关系"）
+（按"背景知识阶梯"从读者已知的概念一级级铺到优化所需的机制，见第 3 节；每小节：通俗问题 →
+  一张图 → 类比 → 准确说法 → 结尾一句"这和本次优化的关系"）
 
 ## 2. 基线：优化前系统是什么样的
 - 测试配置（硬件、模型、并行方式、关键启动参数、workload、benchmark 命令）
@@ -89,8 +95,19 @@ Pick only what the optimizations actually rely on. Typical topics:
 | 硬件原理 | MI300X / MI355X（CDNA3 / CDNA4）：CU、wavefront=64、LDS、HBM 带宽、MFMA、Infinity Fabric / XGMI；roofline 与 ridge point；kernel launch 开销；HIP graph；RCCL / MORI 通信 |
 | 性能方法论 | Prefill vs Decode 的瓶颈差异、TTFT / TPOT / ITL / p90 interactivity、throughput vs latency 的取舍、Amdahl 定律、如何读 torch profiler trace |
 
-Explain each concept from first principles in a few paragraphs, with one diagram or one numeric
-example, then state how it connects to this session's work. If a topic already has a tutorial in
+**Background ladder.** Order the topics from what the reader already knows to what the
+optimization needs, one rung per sub-section, for example:
+
+```text
+MoE 和 router → 专家并行（EP）与负载不均 → EPLB 与逻辑/物理专家 → 放置怎么算
+→ GPU 执行模型（CU / wave / lane）→ 本 kernel 的线程分工 → 访存延迟与依赖链
+→ 整数除法 / atomic 等具体机制
+```
+
+Include a rung whenever a later chapter relies on it, even if it feels basic; drop rungs that
+nothing depends on. Each rung: a plain-language question, one figure (drawn SVG or Mermaid) or a
+numeric example computed from the running example, a short analogy, the precise statement, and
+"这和本次优化的关系". Explain each concept from first principles in a few paragraphs. If a topic already has a tutorial in
 `vllm-dev-skills/skills/vllm-feature-tutorial/outputs/` or `.../vllm-model-tutorial/outputs/`,
 summarize the essentials and link to it rather than repeating it at length.
 
@@ -98,14 +115,25 @@ summarize the essentials and link to it rather than repeating it at length.
 
 The reader did the work with an agent and wants to understand it, not just see it listed.
 
-- **Start from the problem, not the code.** Every chapter opens with the question it answers.
+- **Start from the problem, not the code.** Every chapter opens with the question it answers,
+  in plain language ("为什么要等选完专家才能查副本数？").
+- **Analogy → precise statement → code.** For every concept and every optimization, first a
+  one-line everyday analogy (网购快递 = 有依赖的读要排队；考前抄公式 = 预加载；开分店 = 专家副本),
+  then the exact technical statement, then the code.
+- **Walk through code with the running example.** Show the values a lane / thread / tensor holds
+  at each step (`lane 0: out_id = 17 → 读 rc[17] = 3 → hash(3) % 3 = 2 → slot 260`), and comment
+  each non-obvious line in prose below the snippet.
+- **Define every term at first use**, and list them again in a 术语表 with plain explanations.
 - **One concrete example threaded through.** Pick a real shape from the session (e.g. batch=256,
   hidden=4096, 8 GPUs) and reuse it everywhere, so numbers are comparable across chapters.
 - **Back-of-envelope math.** Show FLOPs, bytes moved, arithmetic intensity, time =
   bytes / bandwidth, launch overhead x kernel count. Use LaTeX for formulas.
 - **Analogies** for abstract ideas (e.g. CUDA graph = 录好的宏，一次回放；multi-stream = 两条流水线并行).
   Keep them short and follow each with the precise statement.
-- **Figures** — aim for at least one per optimization, plus the overview:
+- **Figures** — the overview, one per background sub-section, at least one per optimization:
+  - Drawn SVG figures via `scripts/svg_kit.py` (figure script kept in the tutorial's `scripts/`)
+    for register / lane / memory layouts, lookup tables with the running example's values,
+    before/after critical paths, queues and contention. Mark non-measured lengths `（示意）`.
   - Mermaid `flowchart` for data flow and before/after structure (highlight changed nodes with
     `style X fill:#ffe0b2`).
   - Mermaid `gantt` (dateFormat `x`, axisFormat `%L`) or `sequenceDiagram` for stream / kernel
@@ -113,6 +141,8 @@ The reader did the work with an agent and wants to understand it, not just see i
   - Mermaid `xychart-beta` or `scripts/plot_perf.py` SVG for performance numbers.
   - ASCII diagrams for memory layouts / tensor shapes when Mermaid does not fit.
   - Quote node labels that contain brackets or special characters: `A["GEMM<br/>[256, 4096]"]`.
+  - Render every SVG with `scripts/preview_svg.sh` and look at the PNGs; fix overflow, overlap,
+    clipped text, legends covering data and missing glyphs before finishing.
 - **Tables** for before/after metrics, kernel lists, config differences, code locations.
 - **Callouts**: `> **关键洞察**:`, `> **注意**:`, `> **常见误区**:`.
 - **Self-check**: end the tutorial with 3-5 思考题 (with brief answers in a collapsed
