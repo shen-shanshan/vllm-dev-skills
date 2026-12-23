@@ -1,0 +1,374 @@
+{
+  "window_start": "2026-12-15",
+  "window_end": "2026-12-23T10:23+08:00",
+  "skipped_closed_unmerged": [
+    "SemiAnalysisAI/InferenceX#5677 [AMD] MI355X vLLM DSV4.1-Flash AgentX on the newest ROCm nightly; DEP8 with dynamic lpt_2d EPLB and vllm-router 0.1.18.1 / [AMD] MI355X vLLM DSV4.1-Flash AgentX 使用最新 ROCm nightly；DEP8 采用动态 lpt_2d EPLB 与 vllm-router 0.1.18.1",
+    "vllm-project/vllm#74886 [ROCm][Bugfix] Apply the 5% rearrangement gate to async EPLB"
+  ],
+  "prs": [
+    {
+      "repo": "vllm-project/vllm",
+      "number": 74531,
+      "title": "[ROCm][Perf][DSv4.1] Let the DSpark draft MoE layers join EPLB on ROCm",
+      "url": "https://github.com/vllm-project/vllm/pull/74531",
+      "status": "Merged",
+      "carried_over": false,
+      "created_at": "2026-12-15T07:03:14Z",
+      "merged_at": "2026-12-15T14:54:49Z",
+      "updated_at": "2026-12-15T18:02:57Z",
+      "base": "main",
+      "head": "rocm-dsv41-dspark-draft-eplb",
+      "labels": [
+        "documentation",
+        "rocm",
+        "speculative-decoding",
+        "deepseek",
+        "mrv2",
+        "dflash"
+      ],
+      "size": "+23/-14 in 5 files",
+      "review_decision": "APPROVED",
+      "reviews": [
+        {
+          "author": "claude",
+          "state": "COMMENTED"
+        },
+        {
+          "author": "Fangzhou-Ai",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "SKIPPED": 2,
+        "SUCCESS": 104
+      },
+      "commits": [
+        {
+          "date": "2026-12-15T07:02:17Z",
+          "headline": "[ROCm][EPLB][DSv4.1] Let the DSpark draft MoE layers join EPLB on ROCm"
+        },
+        {
+          "date": "2026-12-15T08:47:55Z",
+          "headline": "Merge branch 'main' into rocm-dsv41-dspark-draft-eplb"
+        },
+        {
+          "date": "2026-12-15T08:48:21Z",
+          "headline": "Merge branch 'main' into rocm-dsv41-dspark-draft-eplb"
+        },
+        {
+          "date": "2026-12-15T11:45:16Z",
+          "headline": "[ROCm][EPLB][DSv4.1] Expect the DSpark draft to join EPLB on ROCm in …"
+        },
+        {
+          "date": "2026-12-15T11:47:52Z",
+          "headline": "Merge branch 'main' into rocm-dsv41-dspark-draft-eplb"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "mergify",
+          "date": "2026-12-15T07:03:50Z",
+          "body": "Documentation preview: https://vllm--74531.org.readthedocs.build/en/74531/"
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-15T08:48:02Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-15T08:48:28Z",
+          "body": "✅ Triggered [Buildkite CI #110974](https://buildkite.com/vllm/ci/builds/110974) for commit `149044a61a3c`.\n\nℹ️ This PR is 1 commit behind upstream `main`. Merged upstream `main` into this branch as `149044a61a3c` before starting CI. Pull the branch before pushing more changes."
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-15T11:48:08Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-15T11:48:29Z",
+          "body": "✅ Triggered [Buildkite CI #111007](https://buildkite.com/vllm/ci/builds/111007) for commit `4dee10ad05cb`."
+        }
+      ],
+      "body": "# [ROCm][EPLB][DSv4.1] Let the DSpark draft MoE layers join EPLB on ROCm\n\n<!-- markdownlint-disable -->\n\n### Motivation\n\nOn ROCm, `dspark_draft_supports_eplb` returns `False`, so with `--enable-eplb` the DeepSeek-V4.1 DSpark draft keeps its 128 experts per MoE layer in checkpoint order with no replicas. Its routing is very uneven: in an AgentX c512 routing trace (DEP8, 46,217 steps), the busiest EP rank of a draft layer gets on average 2.97× the mean rank's routes per step.\n\nThe draft MoE layers already run on `DeepseekV4AiterMegaMoEExperts`, which supports EPLB since #70258. Only the draft model's `MixtureOfExperts` surface was missing; the CUDA DSpark draft got it in #61395.\n\n### Modifications\n\n- `vllm/models/deepseek_v41/amd/dspark.py`: `DSparkDeepseekV4ForCausalLM` is a `DeepseekV4MixtureOfExperts` and registers its MoE layers with `collect_moe_layers`, like the CUDA draft.\n- `vllm/v1/worker/gpu/spec_decode/dspark/config.py`: drop the ROCm early return in `dspark_draft_supports_eplb`.\n- `docs/serving/expert_parallel_deployment.md`: a draft moved off AITER MegaMoE with `speculative_config.moe_backend` needs `draft_enable_eplb=false`.\n\nBehaviour change on ROCm: as on CUDA, target EPLB now also enables draft EPLB (`draft_enable_eplb` defaults to `true`). `draft_enable_eplb=false` restores the old behaviour.\n\n### Result\n\n- The draft rearranges its experts in sync and async EPLB; GSM8K is unchanged and `VLLM_GPU_SYNC_CHECK=error` is clean.\n- Draft MoE time per decode step: −10.9% (394.4 → 351.6 µs) in AgentX c512 decode profiles. This is ~0.25% of the step, within noise, so no end-to-end gain is claimed.\n- AgentX c512, 3600 s, with #74254 and #74259 (async EPLB, draft R=8): 357,356 tok/s/GPU and p90 interactivity 127.99, the same as the static S49 placement and as `lpt_2d` without draft EPLB (one run each, the two references on another node of the same type).\n\nAll runs: DeepSeek-V4.1-Flash DEP8, 8 × MI355X, ROCm 10.1, torch 2.14, AITER 0.1.31.post1, amd-kernels `v20261207.03+84f1871`, Python 3.14.10.\n\n**GSM8K** (8-shot, 1319 questions, block rejection, target and draft R=8, window/interval 300 steps), at `58e56e0a66` (same code as the head):\n\n| EPLB | strict-match | flexible-extract |\n|---|---|---|\n| Off (main `5a7d937029` / `7917ef88ad`, two runs) | 0.9189 ± 0.0075 / 0.9325 ± 0.0069 | – |\n| Sync, `VLLM_GPU_SYNC_CHECK=error` | 0.9272 ± 0.0072 | 0.9265 ± 0.0072 |\n| Async (NIXL) | 0.9287 ± 0.0071 | 0.9280 ± 0.0071 |\n\nRank-0 logs show `EPLB is enabled for MoE part of drafter model ...`; the first rearrangement moves both target and draft (sync `in 0.71 s` / `in 0.99 s`; async `rearranged 3/3 layers ... (draft) in 1.02 s`).\n\n<details>\n<summary>Server and GSM8K commands</summary>\n\n```bash\nexport VLLM_ROCM_USE_AITER=1 VLLM_ROCM_USE_AITER_MOE=1 VLLM_ROCM_QUICK_REDUCE_QUANTIZATION=NONE\nexport AITER_TRITON_LOG_LEVEL=ERROR VLLM_ROCM_USE_AITER_TRITON_SPARSE_MLA=True\nexport VLLM_USE_BREAKABLE_CUDAGRAPH=1 OMP_NUM_THREADS=1 VLLM_USE_RUST_FRONTEND=1\nexport MORI_SHMEM_HEAP_SIZE=64G VLLM_RPC_TIMEOUT=600000 VLLM_RANDOMIZE_DP_DUMMY_INPUTS=1\nvllm serve deepseek-ai/DeepSeek-V4.1-Flash --port 8333 \\\n  --language-model-only --tokenizer-mode deepseek_v41 \\\n  --tool-call-parser deepseek_v41 --enable-auto-tool-choice --reasoning-parser deepseek_v41 \\\n  --gpu-memory-utilization 0.9 \\\n  --attention-config '{\"indexer_kv_dtype\":\"mxfp4\",\"indexer_sparse_logits\":true}' \\\n  --block-size 128 \\\n  --speculative-config '{\"method\":\"dspark\",\"num_speculative_tokens\":5,\"draft_sample_method\":\"probabilistic\",\"rejection_sample_method\":\"block\",\"enable_adaptive_verification\":false}' \\\n  --max-model-len 1048576 --data-parallel-size 8 --enable-expert-parallel \\\n  --all2all-backend mori --moe-backend aiter_mega_moe \\\n  --engram-config '{\"cpu_offload\":false,\"embedding_across_dp\":true}' \\\n  --max-num-seqs 128 --max-num-batched-tokens 32768 \\\n  --enable-prefill-hold --prefill-hold-ttft-weight 0.16 --prefill-hold-max-wait 1.0 \\\n  --long-prefill-token-threshold 8192 --max-cudagraph-capture-size 1024 \\\n  --kv-cache-dtype fp8_e4m3 --kernel-config '{\"amd_kernels\":{\"enabled\":true}}' \\\n  --enable-eplb --eplb-config '{\"num_redundant_experts\":8,\"draft_num_redundant_experts\":8,\"window_size\":300,\"step_interval\":300,\"use_async\":false,\"communicator\":\"torch_nccl\"}'\n# async run: the same --eplb-config without \"use_async\" and \"communicator\"\n\nlm_eval --model local-completions \\\n  --model_args \"model=deepseek-ai/DeepSeek-V4.1-Flash,base_url=http://localhost:8333/v1/completions,tokenizer_backend=None,num_concurrent=64,max_retries=3,tokenized_requests=False\" \\\n  --tasks gsm8k --num_fewshot 8 --limit 1319 --batch_size 1\n```\n\n</details>\n\n**Decode profile, AgentX c512** (InferenceX #5323 recipe, synthetic acceptance length 3.51, sync target EPLB R=8, window/interval 1000). Draft EPLB off (`58e56e0a66`) vs on with R=8 (`639bf5aab9`, same code). Three 60-step torch profiler windows per run (168 decode steps). Times are fitted against the busiest rank's request count with a shared slope, because the two batches differ (25.1 vs 28.6 requests). No expert moved during the windows: every rearrangement there was skipped by the ROCm gate.\n\n| µs per decode step | Draft EPLB off | On (R=8) | Change |\n|---|---|---|---|\n| Draft MoE, raw mean | 359.8 | 331.9 | −7.8% |\n| Draft MoE, fit | 394.4 | 351.6 | **−10.9%** |\n| Whole step, fit | 17279.9 | 17344.5 | +0.4% (noise, from the untouched target part) |\n\n**AgentX c512, 3600 s** (InferenceX #5323 c512 recipe: prefill hold, consistent-hash vllm-router 0.1.14, synthetic acceptance length 3.51, agentx-harness 1.0.14, full warm-up). Code `7917ef88ad` + #74254 (head `a171ea09aa`) + #74259 + this PR; the references are the S49 and async `lpt_2d` arms of #74254 on the same base without this PR, run a day earlier on another 8 × MI355X node with the same software.\n\n| Arm | Node | `--eplb-config` | Throughput (tok/s/GPU) | p90 interactivity | p50 interactivity | TTFT mean / p95 (s) | TPOT mean (ms) | Errors |\n|---|---|---|---|---|---|---|---|---|\n| Static S49 plan (#72383), draft default placement | A | `{\"initial_placement\":\"expert_plan_S49.npz\",\"rebalance\":false}` | 358,481 | 127.83 | 152.06 | 2.305 / 6.449 | 6.46 | 22 / 73,997 |\n| `lpt_2d` async, draft not in EPLB | A | `{\"policy\":\"lpt_2d\",\"num_redundant_experts\":8,\"window_size\":1000,\"step_interval\":1000}` | 357,459 | 128.30 | 149.66 | 2.364 / 7.023 | 6.55 | 16 / 73,867 |\n| **`lpt_2d` async, draft R=8 (this PR)** | B | `{\"policy\":\"lpt_2d\",\"num_redundant_experts\":8,\"draft_num_redundant_experts\":8,\"window_size\":1000,\"step_interval\":1000}` | 357,356 | 127.99 | 150.16 | 2.367 / 7.293 | 6.55 | 13 / 73,822 |\n\nRank-0 log of the draft-R=8 run: 136 background cycles for each model; the draft's first rearrangement takes 3.51 s and later ones 0.25–0.6 s (target: 56.81 s at startup, then 1.5–3 s).\n\n**Unit tests** at `639bf5aab9`:\n\n```text\n$ cd tests/distributed && pytest -q test_eplb_algo.py test_eplb_events.py test_eplb_execute.py test_eplb_extension_hooks.py \\\n    test_eplb_fused_moe_layer.py test_eplb_fused_moe_layer_dep_nvfp4.py test_eplb_migration_scheduler.py \\\n    test_eplb_quant_scale_consistency.py test_eplb_utils.py ../v1/worker/test_dspark_utils.py\n4 failed, 211 passed, 20 skipped, 6 warnings in 903.64s (0:15:03)\n```\n\nThe 4 failures are in `test_eplb_fused_moe_layer_dep_nvfp4.py`, which tests the CUDA-only FlashInfer NVFP4 backends (`kernel does not support current device rocm`). This PR does not touch that code.\n\n---\n\n<details>\n<summary> Pull Request Checklist </summary>\n\n- [x] I used vLLM's `/pr-checklist` skill. (Mandatory for agents, optional for humans).\n- [x] AI assistance was used during the creation of this PR.\n\n- [x] **Design Fit:** Minimizes impact on core components, reuses existing functionality, and justifies added complexity.\n- [x] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.\n- [x] **\n...[truncated]"
+    },
+    {
+      "repo": "vllm-project/vllm",
+      "number": 75188,
+      "title": "[ROCm][Perf][DSv4.1] Vectorize the MegaMoE EPLB expert placement kernel over top-k",
+      "url": "https://github.com/vllm-project/vllm/pull/75188",
+      "status": "Merged",
+      "carried_over": false,
+      "created_at": "2026-12-17T07:56:49Z",
+      "merged_at": "2026-12-21T11:07:33Z",
+      "updated_at": "2026-12-21T11:07:33Z",
+      "base": "main",
+      "head": "rocm-dsv41-eplb-place-vec",
+      "labels": [
+        "rocm",
+        "deepseek"
+      ],
+      "size": "+40/-27 in 2 files",
+      "review_decision": "APPROVED",
+      "reviews": [
+        {
+          "author": "whx-sjtu",
+          "state": "COMMENTED"
+        },
+        {
+          "author": "claude",
+          "state": "COMMENTED"
+        },
+        {
+          "author": "Fangzhou-Ai",
+          "state": "APPROVED"
+        },
+        {
+          "author": "bogdan-petkovic",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "SKIPPED": 1,
+        "SUCCESS": 61
+      },
+      "commits": [
+        {
+          "date": "2026-12-21T03:32:46Z",
+          "headline": "[ROCm][Perf] Vectorize the MegaMoE EPLB expert placement kernel over …"
+        },
+        {
+          "date": "2026-12-21T03:32:46Z",
+          "headline": "[ROCm] Cover padded top-k columns in the EPLB placement test"
+        },
+        {
+          "date": "2026-12-21T03:53:22Z",
+          "headline": "Merge branch 'main' into rocm-dsv41-eplb-place-vec"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "whx-sjtu",
+          "date": "2026-12-20T11:49:16Z",
+          "body": "End-to-end data on MI355X: DeepSeek-V4.1-Flash PD (2x DEP2 prefill + DEP8 decode with `aiter_mega_moe` and lpt_2d EPLB, R = 8), AgentX agentic workload, concurrency 512, 3600 s per arm, same two nodes back to back. Both arms use ROCm nightly 124544149; the second arm adds this PR (12712f5a).\n\n| | P90 interactivity (tok/s/user) | throughput (tok/s/GPU) | ITL mean / p90 (ms) |\n|---|---|---|---|\n| nightly 124544149 | 231.3 | 280.8K | 4.09 / 4.32 |\n| + this PR | 238.2 (+3.0%) | 282.4K (+0.6%) | 3.96 / 4.19 |\n\nA decode trace of the base put `_eplb_place_experts` at 14-15 us per layer, which matches the ~0.45 ms per step saved here. Stacked A/Bs with vllm-project/vllm#74648 (concurrency 512) and with Inferact/amd-kernels#71 (concurrency 2048) are queued. We'd like to see this merged."
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-21T03:45:46Z",
+          "body": "@whx-sjtu Thanks for the review and the end-to-end data.\n- Padded top-k columns: `cf1831e9b8` parametrizes `test_eplb_place_experts_matches_reference` over top_k 2/3/6. With the mask changed to `< TOPK_P2`, all 8 new top-3/top-6 cases fail on MI355X, while top_k=2 still passes.\n- Kernel comment: applied your suggestion in the same commit.\n- PR-alone A/B: added to the description, with a link to your comment."
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-21T03:53:29Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-21T03:53:48Z",
+          "body": "✅ Triggered [Buildkite CI #112160](https://buildkite.com/vllm/ci/builds/112160) for commit `cc15959302b9`."
+        }
+      ],
+      "body": "### Motivation\n\nWith EPLB on, every DeepSeek-V4 / V4.1 MegaMoE layer on ROCm runs `_eplb_place_experts_kernel` to map routed experts to physical replicas and record the expert load. In DEP8 decode a rank has only 2-4 row blocks, and the kernel walks the top-k routes in a `tl.static_range(TOPK)` loop, serializing TOPK chains of dependent loads (id -> replica count -> map). On MI355X this costs ~10.5 us per MoE layer, ~0.45 ms per DeepSeek-V4.1-Flash decode step (40 target + 3 DSpark draft layers, ~3% of the step in a DEP8 decode trace).\n\n### Modifications\n\n`_eplb_place_experts_kernel` (`vllm/models/deepseek_v4/amd/mega_moe.py`) maps a `[BLOCK_M, TOPK_P2]` id tile at once instead of looping over k. `eplb_map_and_record` is reused unchanged, so replica choice, output layout (including the fused shared-expert slot) and recorded load are bit-exact. `BLOCK_M` stays 64 (32 and 16 were not faster).\n\n### Result\n\n- Placement drops from ~10.5 us to ~3.2 us per MoE layer in decode, ~0.3 ms per DeepSeek-V4.1-Flash DEP8 decode step.\n- End to end (measured by @whx-sjtu, AgentX c512): P90 interactivity +3.0%, throughput +0.6%.\n- GSM8K unchanged within noise.\n\nUnit tests on `cf1831e9b8` (MI355X), including `test_eplb_place_experts_matches_reference` over `top_k` (2, 3, 6; top-3 and top-6 pad the `[BLOCK_M, TOPK_P2]` tile) x `fuse_shared_expert` x `record`:\n\n```\n$ pytest -q tests/models/test_deepseek_v4_aiter_mega_moe.py\n42 passed, 6 warnings in 27.61s\n```\n\nMicrobenchmark, MI355X, CUDA graph of 40 layers (top-6 router stand-in + placement, cost over the router-only graph; 49 slots per rank as EP8 with 8 redundant experts), us per layer:\n\n| Rows per rank | Config | Before | After |\n|---|---|---|---|\n| 132 | record on | 10.54 | 3.19 |\n| 132 | record off | 9.81 | 2.99 |\n| 132 | fused shared expert, record on | 11.79 | 3.76 |\n| 1024 | record on | 11.73 | 4.89 |\n\nEnd to end, this PR alone, measured by @whx-sjtu ([comment](https://github.com/vllm-project/vllm/pull/75188#issuecomment-7886146835)): DeepSeek-V4.1-Flash PD on MI355X (2x DEP2 prefill + DEP8 decode, `aiter_mega_moe`, `lpt_2d` EPLB R = 8), AgentX c512, 3600 s per arm, same two nodes, ROCm nightly 124544149 without and with this PR (12712f5a). Their base decode trace put `_eplb_place_experts` at 14-15 us per layer.\n\n| | P90 interactivity (tok/s/user) | Throughput (tok/s/GPU) | ITL mean / p90 (ms) |\n|---|---|---|---|\n| nightly 124544149 | 231.3 | 280.8K | 4.09 / 4.32 |\n| + this PR | 238.2 (+3.0%) | 282.4K (+0.6%) | 3.96 / 4.19 |\n\nStacked with #75197 + Inferact/amd-kernels#52 (DEP8, InferenceX #5677 recipe, AgentX c512 3600 s, one run each on base `90cf2537c6`): 372,231 -> 376,969 tok/s/GPU (+1.3%), P90 interactivity 147.31 -> 150.52 (+2.2%); most of that gain comes from #75197.\n\nGSM8K 8-shot, DeepSeek-V4.1-Flash DEP8 on 8x MI355X with DSpark and dynamic `lpt_2d` EPLB on a short interval (the placement is rebuilt at least twice per run), base `90cf2537c6` without and with this commit:\n\n| | flexible-extract | strict-match |\n|---|---|---|\n| Before | 0.9219 | 0.9234 |\n| After | 0.9257 | 0.9249 |\n\n<details>\n<summary>GSM8K commands and output</summary>\n\n```bash\nvllm serve deepseek-ai/DeepSeek-V4.1-Flash --data-parallel-size 8 --tensor-parallel-size 1 --enable-expert-parallel \\\n  --all2all-backend mori --moe-backend aiter_mega_moe --kernel-config '{\"amd_kernels\":{\"enabled\":true}}' \\\n  --enable-eplb --eplb-config '{\"policy\":\"lpt_2d\",\"num_redundant_experts\":8,\"draft_num_redundant_experts\":8,\"window_size\":100,\"step_interval\":200,\"use_async\":true}' \\\n  --speculative-config '{\"method\":\"dspark\",\"num_speculative_tokens\":5,\"draft_sample_method\":\"probabilistic\",\"rejection_sample_method\":\"block\",\"enable_adaptive_verification\":false}' \\\n  --attention-config '{\"indexer_kv_dtype\":\"mxfp4\",\"indexer_sparse_logits\":true}' --engram-config '{\"cpu_offload\":false,\"embedding_across_dp\":true}' \\\n  --kv-cache-dtype fp8_e4m3 --block-size 128 --max-num-seqs 128 --max-num-batched-tokens 32768 --max-cudagraph-capture-size 1024 \\\n  --enable-prefill-hold --prefill-hold-ttft-weight 0.16 --prefill-hold-max-wait 1.0 --long-prefill-token-threshold 8192 \\\n  --language-model-only --tokenizer-mode deepseek_v41 --max-model-len 1048576 --gpu-memory-utilization 0.9\nlm_eval --model local-completions --model_args \"model=deepseek-ai/DeepSeek-V4.1-Flash,base_url=http://localhost:8333/v1/completions,tokenizer_backend=None,num_concurrent=64,max_retries=3,tokenized_requests=False\" \\\n  --tasks gsm8k --num_fewshot 8 --limit 1319 --batch_size 1\n```\n\n```\n# before (90cf2537c6)\n|Tasks|Version|     Filter     |n-shot|  Metric   |   |Value |   |Stderr|\n|gsm8k|      3|flexible-extract|     8|exact_match|↑  |0.9219|±  |0.0074|\n|     |       |strict-match    |     8|exact_match|↑  |0.9234|±  |0.0073|\n# after (90cf2537c6 + this commit)\n|gsm8k|      3|flexible-extract|     8|exact_match|↑  |0.9257|±  |0.0072|\n|     |       |strict-match    |     8|exact_match|↑  |0.9249|±  |0.0073|\n```\n\n</details>\n\n---\n\n### Details\n\nOther backends are unaffected: the kernel is only launched from `DeepseekV4AiterMegaMoEExperts.place_experts` in the AMD DeepSeek-V4 model package, the shared `eplb_map_and_record` helper is unchanged, and no host synchronization is added.\n\nFollow-up #75197 moves the placement into the `amd_kernels` router's top-k kernel when that route serves the layer; this kernel stays the path otherwise (stock router, prefill row counts, fused shared-expert slot). #73536 is a related fast path for the generic router (no redundant experts) and does not touch this kernel.\n\n---\n\n<details>\n<summary> Pull Request Checklist </summary>\n\n- [x] I used vLLM's `/pr-checklist` skill. (Mandatory for agents, optional for humans).\n- [x] AI assistance was used during the creation of this PR.\n\n- [x] **Design Fit:** Minimizes impact on core components, reuses existing functionality, and justifies added complexity.\n- [x] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.\n- [x] **Code Quality and Style:** Keeps code and comments clear and concise, and updates relevant documentation and examples.\n- [x] **Pull Request Contents:** Includes a brief summary and relevant links, supports claims with evidence, explains root causes and implementation trade-offs, and follows the contributing guide.\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    },
+    {
+      "repo": "vllm-project/vllm",
+      "number": 75197,
+      "title": "[ROCm][Perf][DSv4.1] Fuse EPLB routes into the amd-kernels router",
+      "url": "https://github.com/vllm-project/vllm/pull/75197",
+      "status": "Merged",
+      "carried_over": false,
+      "created_at": "2026-12-17T08:32:41Z",
+      "merged_at": "2026-12-22T12:59:32Z",
+      "updated_at": "2026-12-22T12:59:32Z",
+      "base": "main",
+      "head": "rocm-dsv41-eplb-router-place",
+      "labels": [
+        "rocm",
+        "ready",
+        "deepseek"
+      ],
+      "size": "+140/-11 in 5 files",
+      "review_decision": "APPROVED",
+      "reviews": [
+        {
+          "author": "Fangzhou-Ai",
+          "state": "APPROVED"
+        },
+        {
+          "author": "whx-sjtu",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "SKIPPED": 1,
+        "SUCCESS": 68
+      },
+      "commits": [
+        {
+          "date": "2026-12-22T03:39:21Z",
+          "headline": "[ROCm][Perf] Place EPLB routes in the amd_kernels router for DeepSeek…"
+        },
+        {
+          "date": "2026-12-22T04:09:52Z",
+          "headline": "[ROCm][Test] Cover router_eplb_args with real MegaMoE experts"
+        },
+        {
+          "date": "2026-12-22T08:56:17Z",
+          "headline": "Merge branch 'main' into rocm-dsv41-eplb-router-place"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "mergify",
+          "date": "2026-12-21T11:09:35Z",
+          "body": "This pull request has merge conflicts that must be resolved before it can be\nmerged. Please rebase the PR, @shen-shanshan.\n\nhttps://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/syncing-a-fork"
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-22T07:33:44Z",
+          "body": "Inferact/amd-kernels#52 is merged and released in `v20261222.00+e6a4e44`; #76654 bumps the pin to it, so this PR will land after #76654."
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-22T08:56:24Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-22T08:56:47Z",
+          "body": "✅ Triggered [Buildkite CI #112482](https://buildkite.com/vllm/ci/builds/112482) for commit `37b09ee58c3f`."
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-22T10:40:42Z",
+          "body": "/ci retry"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-22T10:41:01Z",
+          "body": "✅ Queued 1 failed job(s) for retry in [Buildkite CI #112482](https://buildkite.com/vllm/ci/builds/112482)."
+        }
+      ],
+      "body": "Depends on #76654, which bumps `AMD_KERNELS_TAG` to `v20261222.00+e6a4e44` (includes Inferact/amd-kernels#52, the router `eplb=` argument); `test_router_places_eplb_routes` fails on the current pin `v20261219.04+092b402`, so this PR should merge after #76654. #75188 is merged.\n\n### Motivation\n\nWith EPLB on, every DeepSeek-V4.1 MegaMoE layer maps its routed experts to physical replicas and records their load in a separate `_eplb_place_experts_kernel` launch after the router (~3.4 us per layer in decode after #75188, ~0.15 ms per DEP8 decode step over 43 MoE layers). When the `amd_kernels` `router` / `draft_router` route serves the layer, the router's top-k kernel already holds each pick in registers; doing the mapping and the load count there costs ~1 us per layer and removes the extra launch.\n\n### Modifications\n\n- `vllm/models/deepseek_v41/amd/akr_moe.py`: `router_topk` passes the layer's EPLB tables to the router (`eplb=`) when the installed `amd_kernels` router advertises it (`RouterTopk.eplb`), and returns whether the ids are already physical slots.\n- `vllm/models/deepseek_v4/amd/mega_moe.py`: `router_eplb_args()` returns the tables (logical-to-physical map, replica counts, load view, record flag, unpadded token count of the current ubatch), or None where `place_experts` must still run (no EPLB, fused shared-expert slot, logical-id counting); `forward(..., placed=)` skips `place_experts` for placed ids.\n- `vllm/models/deepseek_v4/amd/model.py`: `_forward_mega_moe_routed` forwards `placed` to the experts.\n- Tests: `test_router_places_eplb_routes` builds real MegaMoE experts with `set_eplb_state` and checks the router's physical ids and load counts against their `place_experts` on the router's logical ids, bit for bit; `test_eplb_place_experts_matches_reference` checks `router_eplb_args()` (None without EPLB or with a fused shared expert, else the layer's tables and ubatch 0's unpadded count) and `test_router_eplb_args_none_when_counting_experts` the expert-counting case; the existing router / MegaMoE routing tests follow the new return value and `placed` argument.\n\n### Result\n\n- The EPLB placement costs ~1 us per layer inside the router instead of ~3.4 us for the separate launch (graph replay of 40 router layers on MI355X, 132 / 198 rows per rank, load recording on):\n\n| Rows per rank | Router alone | + placement launch (#75188) | + previous placement launch | Placement in the router |\n|---|---|---|---|---|\n| 132 | 12.04 | +3.39 | +11.41 | +0.92 |\n| 198 | 11.14 | +3.58 | +11.83 | +1.30 |\n| 1024 | 21.34 | +5.83 | +12.83 | +4.81 |\n\n- Decode steps on `main` vs `main` + this PR (DEP8, 384 rows per rank, torch traces): the placement launch goes away (-256 us per step) and the router gets 125 us slower (3.1 us per layer at 384 rows), so the kernels this PR touches save 131 us per step (0.6%). The step time itself differs by +0.3%, inside the MoE kernel's run-to-run variation, so one window per arm does not resolve the gain end to end.\n- AgentX c512 (DEP8, dynamic EPLB), #75188 and this PR together: +1.3% total throughput and +2.2% p90 interactivity over the base (one run each); this does not separate this PR's share.\n- GSM8K unchanged within noise (DeepSeek-V4.1-Flash DEP8, dynamic EPLB rebuilt during the run; the engine log shows `amd_kernels router: EPLB placement in the router`, router on 40 target and 3 draft layers).\n\nTests on `8d4b8c5066` (on `main` `2414464a76`) with `amd-kernels` `v20261222.00+e6a4e44` on `PYTHONPATH` (MI355X, Python 3.14.10):\n\n```\n$ pytest -q tests/models/deepseek_v41/amd/test_amd_kernels_routes.py tests/models/test_deepseek_v4_aiter_mega_moe.py\n70 passed, 9 warnings in 75.28s (0:01:15)\n```\n\nGSM8K 8-shot (1319 questions), same server and `lm_eval` command as #75188 (dynamic EPLB `lpt_2d`, `window_size` 100, `step_interval` 200), base `90cf2537c6`:\n\n```\n# 90cf2537c6\n|gsm8k|      3|flexible-extract|     8|exact_match|↑  |0.9219|±  |0.0074|\n|     |       |strict-match    |     8|exact_match|↑  |0.9234|±  |0.0073|\n# + #75188 + this PR\n|gsm8k|      3|flexible-extract|     8|exact_match|↑  |0.9242|±  |0.0073|\n|     |       |strict-match    |     8|exact_match|↑  |0.9242|±  |0.0073|\n```\n\nDecode-step torch traces, DeepSeek-V4.1-Flash DEP8 on 8x MI355X with the InferenceX #5677 c512 server arguments (dynamic `lpt_2d` EPLB, DSpark with synthetic acceptance length 3.51) and `amd-kernels` `v20261222.00+e6a4e44` in both arms; 512 concurrent random requests (1024 in, 16000 out) = 64 decodes x 6 tokens = 384 rows per rank; 30 steps per rank profiled 60 s into the run, 240 steps per arm. GPU time per decode step, mean over ranks (step time: median):\n\n| | `main` `2414464a76` | + this PR | Delta |\n|---|---|---|---|\n| `_eplb_place_experts_kernel` (43 layers) | 255.7 us | - | -255.7 us |\n| Target router (40 layers) | 193.7 us | 318.8 us (`eplb` variant) | +125.1 us |\n| Kernels this PR changes | | | **-130.6 us (-0.6%)** |\n| MoE `moe_fused_ep8x49` (unchanged; median, step-to-step sd) | 9,494 us (186) | 9,677 us (154) | +183 us |\n| Decode step (median, step-to-step sd) | 20,480 us (757) | 20,534 us (537) | +54 us (+0.3%) |\n\nThe MoE kernel's time depends on the per-run EPLB placement and routing load (the two runs rebalance at different points), and its difference between the two windows is larger than this PR's saving.\n\nAgentX c512 end-to-end, DeepSeek-V4.1-Flash DEP8 on 8x MI355X (InferenceX #5677 DEP8 recipe: prefill hold, DSpark with synthetic acceptance length 3.51, dynamic `lpt_2d` EPLB R=8 / draft R=8, `window_size` / `step_interval` 1000), 3600 s after the full warm-up, one run each, same node and the same `amd_kernels` build in both arms:\n\n| | Total tok/s/GPU | P90 interactivity (tok/s/user) | P50 interactivity | ITL p50 (ms) | TTFT p50 / p90 (s) |\n|---|---|---|---|---|---|\n| `90cf2537c6` | 372,231 | 147.31 | 168.32 | 5.94 | 1.26 / 3.36 |\n| + #75188 + this PR + Inferact/amd-kernels#52 | 376,969 (+1.3%) | 150.52 (+2.2%) | 175.08 (+4.0%) | 5.71 | 1.24 / 3.43 |\n\n---\n\n### Details\n\nOther backends are unaffected: the change is confined to the AMD DeepSeek-V4 / V4.1 model packages and only takes effect when the `amd_kernels` router route serves a MegaMoE layer with EPLB on. With an `amd_kernels` release that lacks the router argument, `router_topk` keeps passing logical ids and `place_experts` runs as before. No host synchronization is added; the tables are the same device tensors `place_experts` reads.\n\n---\n\n<details>\n<summary> Pull Request Checklist </summary>\n\n- [x] I used vLLM's `/pr-checklist` skill. (Mandatory for agents, optional for humans).\n- [x] AI assistance was used during the creation of this PR.\n\n- [x] **Design Fit:** Minimizes impact on core components, reuses existing functionality, and justifies added complexity.\n- [x] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.\n- [x] **Code Quality and Style:** Keeps code and comments clear and concise, and updates relevant documentation and examples.\n- [x] **Pull Request Contents:** Includes a brief summary and relevant links, supports claims with evidence, explains root causes and implementation trade-offs, and follows the contributing guide.\n</details>\n\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    },
+    {
+      "repo": "vllm-project/vllm",
+      "number": 76654,
+      "title": "[ROCm][Docker] Bump AMD_KERNELS_TAG to v20261222.00+e6a4e44",
+      "url": "https://github.com/vllm-project/vllm/pull/76654",
+      "status": "Merged",
+      "carried_over": false,
+      "created_at": "2026-12-22T03:32:02Z",
+      "merged_at": "2026-12-22T08:46:23Z",
+      "updated_at": "2026-12-22T08:46:24Z",
+      "base": "main",
+      "head": "rocm-amd-kernels-v20261222",
+      "labels": [
+        "rocm",
+        "ready",
+        "ci/build"
+      ],
+      "size": "+1/-1 in 1 files",
+      "review_decision": "APPROVED",
+      "reviews": [
+        {
+          "author": "Fangzhou-Ai",
+          "state": "APPROVED"
+        },
+        {
+          "author": "ZJY0516",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "SKIPPED": 1,
+        "SUCCESS": 422
+      },
+      "commits": [
+        {
+          "date": "2026-12-22T03:30:48Z",
+          "headline": "[ROCm][Docker] Bump AMD_KERNELS_TAG to v20261222.00+e6a4e44"
+        },
+        {
+          "date": "2026-12-22T03:36:45Z",
+          "headline": "Merge branch 'main' into rocm-amd-kernels-v20261222"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-22T03:36:53Z",
+          "body": "/ci run"
+        },
+        {
+          "author": "github-actions",
+          "date": "2026-12-22T03:37:19Z",
+          "body": "✅ Triggered [Buildkite CI #112415](https://buildkite.com/vllm/ci/builds/112415) for commit `cba6da99cfe0`."
+        }
+      ],
+      "body": "### Motivation\n\n`docker/Dockerfile.rocm` pins `AMD_KERNELS_TAG` to `v20261219.04+092b402`. This PR moves the pin to the latest tag `v20261222.00+e6a4e44` (`Inferact/amd-kernels@e6a4e44`), which brings in 6 merged PRs: Ergo TEP decode at 193-576 rows, grouped FP8 KV verification up to 256 requests, a faster fused EP8 MXFP4 ReLU² MoE dispatch, an FP8 shared expert in the 128-row fused EP8 tier, and optional EPLB placement in the sqrt-softplus top-k routers.\n\nThe router EPLB entry (`Inferact/amd-kernels#52`) is what `#75197` needs, and `#75879` (bump to `v20261219.08+20e909d`) is a strict subset of this bump, so it can be closed in favor of this PR.\n\n### Modifications\n\n- `docker/Dockerfile.rocm`: bump `ARG AMD_KERNELS_TAG` from `v20261219.04+092b402` to `v20261222.00+e6a4e44`.\n\nNo other file pins the `amd-kernels` version (`git grep` for `092b402` / `v20261219` finds nothing else).\n\n### Result\n\nVerified on commit `3db788d04e` (base `upstream/main` `fe734e6578`):\n\n- The tag exists on `Inferact/amd-kernels` (`refs/tags/v20261222.00+e6a4e44` -> `e6a4e44d1355ad0f58866941f5cac9479d4c1ae6`) and installs cleanly with the Dockerfile's install command:\n  ```console\n  pip install --no-cache-dir --no-deps --target /tmp/akr-check \\\n      \"amd-kernels @ git+https://github.com/Inferact/amd-kernels.git@v20261222.00+e6a4e44\"\n  # amd_kernels-20261222.0+e6a4e44\n  ```\n- Collected every `amd_kernels` import and module-alias attribute lookup across `vllm/` and `tests/` (AST scan) plus the Ergo dynamic route entry table (`akr_glue._ENTRIES`), and imported each against both the current pin and the new tag (real `torch` / `flydsl` / `aiter` from the ROCm venv; a negative control with a non-existent symbol fails as expected):\n\n  | Source | `amd_kernels` refs | Resolve at `v20261219.04+092b402` (current) | Resolve at `v20261222.00+e6a4e44` (this PR) |\n  |---|---|---|---|\n  | vLLM `main` AST scan (22 files) | 99 | 99/99 | **99/99** |\n  | Ergo dynamic route entry table | 48 | 48/48 | **48/48** |\n\n- `pre-commit run --files docker/Dockerfile.rocm`: all hooks pass.\n\n---\n\n### Details\n\nChanges included in `Inferact/amd-kernels` (`092b402..e6a4e44`):\n\n- `Inferact/amd-kernels#65`: `fused_ep_mxfp4_relu2_norm_h8192_i4096_e32_top8_ranks8`: item dispatch without the exposed pop, GEMM2 scales a step ahead.\n- `Inferact/amd-kernels#62`: Ergo TEP decode at 193-576 rows: MoE decode tier, tile rotation, boundary grid, `qkv` split-K.\n- `Inferact/amd-kernels#64`: Group FP8 KV verification across up to 256 requests on gfx950.\n- `Inferact/amd-kernels#63`: Document main auto-tagging and the vLLM `AMD_KERNELS_TAG` bump flow.\n- `Inferact/amd-kernels#71`: `fused_ep_mxfp4_h5120_i2304_e48_top6_ranks8`: FP8 shared expert in the 128-row tier (513-1024 tokens).\n- `Inferact/amd-kernels#52`: Optional EPLB placement in the sqrt-softplus top-k routers (DSv4.1).\n\n---\n\n<details>\n<summary> Pull Request Checklist </summary>\n\n- [x] I used vLLM's `/pr-checklist` skill. (Mandatory for agents, optional for humans).\n- [x] AI assistance was used during the creation of this PR.\n\n- [x] **Design Fit:** Minimizes impact on core components, reuses existing functionality, and justifies added complexity.\n- [x] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.\n- [x] **Code Quality and Style:** Keeps code and comments clear and concise, and updates relevant documentation and examples.\n- [x] **Pull Request Contents:** Includes a brief summary and relevant links, supports claims with evidence, explains root causes and implementation trade-offs, and follows the contributing guide.\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    },
+    {
+      "repo": "Inferact/amd-kernels",
+      "number": 52,
+      "title": "[Kernel][DSv4.1] Support optional EPLB placement in the sqrt-softplus top-k routers",
+      "url": "https://github.com/Inferact/amd-kernels/pull/52",
+      "status": "Merged",
+      "carried_over": false,
+      "created_at": "2026-12-17T08:31:40Z",
+      "merged_at": "2026-12-22T03:22:50Z",
+      "updated_at": "2026-12-22T03:22:50Z",
+      "base": "main",
+      "head": "eplb-router-place",
+      "labels": [],
+      "size": "+704/-82 in 14 files",
+      "review_decision": "APPROVED",
+      "reviews": [
+        {
+          "author": "Fangzhou-Ai",
+          "state": "APPROVED"
+        },
+        {
+          "author": "whx-sjtu",
+          "state": "APPROVED"
+        }
+      ],
+      "checks": {
+        "QUEUED": 2,
+        "SUCCESS": 1
+      },
+      "commits": [
+        {
+          "date": "2026-12-17T08:16:52Z",
+          "headline": "moe: optional EPLB placement in the sqrt-softplus routers"
+        },
+        {
+          "date": "2026-12-21T04:11:22Z",
+          "headline": "moe: fix EPLB record read, zero-replica handling, and validation in s…"
+        },
+        {
+          "date": "2026-12-21T04:38:38Z",
+          "headline": "moe: address review on the EPLB router placement"
+        },
+        {
+          "date": "2026-12-22T02:59:41Z",
+          "headline": "moe: address the second review on the EPLB router placement"
+        }
+      ],
+      "recent_comments": [
+        {
+          "author": "benenzhu",
+          "date": "2026-12-18T10:10:50Z",
+          "body": "Thanks for the contribution! Alongside @whx-sjtu's inline review notes, we caught 3 edge-case safety issues and sent a small fix PR to your branch in https://github.com/shen-shanshan/amd-kernels/pull/1 (81 + 83 passed on gfx950):\n\n1. **1-byte `record` bool load (`kernel.py:204` in both packages)**: `record` is a 1-byte `torch.bool` scalar, so `num_records_bytes=4` + `fx.Int32` reads 3 bytes past the scalar (risking a page fault on a tail view like `flags[-1]`). Switched to `num_records_bytes=1` with `dtype=fx.Int8`.\n2. **`replicas[sid] <= 0` (`kernel.py:200-203`)**: previously `rc` was clamped to `1` while `valid` stayed `True`, silently reading `mapping[sid, 0]`. Folded `valid = valid & (rc > 0)` so non-positive replica counts always yield `phys = -1` and skip load counting.\n3. **`_check_eplb` validation (`host.py`)**: added `mapping.shape[1] >= 1` and device checks for all EPLB tensors (`mapping`, `replicas`, `load`, `record`, `unpadded`), plus regression tests (including in-place CUDA-graph mutations and EPLB warm-up coverage)."
+        },
+        {
+          "author": "shen-shanshan",
+          "date": "2026-12-21T06:24:24Z",
+          "body": "@benenzhu Thanks, merged shen-shanshan/amd-kernels#1 as is.\n\n@whx-sjtu Addressed in 687afaa:\n- `eplb_place_reference` now lives in each package's `reference.py` with the contract in its docstring, and both tests import it.\n- In-place table rewrites between replays and the `eplb` warm-up walk came with #1. I added an expert with 4 replicas to the mapping and graph-replay tests; clamping `rc` to 2 in the kernel fails 21 of them.\n- Replica counts are preloaded with `bias`, the remainder is 32-bit unsigned, and `record` / `unpadded` load at entry. With recording off the mapping cost went from +0.43 / +0.56 to +0.32 / +0.44 us at 132 / 198 rows; with recording on, from +0.84 / +1.17 to +0.75 / +1.06 us. Most of what remains is the load atomics.\n- Both READMEs are within 60 lines (59 / 60), and the `warmup_router_topk` line notes the `eplb` variants."
+        }
+      ],
+      "body": "## Motivation\n\nWith EPLB on, vLLM's DeepSeek-V4.1 MegaMoE layers run a separate placement kernel after this router: it maps each logical pick to a physical replica and counts the per-slot load. In DEP8 decode that launch costs ~3.4 us per layer (40 target + 3 DSpark draft layers per step), while the router's top-k launch already holds every pick in a lane.\n\n## Change\n\n- `router_sqrtsoftplus_top6_h5120_e384` and `router_sqrtsoftplus_top3_h5120_e128`: `router_topk(..., eplb=(logical_to_physical, replica_count, expert_load, record, num_unpadded_tokens))`. After the top-k, lane k maps its pick with the token-index hash of vLLM's `eplb_map_and_record` (`map[id, hash(t) % replicas[id]]`; the replica counts of each lane's experts load with the bias, so only the map load follows the top-k), writes the physical slot, and while recording is on adds 1 to the int32 load with a relaxed agent-scope atomic (rows below the unpadded count only, when given). Two more top-k variants per row bucket (`_eplb`, `_eplb_unpad`), compiled by `warmup_router_topk`. Without `eplb` the kernels are unchanged. Ids with no replica map to -1; `record` is read as one byte. The torch contract is `eplb_place_reference` in each package's `reference.py`.\n- `router_topk_common`: `RouterTopk.eplb = True` so a caller can tell the release takes the argument.\n\n## Performance\n\nOne MI355X, graph replay of 40 router layers (shuffled gate, recording on), us per layer:\n\n| Rows | Router | + vLLM placement launch | Placement in the router |\n|---:|---:|---:|---:|\n| 132 | 12.08 | +3.39 | **+0.75** |\n| 198 | 11.18 | +3.60 | **+1.06** |\n| 1024 | 21.25 | +5.86 | +4.73 |\n\nRecording off: +0.32 / +0.44 / +0.47 us at 132 / 198 / 1024 rows; the rest of the recording-on cost is the load atomics.\n\n## End to end\n\nAgentX c512 end-to-end, DeepSeek-V4.1-Flash DEP8 on 8x MI355X (InferenceX #5677 DEP8 recipe: prefill hold, DSpark with synthetic acceptance length 3.51, dynamic `lpt_2d` EPLB R=8 / draft R=8, `window_size` / `step_interval` 1000), 3600 s after the full warm-up, one run each, same node and the same `amd_kernels` build in both arms (this PR at `dc3d30f`):\n\n| | Total tok/s/GPU | P90 interactivity (tok/s/user) | P50 interactivity | ITL p50 (ms) | TTFT p50 / p90 (s) |\n|---|---|---|---|---|---|\n| `90cf2537c6` | 372,231 | 147.31 | 168.32 | 5.94 | 1.26 / 3.36 |\n| + vllm-project/vllm#75188 + #75197 + this PR | 376,969 (+1.3%) | 150.52 (+2.2%) | 175.08 (+4.0%) | 5.71 | 1.24 / 3.43 |\n\n## Correctness\n\nThe physical ids and the load counts equal vLLM's placement on the logical ids bit for bit (1-2049 rows, padding rows, recording on / off, with and without an unpadded count, an expert with 4 replicas, ids with no replica), also under graph replay with the tables rewritten in place between replays. In vLLM, DeepSeek-V4.1-Flash DEP8 GSM8K with dynamic EPLB rebuilt during the run: 0.9242 / 0.9242 (base 0.9219 / 0.9234).\n\n```bash\nsource env.sh\npython3 -m pytest -q tests/moe/router_sqrtsoftplus_top6_h5120_e384 tests/moe/router_sqrtsoftplus_top3_h5120_e128   # 164 passed\nHIP_VISIBLE_DEVICES= python3 -m pytest -q tests/test_op_entries.py tests/test_op_entries_prepare.py              # 104 passed\n```\n\nvLLM side: vllm-project/vllm#75197 (passes the tables, skips its placement launch), on top of vllm-project/vllm#75188.\n\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    }
+  ]
+}
