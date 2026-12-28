@@ -152,5 +152,5 @@ The change itself looks good to me. QQ: on current main, is there any caller tha
 ## 10. 英文总结评论 (Overall Review Summary)
 
 ```text
-Thanks for the cleanup. Clearing at the start of capture() and on failure reuses the existing clear(), leaves the steady-state path untouched, and the two new unit tests reproduce the half-captured state and the cross-pool shared-buffer reuse precisely. The main ask is to drop the E-only recapture e2e case: main has no E-only recapture path yet, the full runner already recaptures after profiling, and the case adds a model load to CI while relying on many internals. Please also describe this as hardening for the recapture work in #75179 / #77119. LGTM on the manager change once the test scope is settled.
+Thanks for the cleanup. Clearing at the start of capture() and on failure reuses the existing clear(), leaves the steady-state path untouched, and the two new unit tests reproduce the half-captured state and cross-pool buffer reuse. The main ask is to drop the E-only recapture e2e case: main has no E-only recapture path yet, the full runner already recaptures after profiling, and the case adds a model load to CI while relying on many internals. Please also describe this as hardening for the recapture work in #75179 / #77119. LGTM on the manager change once the test scope is settled.
 ```
