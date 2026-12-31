@@ -4,7 +4,7 @@
 
 [vLLM](https://github.com/vllm-project/vllm) 是目前最流行的大模型推理框架之一。作为一个高速迭代的大型开源项目，它的代码库庞大、模块繁多：读懂一个 Feature 的实现路径往往需要好几天，而找任务、搭环境、跑 Benchmark、写 PR 描述、做 Review 这些围绕代码的工作，占用的时间并不比写代码少。
 
-在参与 vLLM 社区开发的过程中，我把这些工作中可以沉淀的部分逐步做成了 Claude Code 的 Skill，放在 [vllm-dev-skills](https://github.com/shen-shanshan/vllm-dev-skills) 这个仓库中，并搭建了一个[项目网站](https://shen-shanshan.github.io/vllm-dev-skills/)，可以在线阅读工作流介绍和这些 Skill 生成的 vLLM 特性与模型技术文档。上一版介绍是按分类逐个讲 Skill 的；而现在仓库里已经有 25 个 vLLM 相关的 Skill，我的用法也变了：大部分 Skill 不再需要手动输入 `/Skill名称` 去触发，而是在开发过程中由 Agent 根据任务自动选用，Skill 之间也会互相调用。所以这一版换个角度，把这些 Skill 串成一条完整的工作流，介绍每个 Skill 在工作流中的位置和用法，顺带聊聊我对“什么时候该用 AI 自动化”以及“为什么要写技术博客”的一些想法。
+在参与 vLLM 社区开发的过程中，我把这些工作中可以沉淀的部分逐步做成了 Claude Code 的 Skill，放在 [vllm-dev-skills](https://github.com/shen-shanshan/vllm-dev-skills) 这个仓库中，并搭建了一个[项目网站](https://shen-shanshan.github.io/vllm-dev-skills/)，可以在线阅读工作流介绍和这些 Skill 生成的 vLLM 特性与模型技术文档。上一版介绍是按分类逐个讲 Skill 的；而现在仓库里已经有 26 个 vLLM 相关的 Skill，我的用法也变了：大部分 Skill 不再需要手动输入 `/Skill名称` 去触发，而是在开发过程中由 Agent 根据任务自动选用，Skill 之间也会互相调用。所以这一版换个角度，把这些 Skill 串成一条完整的工作流，介绍每个 Skill 在工作流中的位置和用法，顺带聊聊我对“什么时候该用 AI 自动化”以及“为什么要写技术博客”的一些想法。
 
 ## 二、几点理念
 
@@ -35,7 +35,7 @@
 这张图按角色分为三部分：
 
 - **作为开发者**：从发现问题到汇报进展共 8 个阶段，红色箭头表示推进顺序，左侧蓝色箭头表示一个任务结束后进入下一轮；
-- **作为 vLLM Maintainer**：Review 社区 PR 时使用的 3 个 Skill；
+- **作为 vLLM Maintainer**：Review 社区 PR 时使用的 4 个 Skill；
 - **让工作流持续进化**：发现新的重复操作后，用 `skill-creator` 把它做成新的 Skill 加入工作流。
 
 图中浅绿色的是 AMD/ROCm 专用的 Skill，浅蓝色的是通用 Skill；虚线表示自动调用：`vllm-rocm-code-dev` 写完代码后会自动调用 `vllm-pr-desc-generator`，`infx-bench-script-generator` 生成测试脚本后、开跑之前会自动调用 `infx-bench-config-alignment`。
@@ -240,7 +240,7 @@ InferenceX Dashboard 上的 AgentX 结果是一条曲线：横轴是 P90 Interac
 
 ## 五、作为 vLLM Maintainer
 
-除了开发，我还会 Review 社区的 PR。这部分有 3 个 Skill：
+除了开发，我还会 Review 社区的 PR。这部分有 4 个 Skill：
 
 **`vllm-rocm-pr-review`：Review AMD/ROCm 相关 PR。**
 
@@ -253,6 +253,12 @@ InferenceX Dashboard 上的 AgentX 结果是一条曲线：横轴是 P90 Interac
 我在维护 [ViT Full CUDA Graph 的 Tracker Issue（#38175）](https://github.com/vllm-project/vllm/issues/38175)，社区里给各个多模态模型接入 Encoder CUDA Graph 的 PR 很多，同类问题会反复出现：用了已经被删掉的接口、Budget 计算的取整方向弄反、Graph 路径和 Eager 路径的数值实现不一致、忘了更新文档和 CI 测试等。这个 Skill 采集了 Tracker 中全部 PR 上我和 @Isotr0py 的 Review 评论，从中提炼出规则和 Reviewer Playbook，并对照 vLLM 最新 `main` 中的 `SupportsEncoderCudaGraph` 协议和 `EncoderCudaGraphManager` 检查 PR。报告格式与 `vllm-rocm-pr-review` 相同，还支持一句话批量 Review Tracker 中所有 Open 的 PR。
 
 输出样例：[pr-63074-review](https://github.com/shen-shanshan/vllm-dev-skills/blob/master/skills/vllm-vit-cg-pr-review/outputs/pr-63074-review.md)。
+
+**`amd-kernels-pr-review`：Review amd-kernels 仓库的 PR。**
+
+[amd-kernels](https://github.com/Inferact/amd-kernels) 是为 vLLM 在 AMD GPU 上 Day-0 支持新模型而建的 FlyDSL Kernel 库，PR 大多是新增某个 Shape 的 Kernel 或优化已有的 Kernel。Review 这类 PR 要看两方面：一是仓库自己的规则，比如只用 FlyDSL、以 `reference.py` 中的 Torch 实现作为正确性契约、所有变体都要在预热时编译、每个服务 Shape 一个 Kernel、输出不能用 Atomic Add 累加，以及文件组织、Op Entry 约定和 README 格式；二是 Kernel 本身写得好不好。这个 Skill 每次都从 PR 的 Base 分支读取最新的规则文件，先用脚本检查文件布局这类能机械判断的规则，再用 `vllm-flydsl-kernel-writer` 中积累的性能、健壮性和测量经验逐项检查 Kernel 实现，找出关键路径上多余的依赖访存、整数运算的类型、越界和无效输入的处理、流水线和 LDS 的用法等方面的不足。报告格式与 `vllm-rocm-pr-review` 相同，另外加了一张仓库规则检查表；Pingboard Dashboard 只为 amd-kernels 的 PR 展示这个 Skill 生成的报告。
+
+输出样例：[pr-109-review](https://github.com/shen-shanshan/vllm-dev-skills/blob/master/skills/amd-kernels-pr-review/outputs/pr-109-review.md)。
 
 **`vllm-pr-summary`：快速了解一个 PR。**
 
@@ -294,7 +300,7 @@ done
 
 ## 八、总结
 
-本文以工作流的视角重新介绍了 vllm-dev-skills：作为开发者，从发现问题、学习原理、设计方案、开发代码、测试验证、提交代码、撰写博客到汇报进展，每个阶段都有对应的 Skill，并且大多在开发过程中由 Agent 自动选用；作为 Maintainer，有面向 ROCm 和 ViT CUDA Graph 的 Review Skill；而当新的重复操作出现时，再用 `skill-creator` 把它补进工作流。这套 Skill 记录的是我个人的环境和习惯，更值得参考的是背后的思路：把重复的工作交给 AI，把判断留给自己，并让自己做的事情被看见。
+本文以工作流的视角重新介绍了 vllm-dev-skills：作为开发者，从发现问题、学习原理、设计方案、开发代码、测试验证、提交代码、撰写博客到汇报进展，每个阶段都有对应的 Skill，并且大多在开发过程中由 Agent 自动选用；作为 Maintainer，有面向 ROCm、ViT CUDA Graph 和 amd-kernels 的 Review Skill；而当新的重复操作出现时，再用 `skill-creator` 把它补进工作流。这套 Skill 记录的是我个人的环境和习惯，更值得参考的是背后的思路：把重复的工作交给 AI，把判断留给自己，并让自己做的事情被看见。
 
 接下来，我会继续补充新的 Skill，并优化现有 Skill 的输出质量。
 

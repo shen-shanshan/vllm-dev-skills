@@ -5,7 +5,7 @@ The diagram follows the hand-drawn draw.io style of
 skills/vllm-technical-blog-writer/references/diagram-guide.md.
 
 To add a skill: append it to the right stage in STAGES / MAINTAINER / EVOLVE
-below (a stage with more than 3 skills wraps onto continuation rows), then run `python3 docs/workflow/gen_workflow.py`.
+below (a stage or the maintainer row with more than 3 skills wraps onto continuation rows), then run `python3 docs/workflow/gen_workflow.py`.
 Both language versions are regenerated together, and the Chinese one is
 rendered to docs/blogs/images/ai-native-workflow.png when rsvg-convert exists.
 """
@@ -66,6 +66,7 @@ STAGES: list[tuple[str, str, list[Skill]]] = [
 MAINTAINER: tuple[str, str, list[Skill]] = ("Review", "审核 PR", [
     ("vllm-rocm-pr-review", "review ROCm / AMD PRs", "审核 ROCm / AMD PR", True),
     ("vllm-vit-cg-pr-review", "review ViT CUDA graph PRs", "审核 ViT CUDA Graph PR", False),
+    ("amd-kernels-pr-review", "review amd-kernels PRs", "审核 amd-kernels PR", True),
     ("vllm-pr-summary", "understand a PR quickly", "快速了解 PR 改动", False),
 ])
 
@@ -240,15 +241,23 @@ def build(lang: str) -> str:
     (ax, ay), (bx, _) = pos["infx-bench-script-generator"], pos["infx-bench-config-alignment"]
     svg.path(f"M{ax + NODE_W},{ay + NODE_H // 2} H{bx}", "e-auto")
 
-    # Maintainer section
+    # Maintainer section; more than NODES_PER_ROW skills wrap onto continuation rows
     m_top = dev_top + dev_h + 20
-    svg.rect(SEC_X, m_top, SEC_W, SEC_PAD_TOP + ROW_H + 20, "ct-sec", rx=20)
+    m_skills = MAINTAINER[2]
+    m_rows = max(1, -(-len(m_skills) // NODES_PER_ROW))
+    m_h = SEC_PAD_TOP + m_rows * ROW_STEP - (ROW_STEP - ROW_H) + 20
+    svg.rect(SEC_X, m_top, SEC_W, m_h, "ct-sec", rx=20)
     svg.text(SEC_X + 16, m_top + 16, t["maint"], "b")
-    row(svg, m_top + SEC_PAD_TOP, MAINTAINER[li], "n-sys")
-    skill_nodes(svg, m_top + SEC_PAD_TOP, MAINTAINER[2], lang)
+    for k in range(m_rows):
+        y = m_top + SEC_PAD_TOP + k * ROW_STEP
+        if k == 0:
+            row(svg, y, MAINTAINER[li], "n-sys")
+        else:
+            svg.rect(ROW_X, y, ROW_W, ROW_H, "ct-row")
+        skill_nodes(svg, y, m_skills[k * NODES_PER_ROW:(k + 1) * NODES_PER_ROW], lang)
 
     # Evolve section
-    e_top = m_top + SEC_PAD_TOP + ROW_H + 40
+    e_top = m_top + m_h + 20
     svg.rect(SEC_X, e_top, SEC_W, SEC_PAD_TOP + ROW_H + 20, "ct-sec", rx=20)
     svg.text(SEC_X + 16, e_top + 16, t["evolve"], "b")
     ey = e_top + SEC_PAD_TOP

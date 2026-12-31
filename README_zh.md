@@ -41,6 +41,7 @@
 | [vllm-pr-summary](./skills/vllm-pr-summary/SKILL.md) | 代码检视 | 获取并分析 vLLM 的 PR，生成包含 PR 概览、代码改动分析、技术原理、讨论要点和风险评估的报告。 | ⭐️⭐️⭐️⭐️ |
 | [vllm-rocm-pr-review](./skills/vllm-rocm-pr-review/SKILL.md) | 代码检视 | 检视 vLLM 中 AMD / ROCm 相关的 PR（aiter / mori / ROCm kernel），生成一份合并的中文报告：详细的 PR 总结（含 Mermaid 图、技术原理、讨论要点和风险表），按严重程度排序、按类型分类的 ROCm 检视意见和结论，可直接复制到 GitHub PR review 的英文评论（含文件与 diff 行号），以及一段 100 词以内、可作为 PR 顶层评论的英文总结。 | ⭐️⭐️⭐️⭐️⭐️ |
 | [vllm-vit-cg-pr-review](./skills/vllm-vit-cg-pr-review/SKILL.md) | 代码检视 | 对照 vLLM 最新 main 分支，检视 [#38175](https://github.com/vllm-project/vllm/issues/38175) 跟踪的 ViT（encoder）CUDA graph PR（模型接入、框架改动和修复），检视习惯学习自该特性的维护者（@shen-shanshan、@Isotr0py）。报告格式与 `vllm-rocm-pr-review` 相同（详细总结、按严重程度排序并附接入检查清单的检视意见、结论、可直接复制的英文评论、100 词以内的英文总结）；支持批量检视 tracker 中所有 open 的 PR。 | ⭐️⭐️⭐️⭐️ |
+| [amd-kernels-pr-review](./skills/amd-kernels-pr-review/SKILL.md) | 代码检视 | 检视 [Inferact/amd-kernels](https://github.com/Inferact/amd-kernels)（为 vLLM 在 AMD GPU 上 day-0 支持新模型的 FlyDSL kernel 库）的 PR，尤其是新增 kernel 的 PR。从 PR 的 base 分支实时读取仓库自身的规则（kernel 规则、`AGENTS.md`、`add-kernel` 的文件组织、op entry 约定），用脚本做文件布局检查，再用 `vllm-flydsl-kernel-writer` 的经验手册评判 kernel 实现的不足；报告格式与 `vllm-rocm-pr-review` 相同（详细总结、仓库规则检查表、按严重程度排序的检视意见、结论、可直接复制的英文评论、100 词以内的英文总结），并在 Pingboard 看板中展示。 | ⭐️⭐️⭐️⭐️⭐️ |
 | [vllm-multimodal-open-issue-analyzer](./skills/vllm-multimodal-open-issue-analyzer/SKILL.md) | Issue 分析 | 获取并整理 vLLM 中与多模态相关的 open issue。 | ⭐️ |
 | [vllm-technical-blog-writer](./skills/vllm-technical-blog-writer/SKILL.md) | 技术写作 | 按作者既有风格撰写或补全中文 vLLM 技术博客（标题统一为 `XXX｜XXX` 两段式；大纲中的标题和要点会被润色，除非另有说明，章节也可能调整），并按作者手绘 draw.io 风格绘制简洁的架构图、流程图和时序图（图承载细节、文字负责导读，正文不含代码控制在 3 万字以内）；每篇文章都会同时生成可直接发知乎的 `zhihu.md` 和发微信公众号的 `weixin.md`。 | ⭐️⭐️⭐️⭐️⭐️ |
 | [vllm-official-blog-writer](./skills/vllm-official-blog-writer/SKILL.md) | 技术写作 | 模仿 [vLLM 官方博客](https://vllm.ai/blog) 的风格撰写或补全英文博客（特性深度解析、性能优化案例、新模型 Day-0 支持），先给结果再讲原理，数据只用实测值并注明条件；配图采用官方的浅色扁平示意图和 matplotlib 性能图，输出带 front matter 的 Jekyll post 和 `assets/figures/` 目录，可直接向 `vllm-project.github.io` 投稿。 | ⭐️⭐️⭐️ |
@@ -112,6 +113,7 @@
 
 - `vllm-rocm-pr-review`：审核 ROCm / AMD 相关 PR。生成一份中文报告（详细总结、按严重程度排序的检视意见和结论），并附上可直接发到 PR 上的英文行内评论和英文总结 → [报告](./skills/vllm-rocm-pr-review/outputs/pr-29304-review.md)。
 - `vllm-vit-cg-pr-review`：审核 [#38175](https://github.com/vllm-project/vllm/issues/38175) 跟踪的 ViT CUDA Graph PR，支持单个 PR，也支持批量审核 tracker 中所有 open 的 PR → [报告](./skills/vllm-vit-cg-pr-review/outputs/pr-63074-review.md)。
+- `amd-kernels-pr-review`：审核 [Inferact/amd-kernels](https://github.com/Inferact/amd-kernels) 的 PR，尤其是新增 kernel 的 PR。它从 PR 的 base 分支读取仓库自身的规则（只用 FlyDSL、torch reference 即正确性契约、所有变体都在预热时编译、每个服务 shape 一个 kernel、命名、输出不用 atomic add、文件组织、op entry、README 和来源标注规则），部分规则由脚本自动检查；再用 `vllm-flydsl-kernel-writer` 的经验手册找出 kernel 实现的不足。报告格式与 `vllm-rocm-pr-review` 相同，Pingboard 看板只为 amd-kernels 的 PR 展示这类报告 → [`outputs/`](./skills/amd-kernels-pr-review/outputs/)。示例：*“帮我 review 一下 amd-kernels 的 PR #109。”*
 - `vllm-pr-summary`：快速了解某个 PR 改了什么、为什么改，但不做 review → [总结](./skills/vllm-pr-summary/outputs/pr-35963-summary.md)。
 
 ### 🌱 让工作流持续进化
