@@ -6,9 +6,10 @@ description: >
   or a series of them), with the necessary background built up from first principles. For each
   optimization it explains the Motivation (what problem it solves), how it was implemented (with
   before/after diagrams and key code), and the measured gain over the baseline, plus the needed
-  background (vLLM features, model structure, GPU hardware), with Mermaid diagrams, tables and
-  SVG charts, built from the conversation plus diffs, benchmark logs and traces on disk. Saved
-  to this skill's outputs/ by default (a sub-directory when there are images/scripts) or to a
+  background (vLLM features, model structure, GPU hardware). Figures carry the explanation:
+  each principle is drawn as an SVG figure with its labels, numbers and conclusions written inside
+  the figure, plus Mermaid diagrams, tables and measured charts, built from the conversation
+  plus diffs, benchmark logs and traces on disk. Saved to this skill's outputs/ by default (a sub-directory when there are images/scripts) or to a
   user-specified directory. Use when the user asks to summarize / write up / teach back the perf
   optimizations done in this session, e.g.
   "关于本次会话中 A/B/C/D 四处针对 DSv4.1-flash DSpark 的性能优化，请你为我总结一份中文 markdown 教程",
@@ -25,8 +26,9 @@ it works, and **how much** it helped.
 ## Three hard requirements: 通俗易懂、补充必要的背景知识、图文并茂
 
 Every tutorial must meet all three. Write for a reader who knows Python and basic deep learning
-but not this kernel, this model layer or this GPU detail; a list of changes with numbers is not
-enough.
+but not this kernel, this model layer or this GPU detail (assume a beginner who knows neither
+AMD GPUs nor kernel development); a list of changes with numbers is not enough. The user's own
+wording: 写一份中文的、通俗易懂的、图文并茂的（尽量把文字放到图中，用图来说明优化的原理）markdown 文档。
 
 1. **通俗易懂 (easy to follow)**
    - Open with a 阅读指南: what is covered, the one-sentence takeaway, which background sections
@@ -46,16 +48,29 @@ enough.
    - Every rung the later chapters rely on gets its own sub-section with a figure or a numeric
      example and ends with "这和本次优化的关系"; skip rungs nothing depends on.
    - Readers who know a rung can skip it: say so in the 阅读指南.
-3. **图文并茂 (illustrated)**
+3. **图文并茂，用图讲原理 (illustrated; the figures do the explaining)**
+   - **Put the text into the figures.** Each principle figure must be readable on its own: its
+     title states the takeaway (e.g. "XOR swizzle：把“同一列”斜着摆开"), and the labels, the
+     running example's numbers, short explanation lines and the verdict (✓ / ×, "1 拍 vs 8 拍",
+     "161 KB > 160 KB 放不下") are written inside the figure. Prefer side-by-side before/after
+     panels (red = problem, green = fix) and a note box at the bottom for the "why".
+   - The prose around a figure is short: 1-3 sentences that pose the question and lead into the
+     figure, then a pointer to the code. Do not repeat in prose what the figure already says.
+   - Add a "技巧/优化地图" figure near the top that places every optimization (numbered badges) on
+     the data flow or timeline, and reuse the same numbering in every later figure title.
    - One overview figure at the top, **one figure per background sub-section**, and at least one
      before/after figure per optimization, plus measured charts (`scripts/plot_perf.py`).
    - Prefer drawn SVG figures (`scripts/svg_kit.py`, kept in the tutorial's `scripts/` so they can be
      regenerated) for layouts, lane / register grids, timelines and queues; use Mermaid for flows.
    - A figure explains one idea, has a title, labels in Chinese, and says `（示意）` when lengths or
      heights are not measured.
+   - Since figures hold most of the text, lay them out carefully: `svg_kit.Svg.save()` estimates
+     text width (CJK ≈ 1 em, ASCII ≈ 0.6 em) and prints a `WARN` for every label wider or taller
+     than its box and every text leaving the canvas; fix all of them before previewing.
    - **Look at every figure** before finishing: render all SVGs to PNG with
      `scripts/preview_svg.sh <dir>/images`, Read each PNG, and fix overflow, overlap, clipped text and
-     missing glyphs (e.g. superscript `ᵀ`; write `W^T`).
+     missing glyphs (e.g. superscript `ᵀ` → write `W^T`; `✗` is missing from the CJK subset fonts →
+     write `×`).
 
 ## Workflow
 
@@ -148,8 +163,10 @@ Before finishing, check:
       explanations; 思考题 with answers
 - [ ] 背景知识: the background ladder covers each concept the later chapters rely on, one
       sub-section each, ending with "这和本次优化的关系"
-- [ ] 图文并茂: overview figure, one figure per background sub-section, at least one figure per
-      optimization, measured charts; every SVG rendered to PNG and looked at; all image links resolve
+- [ ] 图文并茂: overview figure + optimization map, one figure per background sub-section, at least
+      one figure per optimization, measured charts; each principle figure explains itself (title =
+      takeaway, labels / numbers / verdict inside the figure) and the prose around it is 1-3
+      sentences; every SVG rendered to PNG and looked at; all image links resolve
 - [ ] Mermaid labels with brackets or special characters are quoted
 - [ ] Header has 代码版本 and `最后更新: YYYY-MM-DD`
 
@@ -163,3 +180,5 @@ facts that were missing (e.g. an optimization never benchmarked in isolation).
 - `scripts/svg_kit.py` — boxes / text / arrows helper for explanatory SVG figures
 - `scripts/preview_svg.sh` — render a tutorial's SVGs to PNG (with CJK font) to check them
 - Example meeting all three requirements: `outputs/amd_kernels_router_eplb_tail_perf_optimization_20261221/`
+- Example of text-in-figure style (21 self-explaining figures, short prose):
+  `~/vllm/vllm-work-files/docs/woa_mxfp8_out_flydsl_kernel_tutorial/woa_mxfp8_out_optimization_tricks_illustrated.md`

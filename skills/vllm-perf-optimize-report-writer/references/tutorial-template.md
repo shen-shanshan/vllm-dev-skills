@@ -134,6 +134,9 @@ The reader did the work with an agent and wants to understand it, not just see i
   - Drawn SVG figures via `scripts/svg_kit.py` (figure script kept in the tutorial's `scripts/`)
     for register / lane / memory layouts, lookup tables with the running example's values,
     before/after critical paths, queues and contention. Mark non-measured lengths `（示意）`.
+  - Let the figure explain the principle: title = takeaway, all labels, numbers, explanation
+    lines and the ✓ / × verdict inside the figure, before/after as two panels, the "why" in a
+    note box at the bottom. The prose around it only leads in (1-3 sentences) and points to code.
   - Mermaid `flowchart` for data flow and before/after structure (highlight changed nodes with
     `style X fill:#ffe0b2`).
   - Mermaid `gantt` (dateFormat `x`, axisFormat `%L`) or `sequenceDiagram` for stream / kernel
