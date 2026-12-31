@@ -17,6 +17,7 @@ Talk with the user in Chinese; code, comments, commit messages, PR text and the 
 | File | Holds | Read when |
 |---|---|---|
 | [references/perf-lessons.md](references/perf-lessons.md) | P-xx performance rules | before designing or optimizing |
+| [references/gemm-lessons.md](references/gemm-lessons.md) | P-09..P-22 MFMA GEMM main loop and fused epilogue | before writing a GEMM-style or MFMA kernel |
 | [references/robustness-lessons.md](references/robustness-lessons.md) | R-xx correctness traps and review findings | before writing code and before the PR |
 | [references/measure-and-verify.md](references/measure-and-verify.md) | M-xx timing, A/B, cost split, ISA dump and reading | before any measurement |
 | [references/lesson-log.md](references/lesson-log.md) | where every lesson came from, next free IDs | in distill mode |
@@ -29,7 +30,8 @@ and robustness lessons on top and does not repeat them.
 
 ## Mode 1: write / optimize
 
-1. **Read the playbook**: all three lesson files (they are short). Cite lesson IDs in your plan.
+1. **Read the playbook**: the perf, robustness and measurement files (they are short), plus `gemm-lessons.md` for any
+   GEMM / MFMA / epilogue-fusion kernel. Cite lesson IDs in your plan.
 2. **Classify the regime** from the served shapes: grid size vs CU count (256 on MI355X), waves per CU, bytes moved,
    FLOPs. Latency-bound (grid ≤ one wave of the GPU, typical for decode rows) → per-wave critical path (P-01..P-04).
    Bandwidth-bound → bytes and vector width. Compute-bound → MFMA tiles and occupancy.
@@ -53,7 +55,10 @@ and robustness lessons on top and does not repeat them.
 - [ ] Every scalar is loaded with its real width (R-01); invalid inputs map through one `valid` mask (R-03).
 - [ ] Mutable tables are read every launch and tested with in-place rewrites between replays (R-05).
 - [ ] Warm-up compiles every variant (R-06); tests reach production value ranges (R-07) and were mutation-checked (R-08).
-- [ ] No scratch spills (M-06); VGPR growth checked against occupancy.
+- [ ] No scratch spills in the main loop (M-06); VGPR growth checked against occupancy.
+- [ ] GEMM main loop: LDS is read before the next stage's copy is issued, no `vmcnt(0)` inside a step (P-09).
+- [ ] LDS budget planned and matching `.group_segment_fixed_size`; same-column reads across rows are swizzled,
+      rotated or padded (P-11, P-13, M-06).
 - [ ] Timings come from graph replay with a same-version spread and a consistent direction (M-02, M-03).
 
 ## Mode 2: distill lessons into the skill

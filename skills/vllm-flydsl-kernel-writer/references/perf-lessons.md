@@ -10,6 +10,7 @@ Contents
 - Memory access — P-06
 - Atomics — P-07
 - Fusion — P-08
+- MFMA GEMM main loop and fused epilogue — P-09..P-22 in [gemm-lessons.md](gemm-lessons.md)
 
 ---
 
@@ -117,4 +118,7 @@ Contents
   round trip.
 - **Evidence** `[measured]`: EPLB placement fused into the router top-k: +0.84 / +1.17 us per layer at 132 / 198
   rows, vs +3.36 / +3.58 us for vLLM's separate (already vectorized) placement kernel.
-- **Source**: Inferact/amd-kernels#52, vllm-project/vllm#75188, 2026-12-21.
+- **Evidence** `[measured]`: MXFP8 output quantization fused into the `wo_a` batched GEMM epilogue: −9.7% to −21.4%
+  kernel time (see P-19 for the GEMM-specific preconditions).
+- **Source**: Inferact/amd-kernels#52, vllm-project/vllm#75188, 2026-12-21; amd-kernels `mxfp8_bmm_mxfp8_out`
+  b339d61, 2026-11.

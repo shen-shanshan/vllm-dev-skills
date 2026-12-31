@@ -72,7 +72,11 @@ What to look for:
   load's address. Each one is a full round trip (P-01).
 - **Dead-at-runtime blocks**: a large block behind `s_and_saveexec` + `s_cbranch_execz` may never execute (LLVM
   `BypassSlowDivision` guards 64-bit division with a high-word check). Do not count it as saved work (P-05).
-- **Scratch > 0** means spills: fix register pressure before anything else.
+- **Scratch > 0** means spills: find where the `scratch_` loads / stores are (`grep -n scratch_`). Spills inside the
+  main loop must be fixed before anything else; a few dwords saved in the prologue and restored in the epilogue are
+  acceptable (`mxfp8_bmm_mxfp8_out` t256x256: VGPR 512 / AGPR 256, 3 dwords, none in the loop).
+- **LDS**: `.group_segment_fixed_size` must equal the planned arena (99328 for that config); a mismatch means the
+  layout math and the code disagree.
 - **VGPR growth**: free at one wave per CU; at higher occupancy compare against the occupancy cliffs.
 - The counts include `s_endpgm`; compare deltas, not absolutes.
 

@@ -10,6 +10,7 @@ Contents
 - CUDA graphs and mutable state — R-05, R-06
 - Tests that can fail — R-07, R-08
 - Repo conventions reviewers enforce — R-09
+- GEMM and cross-lane code — R-10, R-11, R-12
 
 ---
 
@@ -88,3 +89,34 @@ Contents
 - Entry READMEs stay within 60 lines; design details go into the kernel module docstring. The warm-up entry line says
   which variants it compiles.
 - **Source**: Inferact/amd-kernels#52 review, 2026-12-21.
+
+## GEMM and cross-lane code
+
+### R-10 To stay bitwise equal to an existing GEMM, copy its main loop and change only the epilogue
+
+- **Why**: fp32 accumulation order decides the last bit; a different result changes the next layer's input and makes
+  validation hard.
+- **Do**: keep the same MFMA shape (`16x16x128` scaled), K ascending, no split-K; then the accumulation order of every
+  output element is fixed and independent of the tile size. Confirm with an experiment before relying on it
+  (`scripts/check_aiter_wo_a_backends.py`: OPUS and 4 FlyDSL tiles were bitwise equal). Quantize from the same bf16 the
+  old path wrote (P-19). Known exception: fp32 denormal outputs (OPUS flushes them, FlyDSL keeps them) — exclude them
+  from bitwise tests or test them explicitly.
+- **Tests**: bitwise vs the old path for many M (including CUDA-graph padded sizes and a partial last tile), every
+  tuned config, every group count, graph replay determinism; inputs with all-zero rows, denormal-producing rows, huge
+  values and a wide scale range.
+- **Source**: amd-kernels `mxfp8_bmm_mxfp8_out` (b339d61, 72 tests), 2026-11.
+
+### R-11 Keep lane groups converged around DPP and other cross-lane ops
+
+- **Do**: never skip work with `if live:` around a DPP reduction; clamp extra threads to a valid row with
+  `live.select(row, last_row)`, let them compute, and disable only their stores (`mask=live`). Arrange the layout so a
+  quad is either fully live or fully dead, so no lane reads garbage from an inactive neighbor.
+- **Source**: `mxfp8_bmm_mxfp8_out` epilogue, 2026-11.
+
+### R-12 Reject illegal tile configs in Python before compiling
+
+- **Do**: one `check_config` that raises `ValueError` unless every assumption of the code holds: waves divide the tile
+  into whole MFMA blocks; `tile_n % GROUP == 0` (fused quantization); `tile_k` a power of two (XOR swizzle); copies
+  divide evenly by `threads * 16`; `2 <= num_buffers <= k_tiles + 1`; `1 <= b_ahead <= num_buffers - 1`; the LDS
+  arena (main loop vs epilogue, P-16) `<= 160 KB`. Test every config of the tuned table, plus a partial last tile.
+- **Source**: `mxfp8_bmm_mxfp8_out` `check_config`, 2026-11.
